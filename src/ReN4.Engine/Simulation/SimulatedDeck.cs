@@ -217,17 +217,25 @@ public sealed class SimulatedDeckConnector : IDeckConnector
 
     public Func<SimulatedDeck> Factory { get; set; } = () => new SimulatedDeck();
 
-    public Task<IDeckDevice?> ConnectAsync(Action? onFound, CancellationToken cancellationToken)
+    /// <summary>Stands in for the slow handshake with a real deck: awaited after it was found and before it is handed out.</summary>
+    public Func<CancellationToken, Task>? Handshake { get; set; }
+
+    public async Task<IDeckDevice?> ConnectAsync(Action? onFound, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref _attempts);
         if (!Available)
         {
-            return Task.FromResult<IDeckDevice?>(null);
+            return null;
         }
 
         onFound?.Invoke();
+        if (Handshake is { } handshake)
+        {
+            await handshake(cancellationToken).ConfigureAwait(false);
+        }
+
         var deck = Factory();
         _current = deck;
-        return Task.FromResult<IDeckDevice?>(deck);
+        return deck;
     }
 }
