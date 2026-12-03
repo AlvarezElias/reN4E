@@ -41,6 +41,19 @@ Las subcarpetas de `profiles/` que **no** figuran en `Pages` son carpetas abiert
 - `"-1,-1"` y `"touchbar"`: acciones de la franja.
 - `Controller`: `""`, `"Keypad"` o `"Knob"`. Las perillas usan `"Knob"`.
 
+**Lo que muestra la copia (verificado):** `DeviceModel` no identifica el panel. Bajo el mismo `20GBA9901` hay perfiles hechos para rejillas distintas. Esta es la coordenada máxima de tecla por manifiesto:
+
+| Máximo `x,y` | Rejilla | Manifiestos | Lectura |
+|---|---|---|---|
+| sin teclas | — | 85 | solo franja o perillas, o vacío |
+| `4,1` (o menos) | 5×2 | 45 | **N4E**: columna y fila desde 0 |
+| `4,2` | 5×3 | 31 | equipo de 15 teclas |
+| `5,2` | 6×3 | 15 | equipo de 18 teclas |
+| `2,5` | 3×6 | 6 | rejilla vertical |
+| `7,3` | 8×4 | 4 | equipo de 32 teclas |
+
+Las perillas (`Controller: "Knob"`) aparecen en coordenadas como `0,0`, `3,0`, `3,1` y `4,1`, a veces en la misma coordenada que una tecla. **Su índice todavía no está confirmado.**
+
 El importador usa una **tabla de mapeo por `DeviceModel`** (coordenada y controlador → tecla, perilla o zona de reN4). Lo que no tenga mapeo **no se descarta en silencio**: aparece en el informe.
 
 ## Acción
@@ -66,7 +79,7 @@ El importador usa una **tabla de mapeo por `DeviceModel`** (coordenada y control
 | UUID (`com.hotspot.streamdock.` …) | Veces | `Settings` | Conversión a reN4 |
 |---|---|---|---|
 | `system.website` | 189 | `path`, `openInBrowser` | `url.open`. 35 de las 189 no empiezan con `http`: esquema propio, así que es sensible |
-| `system.hotkey` | 170 | `Hotkeys[]`: `KeyCmd`, `KeyCtrl`, `KeyOption`, `KeyShift`, `NativeCode` (código virtual de macOS), `VKeyCode`, `QTKeyCode` | `hotkey` a partir de `NativeCode` y los modificadores. Con varios atajos, `sequence` |
+| `system.hotkey` | 170 | `Hotkeys[]`: siempre **3 casillas**. Cada una tiene `KeyCmd`, `KeyCtrl`, `KeyOption`, `KeyShift`, `VKeyCode`, `NativeCode`, `QTKeyCode` y `KeyModifiers` | `hotkey` con la tecla de **`VKeyCode`**, que es el código virtual de macOS. `NativeCode` y `QTKeyCode` valen −1 en toda la copia, y `KeyModifiers` siempre vale 65536, así que se ignoran. Una casilla con todos los códigos en −1 está **vacía**: se salta en silencio. Si hay más de una casilla usada, se arma una `sequence`; si no hay ninguna, la acción se ignora |
 | `profile.rotate` | 94 | `ProfileUUID`, `DeviceUUID` | `profile.switch` al perfil importado. Si no se importó, informar |
 | `page.change` | 64 | `{}` | `page.next`. En una perilla: `onRotateRight` = `page.next` y `onRotateLeft` = `page.previous` |
 | `multiactions.routine` | 57 | `enablingCycle`; las acciones van en `Actions[]`, con `MultiActionDelays` | `sequence` con `delay` entre pasos |

@@ -17,7 +17,8 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T04 | `ReN4.Platform.MacOS`: acciones del sistema | Sonnet · **high** | — | integrada |
 | T05 | `ReN4.Engine`: motor de ejecución | Sonnet · **high** | T01–T04 | en curso |
 | T06 | `ReN4.Host`: API local segura y CLI | Sonnet · medium | T01, T02 | en curso |
-| T07 | Importar y exportar: `.ren4` y StreamDock | Sonnet · medium | T01 | en curso |
+| T07 | Importar y exportar: `.ren4` y StreamDock | Sonnet · medium | T01 | integrada |
+| T07b | Importador de StreamDock: atajos y rejillas de otros equipos | Sonnet · medium | T07 | en curso |
 | T08 | `ReN4.Web`: editor Blazor | Sonnet · medium | T01, T06 | pendiente |
 | T09 | App de macOS, inicio con sesión y documentación de uso | Sonnet · low | T05, T06, T08 | pendiente |
 | T10 | Verificar con el usuario: deslizamiento, suspensión, regreso a StreamDock, cambio de app activa, permisos de macOS e importación de StreamDock | Coordinador + usuario | T00 | pendiente |
@@ -35,6 +36,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08–T09.
 | 2026-12-03 | T01 integrada (`77a6588`): 162 tests. Nombres de campos: `hotkey.keys`, `media.command`, `audio.mute.mode`, `shortcut.run.name`, `applescript.script`, `page.goto.page`, `profile.switch.profile`. Un `type` desconocido es un aviso y cuenta como sensible. Las propiedades desconocidas de objetos conocidos se descartan (se puede sumar `[JsonExtensionData]` más adelante). |
 | 2026-12-03 | Coordinador: contrato `IDeckRuntime` y `ApprovalKey` en `ReN4.Core/Runtime` (`64e5fb8`), y formato de StreamDock en [docs/formato-streamdock.md](docs/formato-streamdock.md). Ola 2 lanzada: T06 y T07. T05 espera a T04. |
 | 2026-12-03 | T04 integrada (`a6db898`): 308 tests y 10 manuales omitidos. `FrontmostApp` usa `lsappinfo` (`CGWindowList` dio resultados erróneos). Pendiente con el usuario (T10): el cambio entre dos apps, la Accesibilidad concedida (atajos y multimedia) y la automatización de Terminal. `AppLauncher.OpenFile` rechaza archivos ejecutables. Ola 2 completa: T05 lanzada. |
+| 2026-12-03 | T07 integrada (`84be6e6`): 94 tests. Prueba del coordinador sobre una copia temporal del respaldo: 63 perfiles importados, todos válidos al recargarlos. Pero hay 898 acciones no soportadas, por dos causas: 282 atajos con `NativeCode` −1 (la tecla está en `VKeyCode`) y 356 teclas de perfiles hechos para rejillas más grandes. Se abre T07b. |
 
 ---
 
@@ -277,6 +279,33 @@ Ya está en `main`, en `src/ReN4.Core/Runtime/` (no lo modifiques; si necesitas 
 
 - Al menos 35 tests: ida y vuelta `.ren4` (exportar, importar y obtener lo mismo), cada caso de ZIP malicioso armado en el test, conflicto de ids y sin perfiles a medias tras un error.
 - Para StreamDock: cada tipo de la tabla, multiacción con demoras, páginas, carpetas no listadas, imagen faltante, `.mbg` ignorado y complemento no soportado.
+
+## T07b · Importador de StreamDock: atajos y rejillas de otros equipos
+
+**Alcance:** `src/ReN4.Interchange/StreamDock/` y `tests/ReN4.Interchange.Tests/`. Lee primero la versión actualizada de [docs/formato-streamdock.md](docs/formato-streamdock.md): la fila de `system.hotkey` y la tabla de rejillas. Ambas se verificaron sobre la copia real.
+
+1. **Atajos:**
+   - La tecla sale de `VKeyCode` (código virtual de macOS, la misma tabla `VirtualKeys`). `NativeCode` solo se usa si `VKeyCode` vale −1 y `NativeCode` no.
+   - Una casilla con todos los códigos en −1 está vacía y se salta **sin** generar una entrada "no soportada".
+   - Una acción sin casillas usadas queda `Ignored`, con el mensaje "Atajo vacío".
+   - Modificadores: `KeyCmd`, `KeyCtrl`, `KeyOption` y `KeyShift`. `KeyModifiers` se ignora.
+2. **Rejilla por perfil:**
+   - Calcula la rejilla de cada manifiesto con el máximo `x` e `y` de las teclas (no de las perillas). Si entra en 5×2, se mapea como hoy.
+   - Si es más grande, **reubica** las teclas en orden de lectura (fila por fila) en páginas de 10. La primera conserva el nombre y las siguientes se llaman `<nombre> (2)`, `(3)`, …
+   - Agrega un aviso por perfil, por ejemplo: "El perfil parece de un equipo de 5×3 teclas: 15 teclas se repartieron en 2 páginas".
+   - Los `page.goto` y las referencias a esas páginas siguen siendo válidos.
+   - El comportamiento es configurable con una opción del importador (`StreamDockImportOptions.Reflow`, activada por defecto). Desactivada, se mantiene el comportamiento actual.
+3. No cambies el mapeo de perillas ni los índices `actionIdx`: esperan la verificación con el usuario (T10).
+
+**Aceptación:**
+- Tests nuevos para:
+  - casillas vacías;
+  - `VKeyCode`;
+  - atajo vacío;
+  - modificadores;
+  - rejillas de 5×3, 6×3, 3×6 y 8×4 reubicadas;
+  - opción desactivada.
+- Los 94 tests anteriores siguen pasando (ajusta los que esperaban el comportamiento viejo y explica por qué).
 
 ---
 
