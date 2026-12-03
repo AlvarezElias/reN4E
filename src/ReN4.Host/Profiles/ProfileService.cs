@@ -1,0 +1,319 @@
+using System.Text;
+using System.Text.Json;
+using ReN4.Core.Json;
+using ReN4.Core.Model;
+using ReN4.Core.Storage;
+using ReN4.Core.Validation;
+using ReN4.Host.Api;
+using ReN4.Storage;
+
+namespace ReN4.Host.Profiles;
+
+public enum ServiceStatus
+{
+    Ok,
+    NotFound,
+    Conflict,
+    Invalid,
+    BadRequest,
+}
+
+public sealed record ServiceResult<T>(
+    ServiceStatus Status, T? Value = default, string? Message = null, IReadOnlyList<ValidationIssue>? Issues = null)
+{
+    public bool IsOk => Status == ServiceStatus.Ok;
+
+    public static ServiceResult<T> Ok(T value) => new(ServiceStatus.Ok, value);
+
+    public static ServiceResult<T> Fail(ServiceStatus status, string message, IReadOnlyList<ValidationIssue>? issues = null) =>
+        new(status, default, message, issues);
+}
+
+/// <summary>Profile operations behind the API: loading, saving with history, deleting to backups, images.</summary>
+public sealed class ProfileService(HostServices services)
+{
+    private const string BackupFolder = "profiles-eliminados";
+
+    private Workspace Current => services.Workspace.Current;
+
+    private Ren4Database Db => services.Database;
+
+    public async Task<ServiceResult<ProfileResponse>> GetAsync(string id, CancellationToken ct = default)
+    {
+        if (!ProfileValidator.IsValidId(id))
+        {
+            return NotFound(id);
+        }
+
+        var load = await Current.Store.LoadAsync(id, ct).ConfigureAwait(false);
+        if (load.Status == LoadStatus.NotFound)
+        {
+            return NotFound(id);
+        }
+
+        string? raw = null;
+        if (load.Status != LoadStatus.Loaded
+            && await Current.Files.ReadAsync(id, ProfileSchema.FileName, ct).ConfigureAwait(false) is { } bytes)
+        {
+            raw = Encoding.UTF8.GetString(bytes);
+        }
+
+        JsonElement? element = null;
+        if (load.Profile is not null)
+        {
+            using var document = JsonDocument.Parse(ProfileJson.Serialize(load.Profile));
+            element = document.RootElement.Clone();
+        }
+
+        var status = load.Status switch
+        {
+            LoadStatus.Loaded => "loaded",
+            LoadStatus.UsingLastValid => "usingLastValid",
+            _ => "failed",
+        };
+        return ServiceResult<ProfileResponse>.Ok(new ProfileResponse(id, status, load.Revision, element, load.Issues, raw));
+    }
+
+    /// <summary>Creates a new profile from the JSON body. The id comes from the body.</summary>
+    public async Task<ServiceResult<SaveResponse>> CreateAsync(byte[] body, CancellationToken ct = default)
+    {
+        var parsed = Parse(body);
+        if (parsed.Profile is null)
+        {
+            return ServiceResult<SaveResponse>.Fail(ServiceStatus.Invalid, "El perfil tiene errores.", parsed.Issues);
+        }
+
+        if (ProfileValidator.IsValidId(parsed.Profile.Id)
+            && await Current.Files.ExistsAsync(parsed.Profile.Id, ProfileSchema.FileName, ct).ConfigureAwait(false))
+        {
+            return ServiceResult<SaveResponse>.Fail(ServiceStatus.Conflict, $"Ya existe un perfil con el id \"{parsed.Profile.Id}\".");
+        }
+
+        return await SaveCoreAsync(parsed.Profile, null, ct).ConfigureAwait(false);
+    }
+
+    public async Task<ServiceResult<SaveResponse>> UpdateAsync(string id, byte[] body, string expectedRevision, CancellationToken ct = default)
+    {
+        if (!ProfileValidator.IsValidId(id))
+        {
+            return ServiceResult<SaveResponse>.Fail(ServiceStatus.NotFound, $"No existe el perfil \"{id}\".");
+        }
+
+        var parsed = Parse(body);
+        if (parsed.Profile is null)
+        {
+            return ServiceResult<SaveResponse>.Fail(ServiceStatus.Invalid, "El perfil tiene errores.", parsed.Issues);
+        }
+
+        if (parsed.Profile.Id != id)
+        {
+            return ServiceResult<SaveResponse>.Fail(ServiceStatus.Invalid, "El perfil tiene errores.", [MismatchIssue(parsed.Profile.Id, id)]);
+        }
+
+        if (!await Current.Files.ExistsAsync(id, ProfileSchema.FileName, ct).ConfigureAwait(false))
+        {
+            return ServiceResult<SaveResponse>.Fail(ServiceStatus.NotFound, $"No existe el perfil \"{id}\".");
+        }
+
+        return await SaveCoreAsync(parsed.Profile, expectedRevision, ct).ConfigureAwait(false);
+    }
+
+    public async Task<ServiceResult<ValidateResponse>> ValidateAsync(string id, byte[] body, CancellationToken ct = default)
+    {
+        var parsed = Parse(body);
+        if (parsed.Profile is null)
+        {
+            return ServiceResult<ValidateResponse>.Ok(new ValidateResponse(false, parsed.Issues));
+        }
+
+        var issues = new List<ValidationIssue>();
+        if (parsed.Profile.Id != id)
+        {
+            issues.Add(MismatchIssue(parsed.Profile.Id, id));
+        }
+
+        var known = new HashSet<string>(await Current.Files.ListProfilesAsync(ct).ConfigureAwait(false)) { parsed.Profile.Id };
+        var profileDirectory = ProfileValidator.IsValidId(parsed.Profile.Id)
+            ? Path.Combine(Current.User.ProfilesDirectory, parsed.Profile.Id)
+            : null;
+        issues.AddRange(ProfileValidator.Validate(parsed.Profile, new ValidationOptions
+        {
+            KnownProfileIds = known,
+            AssetExists = relative => profileDirectory is not null
+                && ProfileValidator.IsSafeRelativePath(relative)
+                && File.Exists(Path.Combine(profileDirectory, relative)),
+        }));
+        return ServiceResult<ValidateResponse>.Ok(new ValidateResponse(!issues.HasErrors(), issues));
+    }
+
+    /// <summary>Moves the profile folder to <c>backups/</c>. Nothing is ever deleted.</summary>
+    public ServiceResult<DeleteResponse> Delete(string id)
+    {
+        var directory = ProfileValidator.IsValidId(id) ? Path.Combine(Current.User.ProfilesDirectory, id) : null;
+        if (directory is null || !Directory.Exists(directory))
+        {
+            return ServiceResult<DeleteResponse>.Fail(ServiceStatus.NotFound, $"No existe el perfil \"{id}\".");
+        }
+
+        var backups = Path.Combine(Db.Paths.BackupsDirectory, BackupFolder);
+        Directory.CreateDirectory(backups);
+        var stamp = Db.Clock.GetUtcNow().ToString("yyyyMMdd-HHmmss");
+        var name = $"{Current.UserId}-{id}-{stamp}";
+        var target = Path.Combine(backups, name);
+        if (Directory.Exists(target))
+        {
+            name += "-" + Guid.NewGuid().ToString("N")[..6];
+            target = Path.Combine(backups, name);
+        }
+
+        Directory.Move(directory, target);
+        return ServiceResult<DeleteResponse>.Ok(new DeleteResponse($"{BackupFolder}/{name}"));
+    }
+
+    public ServiceResult<IReadOnlyList<HistoryItem>> History(string id)
+    {
+        if (!ProfileValidator.IsValidId(id))
+        {
+            return ServiceResult<IReadOnlyList<HistoryItem>>.Fail(ServiceStatus.NotFound, $"No existe el perfil \"{id}\".");
+        }
+
+        IReadOnlyList<HistoryItem> items = Db.History.List(Current.UserId, id)
+            .Select(e => new HistoryItem(e.Id, e.Revision, e.Source.ToString().ToLowerInvariant(), e.CreatedAt))
+            .ToList();
+        return ServiceResult<IReadOnlyList<HistoryItem>>.Ok(items);
+    }
+
+    public async Task<ServiceResult<SaveResponse>> RestoreAsync(string id, long entryId, CancellationToken ct = default)
+    {
+        var entry = ProfileValidator.IsValidId(id) ? Db.History.Get(Current.UserId, entryId) : null;
+        if (entry is null || entry.ProfileId != id)
+        {
+            return ServiceResult<SaveResponse>.Fail(ServiceStatus.NotFound, "No existe esa entrada del historial.");
+        }
+
+        var parsed = Parse(Encoding.UTF8.GetBytes(entry.Json));
+        if (parsed.Profile is null || parsed.Profile.Id != id)
+        {
+            return ServiceResult<SaveResponse>.Fail(ServiceStatus.Invalid, "La versión guardada ya no es válida y no se puede restaurar.", parsed.Issues);
+        }
+
+        var current = await Current.Files.ReadAsync(id, ProfileSchema.FileName, ct).ConfigureAwait(false);
+        var expected = current is null ? null : ProfileStore.ComputeRevision(current);
+        return await SaveCoreAsync(parsed.Profile, expected, ct).ConfigureAwait(false);
+    }
+
+    public async Task<ServiceResult<(byte[] Data, string ContentType)>> GetAssetAsync(string id, string? path, CancellationToken ct = default)
+    {
+        var resolved = ResolveAsset(id, path);
+        if (!resolved.IsOk)
+        {
+            return ServiceResult<(byte[], string)>.Fail(resolved.Status, resolved.Message!);
+        }
+
+        var full = resolved.Value!;
+        if (!File.Exists(full))
+        {
+            return ServiceResult<(byte[], string)>.Fail(ServiceStatus.NotFound, "No existe esa imagen.");
+        }
+
+        return ServiceResult<(byte[], string)>.Ok((await File.ReadAllBytesAsync(full, ct).ConfigureAwait(false), AssetRules.ContentType(full)));
+    }
+
+    public async Task<ServiceResult<string>> PutAssetAsync(string id, string? path, byte[] data, CancellationToken ct = default)
+    {
+        var resolved = ResolveAsset(id, path);
+        if (!resolved.IsOk)
+        {
+            return resolved;
+        }
+
+        if (data.Length == 0 || !AssetRules.HasValidSignature(path!, data))
+        {
+            return ServiceResult<string>.Fail(ServiceStatus.Invalid, "El contenido no coincide con el tipo de imagen indicado por la extensión.");
+        }
+
+        await Current.Files.WriteAtomicAsync(id, path!, data, ct).ConfigureAwait(false);
+        return ServiceResult<string>.Ok(path!);
+    }
+
+    private ServiceResult<string> ResolveAsset(string id, string? path)
+    {
+        if (!AssetRules.TryValidatePath(path, out var error))
+        {
+            return ServiceResult<string>.Fail(ServiceStatus.BadRequest, error!);
+        }
+
+        var root = ProfileValidator.IsValidId(id) ? Path.Combine(Current.User.ProfilesDirectory, id) : null;
+        if (root is null || !File.Exists(Path.Combine(root, ProfileSchema.FileName)))
+        {
+            return ServiceResult<string>.Fail(ServiceStatus.NotFound, $"No existe el perfil \"{id}\".");
+        }
+
+        var full = Path.GetFullPath(Path.Combine(root, path!));
+        if (!full.StartsWith(Path.GetFullPath(root) + Path.DirectorySeparatorChar, StringComparison.Ordinal) || PassesThroughLink(root, full))
+        {
+            return ServiceResult<string>.Fail(ServiceStatus.BadRequest, "La ruta debe quedarse dentro de la carpeta del perfil.");
+        }
+
+        return ServiceResult<string>.Ok(full);
+    }
+
+    private static bool PassesThroughLink(string root, string full)
+    {
+        var current = root;
+        foreach (var segment in Path.GetRelativePath(root, full).Split(Path.DirectorySeparatorChar))
+        {
+            current = Path.Combine(current, segment);
+            if (new FileInfo(current).LinkTarget is not null)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private async Task<ServiceResult<SaveResponse>> SaveCoreAsync(Profile profile, string? expectedRevision, CancellationToken ct)
+    {
+        var workspace = Current;
+        var before = await workspace.Files.ReadAsync(profile.Id, ProfileSchema.FileName, ct).ConfigureAwait(false);
+        var result = await workspace.Store.SaveAsync(profile, expectedRevision, ct).ConfigureAwait(false);
+
+        switch (result.Status)
+        {
+            case SaveStatus.Invalid:
+                return ServiceResult<SaveResponse>.Fail(ServiceStatus.Invalid, "El perfil tiene errores y no se guardó.", result.Issues);
+            case SaveStatus.Conflict:
+                return ServiceResult<SaveResponse>.Fail(ServiceStatus.Conflict, result.Issues[0].Message, result.Issues);
+        }
+
+        // Keep the version that was just replaced so it can be restored, even if it was edited by hand.
+        if (before is not null)
+        {
+            var previousRevision = ProfileStore.ComputeRevision(before);
+            if (!Db.History.List(workspace.UserId, profile.Id).Any(e => e.Revision == previousRevision))
+            {
+                Db.History.Add(workspace.UserId, profile.Id, previousRevision, Encoding.UTF8.GetString(before), HistorySource.File);
+            }
+        }
+
+        Db.History.Add(workspace.UserId, profile.Id, result.Revision!, Encoding.UTF8.GetString(ProfileJson.ToFileBytes(profile)), HistorySource.Editor);
+        return ServiceResult<SaveResponse>.Ok(new SaveResponse(profile.Id, result.Revision!, result.Issues));
+    }
+
+    private static (Profile? Profile, IReadOnlyList<ValidationIssue> Issues) Parse(byte[] body)
+    {
+        if (!ProfileJson.TryParseNode(body, out var node, out var issue))
+        {
+            return (null, [issue!]);
+        }
+
+        return ProfileJson.TryDeserialize(node!, out var profile, out issue) ? (profile, []) : (null, [issue!]);
+    }
+
+    private static ValidationIssue MismatchIssue(string bodyId, string urlId) =>
+        new(IssueSeverity.Error, "/id", IssueCodes.IdMismatch, $"El id \"{bodyId}\" no coincide con el de la dirección (\"{urlId}\").");
+
+    private static ServiceResult<ProfileResponse> NotFound(string id) =>
+        ServiceResult<ProfileResponse>.Fail(ServiceStatus.NotFound, $"No existe el perfil \"{id}\".");
+}

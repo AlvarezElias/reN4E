@@ -1,0 +1,76 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using ReN4.Core.Runtime;
+using ReN4.Core.Validation;
+
+namespace ReN4.Host.Api;
+
+/// <summary>Every error the API returns: a Spanish message and, for profiles, the problems found.</summary>
+public sealed record ErrorResponse(string Error, IReadOnlyList<ValidationIssue>? Issues = null);
+
+public sealed record SessionResponse(string UserId, string DisplayName, string CsrfToken, int Port, string Version);
+
+public sealed record AuthCodeRequest(string? Secret);
+
+public sealed record AuthCodeResponse(string Code, int ExpiresInSeconds);
+
+/// <param name="Status"><c>loaded</c>, <c>usingLastValid</c> (the file on disk has errors) or <c>failed</c>.</param>
+/// <param name="Raw">The file's text, only when it is not <c>loaded</c>, so the editor can show what is wrong.</param>
+public sealed record ProfileResponse(
+    string Id, string Status, string? Revision, JsonElement? Profile, IReadOnlyList<ValidationIssue> Issues, string? Raw);
+
+public sealed record SaveResponse(string Id, string Revision, IReadOnlyList<ValidationIssue> Issues);
+
+public sealed record ValidateResponse(bool Valid, IReadOnlyList<ValidationIssue> Issues);
+
+public sealed record DeleteResponse(string Backup);
+
+public sealed record HistoryItem(long Id, string Revision, string Source, DateTimeOffset CreatedAt);
+
+public sealed record ApprovalItem(
+    string Path, string PageId, string Control, string Slot, string Type, string Summary, bool Approved, bool Approvable);
+
+public sealed record ApprovalRequest(string? ProfileId, string? Path);
+
+public sealed record ApprovalChangeResponse(string ProfileId, string Path, bool Approved);
+
+public sealed record UserItem(string Id, string DisplayName, bool Active, DateTimeOffset CreatedAt, DateTimeOffset? LastUsedAt);
+
+public sealed record SetActiveUserRequest(string? Id);
+
+public sealed record ActivateRequest(string? PageId);
+
+public sealed record BrightnessRequest(int? Value);
+
+public sealed record TestActionRequest(string? Pointer);
+
+/// <summary>Contents of <c>run/host.json</c>: how other local processes find the running host.</summary>
+public sealed record RunInfo(int Port, int Pid, string Secret, DateTimeOffset StartedAt);
+
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    PropertyNameCaseInsensitive = true,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    UseStringEnumConverter = true)]
+[JsonSerializable(typeof(ErrorResponse))]
+[JsonSerializable(typeof(SessionResponse))]
+[JsonSerializable(typeof(AuthCodeRequest))]
+[JsonSerializable(typeof(AuthCodeResponse))]
+[JsonSerializable(typeof(ProfileResponse))]
+[JsonSerializable(typeof(SaveResponse))]
+[JsonSerializable(typeof(ValidateResponse))]
+[JsonSerializable(typeof(DeleteResponse))]
+[JsonSerializable(typeof(IReadOnlyList<HistoryItem>))]
+[JsonSerializable(typeof(IReadOnlyList<ApprovalItem>))]
+[JsonSerializable(typeof(ApprovalRequest))]
+[JsonSerializable(typeof(ApprovalChangeResponse))]
+[JsonSerializable(typeof(IReadOnlyList<UserItem>))]
+[JsonSerializable(typeof(SetActiveUserRequest))]
+[JsonSerializable(typeof(ActivateRequest))]
+[JsonSerializable(typeof(BrightnessRequest))]
+[JsonSerializable(typeof(TestActionRequest))]
+[JsonSerializable(typeof(RunInfo))]
+[JsonSerializable(typeof(RuntimeStatus))]
+[JsonSerializable(typeof(RuntimeCommandResult))]
+[JsonSerializable(typeof(IReadOnlyList<ProfileSummary>))]
+public sealed partial class HostJsonContext : JsonSerializerContext;
