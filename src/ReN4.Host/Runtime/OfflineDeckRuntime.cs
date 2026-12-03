@@ -1,4 +1,5 @@
 using ReN4.Core.Runtime;
+using ReN4.Engine.Watching;
 using ReN4.Host.Profiles;
 using ReN4.Storage;
 
@@ -9,17 +10,44 @@ namespace ReN4.Host.Runtime;
 /// works, and answers device commands with a clear message. The engine replaces it through
 /// <see cref="HostOptions.RuntimeFactory"/>.
 /// </summary>
-public sealed class OfflineDeckRuntime(Ren4Database db, UserWorkspace workspace, ProfileCatalog catalog, TimeProvider clock) : IDeckRuntime
+public sealed class OfflineDeckRuntime(
+    Ren4Database db, UserWorkspace workspace, ProfileCatalog catalog, TimeProvider clock, TimeSpan? reloadDebounce = null)
+    : IDeckRuntime, IDisposable
 {
     private const string NotConnected = "El equipo no está conectado: reN4 está funcionando sin el motor del equipo.";
     private readonly Lock _gate = new();
+    private readonly HashSet<string> _dirty = [];
+    private readonly TimeSpan _debounce = reloadDebounce ?? TimeSpan.FromMilliseconds(300);
     private IReadOnlyList<ProfileSummary> _profiles = [];
+    private IProfileChangeSource? _watcher;
+    private Timer? _timer;
+    private bool _disposed;
 
     public event Action<RuntimeEvent>? EventRaised;
 
-    /// <summary>Reads the profiles from disk; call it once before serving.</summary>
-    public async Task InitializeAsync(CancellationToken cancellationToken = default) =>
+    /// <summary>Reads the profiles from disk and starts watching them; call it once before serving.</summary>
+    public async Task InitializeAsync(CancellationToken cancellationToken = default)
+    {
         await RefreshAsync(cancellationToken).ConfigureAwait(false);
+        Watch();
+    }
+
+    public void Dispose()
+    {
+        IProfileChangeSource? watcher;
+        Timer? timer;
+        lock (_gate)
+        {
+            _disposed = true;
+            watcher = _watcher;
+            timer = _timer;
+            _watcher = null;
+            _timer = null;
+        }
+
+        watcher?.Dispose();
+        timer?.Dispose();
+    }
 
     public RuntimeStatus GetStatus()
     {
@@ -51,6 +79,7 @@ public sealed class OfflineDeckRuntime(Ren4Database db, UserWorkspace workspace,
         }
 
         await RefreshAsync(cancellationToken).ConfigureAwait(false);
+        Watch();
         Raise(new StatusChangedEvent { At = clock.GetUtcNow(), Status = GetStatus() });
         return RuntimeCommandResult.Success;
     }
@@ -71,6 +100,95 @@ public sealed class OfflineDeckRuntime(Ren4Database db, UserWorkspace workspace,
 
     public Task<RuntimeCommandResult> TestActionAsync(string profileId, string actionPointer, CancellationToken cancellationToken = default) =>
         Task.FromResult(RuntimeCommandResult.Fail(NotConnected + " No se probó la acción."));
+
+    /// <summary>Watches the current user's profiles folder, so edits made outside the editor reach it too.</summary>
+    private void Watch()
+    {
+        IProfileChangeSource? created = null;
+        try
+        {
+            created = new FileSystemProfileWatcher(workspace.Current.User.ProfilesDirectory);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            // Without a watcher the editor still works; it just does not hear about outside edits.
+        }
+
+        IProfileChangeSource? previous;
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                created?.Dispose();
+                return;
+            }
+
+            previous = _watcher;
+            _watcher = created;
+            _timer ??= new Timer(_ => _ = ReloadDirtyAsync(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            _dirty.Clear();
+            if (created is not null)
+            {
+                created.Changed += OnChanged;
+            }
+        }
+
+        previous?.Dispose();
+    }
+
+    private void OnChanged(string profileId)
+    {
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _dirty.Add(profileId);
+            // Each change pushes the reload back, so a burst of writes becomes one.
+            _timer?.Change(_debounce, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    private async Task ReloadDirtyAsync()
+    {
+        try
+        {
+            string[] ids;
+            IReadOnlyList<ProfileSummary> before;
+            lock (_gate)
+            {
+                ids = [.. _dirty];
+                _dirty.Clear();
+                before = _profiles;
+            }
+
+            if (ids.Length == 0)
+            {
+                return;
+            }
+
+            await RefreshAsync(CancellationToken.None).ConfigureAwait(false);
+            var after = GetStatus().Profiles;
+            // An empty id means the watcher lost track: compare everything.
+            var targets = ids.Contains("") ? before.Select(p => p.Id).Concat(after.Select(p => p.Id)) : ids;
+            foreach (var id in targets.Distinct())
+            {
+                var previous = before.FirstOrDefault(p => p.Id == id);
+                var current = after.FirstOrDefault(p => p.Id == id);
+                // The editor's own saves already announced this revision through ReloadProfileAsync.
+                if (previous?.Revision != current?.Revision || previous?.Errors != current?.Errors)
+                {
+                    Raise(new ProfileReloadedEvent { At = clock.GetUtcNow(), ProfileId = id, Revision = current?.Revision });
+                }
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ObjectDisposedException)
+        {
+            // A folder that disappears mid-read is not worth failing for; the next change tries again.
+        }
+    }
 
     private async Task RefreshAsync(CancellationToken cancellationToken)
     {
