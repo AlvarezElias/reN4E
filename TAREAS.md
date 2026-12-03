@@ -19,7 +19,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T06 | `ReN4.Host`: API local segura y CLI | Sonnet · medium | T01, T02 | integrada |
 | T07 | Importar y exportar: `.ren4` y StreamDock | Sonnet · medium | T01 | integrada |
 | T07b | Importador de StreamDock: atajos y rejillas de otros equipos | Sonnet · medium | T07 | integrada |
-| T08 | `ReN4.Web`: editor Blazor | Sonnet · medium | T01, T06 | en curso |
+| T08 | `ReN4.Web`: editor Blazor | Sonnet · medium | T01, T06 | integrada |
 | T09 | App de macOS, inicio con sesión y documentación de uso | Sonnet · low | T05, T06, T08 | pendiente |
 | T10 | Verificar con el usuario: deslizamiento, suspensión, regreso a StreamDock, cambio de app activa, permisos de macOS e importación de StreamDock | Coordinador + usuario | T00 | pendiente |
 
@@ -52,6 +52,11 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08–T09.
   - Restaura el perfil elegido al reiniciar y detecta la app activa.
   - Al cerrar, devuelve el equipo y borra `host.json`.
   - Falta la verificación visual y de teclas junto al usuario. |
+| 2026-12-03 | T08 integrada: editor Blazor servido por `ren4 run` en `/`. 152 tests en Web y 194 en Host (importar, exportar y duplicar). En total, 1 205 tests pasan. CSP sin `'unsafe-inline'`; `base-uri` pasó a `'self'` porque Blazor lo necesita. Pendiente:
+  - el aviso de archivo cambiado fuera del editor no apareció en modo `--offline` (no llegan eventos `profile`);
+  - "Probar" no se ejercitó;
+  - falta medir el arranque en Release;
+  - prueba manual del editor junto al usuario. |
 
 ---
 
