@@ -14,13 +14,13 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T01 | `ReN4.Core`: modelo de perfiles, JSON y validación | Sonnet · medium | — | integrada |
 | T02 | `ReN4.Storage`: SQLite, usuarios y preferencias | Sonnet · medium | — | integrada |
 | T03 | `ReN4.Rendering`: imágenes de teclas y GIF | Sonnet · medium | — | integrada |
-| T04 | `ReN4.Platform.MacOS`: acciones del sistema | Sonnet · **high** | — | en curso |
-| T05 | `ReN4.Engine`: motor de ejecución | Sonnet · **high** | T01–T04 | pendiente |
+| T04 | `ReN4.Platform.MacOS`: acciones del sistema | Sonnet · **high** | — | integrada |
+| T05 | `ReN4.Engine`: motor de ejecución | Sonnet · **high** | T01–T04 | en curso |
 | T06 | `ReN4.Host`: API local segura y CLI | Sonnet · medium | T01, T02 | en curso |
 | T07 | Importar y exportar: `.ren4` y StreamDock | Sonnet · medium | T01 | en curso |
 | T08 | `ReN4.Web`: editor Blazor | Sonnet · medium | T01, T06 | pendiente |
 | T09 | App de macOS, inicio con sesión y documentación de uso | Sonnet · low | T05, T06, T08 | pendiente |
-| T10 | Verificar deslizamiento, suspensión y regreso a StreamDock | Coordinador + usuario | T00 | pendiente |
+| T10 | Verificar con el usuario: deslizamiento, suspensión, regreso a StreamDock, cambio de app activa, permisos de macOS e importación de StreamDock | Coordinador + usuario | T00 | pendiente |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08–T09.
 
@@ -34,6 +34,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08–T09.
 | 2026-12-03 | T02 integrada (`2afad92`): 49 tests. Nota para T05/T06: llamar `EnsureOwner` antes de `UserContext.Resolve`; en tests, `Ren4Database.ReleaseConnections()` antes de borrar carpetas. |
 | 2026-12-03 | T01 integrada (`77a6588`): 162 tests. Nombres de campos: `hotkey.keys`, `media.command`, `audio.mute.mode`, `shortcut.run.name`, `applescript.script`, `page.goto.page`, `profile.switch.profile`. Un `type` desconocido es un aviso y cuenta como sensible. Las propiedades desconocidas de objetos conocidos se descartan (se puede sumar `[JsonExtensionData]` más adelante). |
 | 2026-12-03 | Coordinador: contrato `IDeckRuntime` y `ApprovalKey` en `ReN4.Core/Runtime` (`64e5fb8`), y formato de StreamDock en [docs/formato-streamdock.md](docs/formato-streamdock.md). Ola 2 lanzada: T06 y T07. T05 espera a T04. |
+| 2026-12-03 | T04 integrada (`a6db898`): 308 tests y 10 manuales omitidos. `FrontmostApp` usa `lsappinfo` (`CGWindowList` dio resultados erróneos). Pendiente con el usuario (T10): el cambio entre dos apps, la Accesibilidad concedida (atajos y multimedia) y la automatización de Terminal. `AppLauncher.OpenFile` rechaza archivos ejecutables. Ola 2 completa: T05 lanzada. |
 
 ---
 
