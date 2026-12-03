@@ -10,7 +10,8 @@ public static class AssetRules
         ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp",
     };
 
-    private static readonly char[] ForbiddenChars = ['\\', ':', '*', '?', '"', '<', '>', '|'];
+    // '%' is rejected too: an encoded separator that slipped through would otherwise become a literal file name.
+    private static readonly char[] ForbiddenChars = ['\\', ':', '*', '?', '"', '<', '>', '|', '%'];
 
     /// <summary>Accepts only plain relative paths with an image extension; anything odd is rejected, not repaired.</summary>
     public static bool TryValidatePath(string? path, out string? error)

@@ -22,10 +22,15 @@ internal static class ApiHelpers
     public static string? RouteValue(HttpContext context, string name) =>
         context.Request.RouteValues.TryGetValue(name, out var value) ? value?.ToString() : null;
 
-    /// <summary>Reads the body up to <paramref name="maxBytes"/>. On failure it writes the error and returns null.</summary>
+    /// <summary>
+    /// Reads the body up to <paramref name="maxBytes"/>. On failure it writes the error and returns null.
+    /// A body that is too large is still read (and discarded) up to a few times the limit, so the client
+    /// receives the 413 instead of a reset connection.
+    /// </summary>
     public static async Task<byte[]?> ReadBodyAsync(HttpContext context, int maxBytes)
     {
-        if (context.Request.ContentLength > maxBytes)
+        var drainLimit = Math.Min((long)maxBytes * 4, 256L * 1024 * 1024);
+        if (context.Request.ContentLength > drainLimit)
         {
             await ErrorAsync(context, StatusCodes.Status413PayloadTooLarge, TooLargeMessage(maxBytes)).ConfigureAwait(false);
             return null;
@@ -34,26 +39,30 @@ internal static class ApiHelpers
         var feature = context.Features.Get<IHttpMaxRequestBodySizeFeature>();
         if (feature is { IsReadOnly: false })
         {
-            feature.MaxRequestBodySize = maxBytes;
+            feature.MaxRequestBodySize = drainLimit;
         }
 
         using var buffer = new MemoryStream();
-        var chunk = new byte[16 * 1024];
+        var chunk = new byte[64 * 1024];
+        long total = 0;
         try
         {
             int read;
             while ((read = await context.Request.Body.ReadAsync(chunk, context.RequestAborted).ConfigureAwait(false)) > 0)
             {
-                if (buffer.Length + read > maxBytes)
+                total += read;
+                if (total <= maxBytes)
                 {
-                    await ErrorAsync(context, StatusCodes.Status413PayloadTooLarge, TooLargeMessage(maxBytes)).ConfigureAwait(false);
-                    return null;
+                    buffer.Write(chunk, 0, read);
                 }
-
-                buffer.Write(chunk, 0, read);
             }
         }
         catch (BadHttpRequestException e) when (e.StatusCode == StatusCodes.Status413PayloadTooLarge)
+        {
+            total = long.MaxValue;
+        }
+
+        if (total > maxBytes)
         {
             await ErrorAsync(context, StatusCodes.Status413PayloadTooLarge, TooLargeMessage(maxBytes)).ConfigureAwait(false);
             return null;
