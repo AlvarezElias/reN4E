@@ -37,6 +37,13 @@ public static class CliApp
         new("open", "Abre el editor en el navegador (reN4 debe estar en ejecución).",
             "ren4 open",
             ["user"], [], CliCommands.OpenAsync),
+        new("import", "Importa perfiles de StreamDock o de un paquete .ren4.",
+            "ren4 import streamdock <carpeta> [--dry-run] [--user <id>]\nren4 import ren4 <archivo.ren4> [--dry-run] [--user <id>]\n\n" +
+            "  streamdock <carpeta>  Convierte los perfiles .sdProfile de esa carpeta (solo lee el origen).\n" +
+            "  ren4 <archivo>        Importa un paquete exportado por reN4.\n" +
+            "  --dry-run             Muestra el informe sin escribir nada en la carpeta de perfiles.\n\n" +
+            "Sale con 2 si hubo errores o acciones que no se pudieron convertir.",
+            ["user"], ["dry-run"], CliCommands.ImportAsync),
         new("users", "Lista o crea usuarios locales.",
             "ren4 users [list]\nren4 users add <id> <nombre>",
             ["user"], [], CliCommands.UsersAsync),

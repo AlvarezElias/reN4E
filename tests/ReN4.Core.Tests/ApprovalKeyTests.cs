@@ -17,6 +17,18 @@ public class ApprovalKeyTests
         Assert.Matches("^[0-9a-f]{64}$", ApprovalKey.Compute(Run("hola"), Vars));
     }
 
+    // Pinned on purpose: changing how actions are serialized (for example a more readable JSON encoder)
+    // would silently invalidate every approval users already gave. If this fails, that is what happened.
+    [Fact]
+    public void Key_of_an_action_with_accents_and_emoji_is_pinned()
+    {
+        var action = new TextTypeAction { Text = "Año ñandú 🎛️" };
+        Assert.Equal("9ec28369d5912249d9eaed07676f12ee309073309e7d6ab9cb3120a348fa5d17", ApprovalKey.Compute(action, null));
+
+        var process = new ProcessRunAction { Executable = "/usr/bin/env", Args = ["echo", "ñ 🎛️"] };
+        Assert.Equal("f5777d815908cf6231033b8a1c6c6c235369f44b7be994d6ec6a6ece871abadd", ApprovalKey.Compute(process, null));
+    }
+
     [Fact]
     public void ChangedArgument_ChangesKey() =>
         Assert.NotEqual(ApprovalKey.Compute(Run("hola"), Vars), ApprovalKey.Compute(Run("chau"), Vars));

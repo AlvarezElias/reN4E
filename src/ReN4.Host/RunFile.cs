@@ -61,7 +61,9 @@ public static class RunFile
     {
         try
         {
-            return JsonSerializer.Deserialize(File.ReadAllBytes(FilePath(paths)), HostJsonContext.Default.RunInfo);
+            var info = JsonSerializer.Deserialize(File.ReadAllBytes(FilePath(paths)), HostJsonContext.Default.RunInfo);
+            // A hand-edited or corrupt file must not reach code that builds a URL from the port.
+            return info is { Port: >= 1 and <= 65535, Secret: not null } ? info : null;
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {

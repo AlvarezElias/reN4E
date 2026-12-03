@@ -1,6 +1,8 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.Encodings.Web;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization.Metadata;
 using ReN4.Core.Model;
 using ReN4.Core.Validation;
 
@@ -9,8 +11,15 @@ namespace ReN4.Core.Json;
 /// <summary>Reading and writing profiles as JSON. Always goes through source-generated metadata.</summary>
 public static class ProfileJson
 {
+    // The generated context cannot set an encoder, so the options are copied from it. Accents and emoji
+    // stay readable in the file; the output is still valid JSON for any reader.
+    private static readonly JsonSerializerOptions ReadableOptions = new(ProfileJsonContext.Default.Options)
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
     public static string Serialize(Profile profile) =>
-        JsonSerializer.Serialize(profile, ProfileJsonContext.Default.Profile);
+        ReadableJson.RestoreEmoji(JsonSerializer.Serialize(profile, (JsonTypeInfo<Profile>)ReadableOptions.GetTypeInfo(typeof(Profile))));
 
     public static Profile? Deserialize(string json) =>
         JsonSerializer.Deserialize(json, ProfileJsonContext.Default.Profile);
