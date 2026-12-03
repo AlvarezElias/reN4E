@@ -56,6 +56,9 @@ public sealed class ApiClient(HttpClient http)
 
     private string? _csrfToken;
 
+    /// <summary>Raised when the host answers 401 to anything: the session is gone (ren4 restarted or was never opened).</summary>
+    public event Action? SessionLost;
+
     public static JsonSerializerOptions JsonOptions => WebJsonContext.Default.Options;
 
     // ---- session and status ----
@@ -213,7 +216,7 @@ public sealed class ApiClient(HttpClient http)
         if (response is null) return failure!.Fail<T>();
         using (response)
         {
-            if (!response.IsSuccessStatusCode) return await FailureAsync<T>(response, ct).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode) return Notify(await FailureAsync<T>(response, ct).ConfigureAwait(false));
             try
             {
                 var value = await response.Content.ReadFromJsonAsync(typeInfo, ct).ConfigureAwait(false);
@@ -234,7 +237,7 @@ public sealed class ApiClient(HttpClient http)
         if (response is null) return failure!;
         using (response)
         {
-            return response.IsSuccessStatusCode ? ApiResult<Empty>.Ok(default) : await FailureAsync<Empty>(response, ct).ConfigureAwait(false);
+            return response.IsSuccessStatusCode ? ApiResult<Empty>.Ok(default) : Notify(await FailureAsync<Empty>(response, ct).ConfigureAwait(false));
         }
     }
 
@@ -264,6 +267,12 @@ public sealed class ApiClient(HttpClient http)
         {
             return (null, new ApiResult<Empty>(ApiStatus.Unreachable, default, "ren4 tardó demasiado en responder."));
         }
+    }
+
+    private ApiResult<T> Notify<T>(ApiResult<T> result)
+    {
+        if (result.Status == ApiStatus.Unauthorized) SessionLost?.Invoke();
+        return result;
     }
 
     private static async Task<ApiResult<T>> FailureAsync<T>(HttpResponseMessage response, CancellationToken ct)

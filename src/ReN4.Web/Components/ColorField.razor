@@ -1,0 +1,25 @@
+<Field Label="@Label" Path="@Path" Help="@Help" CssClass="@CssClass" Context="f">
+    <div class="color-row">
+        <input id="@f.Id" type="color" value="@(KeyPreview.IsColor(Value) ? Value!.ToLowerInvariant() : Fallback)" @oninput="OnInput"
+               aria-describedby="@(f.DescribedBy.Length > 0 ? f.DescribedBy : null)" />
+        <code>@(Value ?? "predeterminado")</code>
+        @if (Value is not null)
+        {
+            <button type="button" class="btn small" @onclick="Clear">Quitar</button>
+        }
+    </div>
+</Field>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+    [Parameter] public string Fallback { get; set; } = "#000000";
+    [Parameter] public string? Path { get; set; }
+    [Parameter] public string? Help { get; set; }
+    [Parameter] public string? CssClass { get; set; }
+
+    private Task OnInput(ChangeEventArgs e) => ValueChanged.InvokeAsync(e.Value?.ToString()?.ToUpperInvariant());
+
+    private Task Clear() => ValueChanged.InvokeAsync(null);
+}

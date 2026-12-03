@@ -1,0 +1,30 @@
+<Field Label="@Label" Path="@Path" Help="@Help" CssClass="@CssClass" Context="f">
+    <select id="@f.Id" @onchange="OnChange" aria-invalid="@(f.Invalid ? "true" : null)" aria-describedby="@(f.DescribedBy.Length > 0 ? f.DescribedBy : null)">
+        @if (Placeholder is not null)
+        {
+            <option value="" selected="@(string.IsNullOrEmpty(Value))">@Placeholder</option>
+        }
+        @foreach (var (value, text) in Options)
+        {
+            <option value="@value" selected="@(value == Value)">@text</option>
+        }
+        @if (!string.IsNullOrEmpty(Value) && Options.All(o => o.Value != Value))
+        {
+            <option value="@Value" selected>@Value (no existe)</option>
+        }
+    </select>
+</Field>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<(string Value, string Text)> Options { get; set; } = [];
+    [Parameter] public string? Placeholder { get; set; }
+    [Parameter] public string? Path { get; set; }
+    [Parameter] public string? Help { get; set; }
+    [Parameter] public string? CssClass { get; set; }
+
+    private Task OnChange(ChangeEventArgs e) =>
+        ValueChanged.InvokeAsync(string.IsNullOrEmpty(e.Value?.ToString()) ? null : e.Value!.ToString());
+}

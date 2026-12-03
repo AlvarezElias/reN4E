@@ -1,0 +1,63 @@
+@* Saved versions of the profile. Restoring one saves it as the newest. *@
+<div class="history-panel">
+    <h2>Historial</h2>
+    <p class="help">Cada guardado deja una versión. Se conservan las últimas 50. Restaurar una crea una versión nueva: no pierdes nada.</p>
+    @if (Ctx.Session.History.Count == 0)
+    {
+        <p class="muted">Todavía no hay versiones guardadas.</p>
+    }
+
+    <ul class="history-list">
+        @foreach (var (item, index) in Ctx.Session.History.Select((h, i) => (h, i)))
+        {
+            <li @key="item.Id">
+                <div>
+                    <strong>@item.CreatedAt.ToLocalTime().ToString("d MMM yyyy, HH:mm:ss")</strong>
+                    <span class="muted">· @SourceText(item.Source) · <code>@item.Revision[..Math.Min(8, item.Revision.Length)]</code></span>
+                    @if (index == 0)
+                    {
+                        <span class="badge ok">Más reciente</span>
+                    }
+                </div>
+                @if (index > 0)
+                {
+                    <button type="button" class="btn small" @onclick="() => _restoring = item">Restaurar</button>
+                }
+            </li>
+        }
+    </ul>
+</div>
+
+@if (_restoring is { } entry)
+{
+    <ConfirmDialog Title="Restaurar esta versión" ConfirmText="Restaurar" OnCancel="() => _restoring = null" OnConfirm="Restore">
+        <p>Se restaurará la versión del <strong>@entry.CreatedAt.ToLocalTime().ToString("d MMM yyyy, HH:mm:ss")</strong> y se guardará como la más reciente.</p>
+        @if (Ctx.State.IsDirty)
+        {
+            <p class="banner warn">Tienes cambios sin guardar: se descartarán.</p>
+        }
+    </ConfirmDialog>
+}
+
+@code {
+    private HistoryItem? _restoring;
+
+    [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
+
+    private static string SourceText(string source) => source switch
+    {
+        "editor" => "guardado desde el editor",
+        "file" => "versión del archivo editada a mano",
+        _ => source,
+    };
+
+    private async Task Restore()
+    {
+        var entry = _restoring!;
+        _restoring = null;
+        var result = await Ctx.Session.RestoreAsync(entry.Id, Ctx.App.ProfileIds);
+        Ctx.Live.Notify(result.IsOk ? NoticeKind.Info : NoticeKind.Warning,
+            result.IsOk ? "Versión restaurada." : result.Message ?? "No se pudo restaurar esa versión.");
+        await Ctx.App.RefreshProfilesAsync();
+    }
+}

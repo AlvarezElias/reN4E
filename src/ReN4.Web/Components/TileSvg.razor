@@ -1,0 +1,34 @@
+@* Draws a key or zone the way the device does. Colours go in SVG attributes, not style="", so the page needs no inline styles. *@
+<svg class="tile-svg" viewBox="0 0 @Preview.Width @Preview.Height" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+    @if (Preview.BackgroundTo is { } to)
+    {
+        <defs>
+            <linearGradient id="@_gradient" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="@Preview.BackgroundFrom" />
+                <stop offset="1" stop-color="@to" />
+            </linearGradient>
+        </defs>
+        <rect width="@Preview.Width" height="@Preview.Height" fill="url(#@_gradient)" />
+    }
+    else
+    {
+        <rect width="@Preview.Width" height="@Preview.Height" fill="@Preview.BackgroundFrom" />
+    }
+    @if (IconUrl is not null)
+    {
+        <image href="@IconUrl" x="0" y="0" width="@Preview.Width" height="@Preview.Height"
+               preserveAspectRatio="@(Preview.IconCover ? "xMidYMid slice" : "xMidYMid meet")" />
+    }
+    @foreach (var line in Preview.Title)
+    {
+        <SvgText X="@(Preview.Width / 2.0)" Y="@line.Y" Size="@Preview.TitleSize" Color="@Preview.TitleColor" Content="@line.Text" />
+    }
+</svg>
+
+@code {
+    private static int _next;
+    private readonly string _gradient = "g" + Interlocked.Increment(ref _next);
+
+    [Parameter, EditorRequired] public KeyPreview Preview { get; set; } = null!;
+    [Parameter] public string? IconUrl { get; set; }
+}

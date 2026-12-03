@@ -1,0 +1,112 @@
+@* The editing panel of the selected key, knob, zone or strip. *@
+@{
+    var control = Ctx.State.Selected!.Value;
+    var pageIndex = Ctx.State.PageIndex;
+    var basePath = IssueIndex.ControlPointer(pageIndex, control);
+    var key = control.Kind == ControlKind.Key ? ProfileOps.GetKey(Ctx.State.Profile, pageIndex, control.Id) : null;
+    var knob = control.Kind is ControlKind.Knob or ControlKind.Zone
+        ? Ctx.State.CurrentPage?.Knobs?.GetValueOrDefault(control.Kind == ControlKind.Knob ? control.Id : control.Id)
+        : null;
+    var live = Ctx.IsLit(control);
+}
+
+<div class="control-panel" aria-label="@($"Edición de {control.Label.ToLowerInvariant()}")">
+    <div class="panel-head">
+        <h2>@control.Label <small class="muted">· página "@(Ctx.State.CurrentPage?.Name ?? Ctx.State.CurrentPage?.Id)"</small></h2>
+        @if (live)
+        {
+            <span class="badge ok" role="status">En uso en el equipo</span>
+        }
+        <button type="button" class="btn small" @onclick="() => Ctx.State.Select(null)">Cerrar</button>
+    </div>
+
+    @switch (control.Kind)
+    {
+        case ControlKind.Key:
+            <TextField Label="Título" Value="@key?.Title" Path="@(basePath + "/title")" Placeholder="Texto que se ve en la tecla"
+                       Help="Usa una línea nueva para partirlo en dos."
+                       ValueChanged="@(v => UpdateKey(k => k with { Title = ProfileOps.NullIfEmpty(v) }, basePath + "/title"))" />
+            <StyleEditor Style="@key?.Style" Path="@(basePath + "/style")"
+                         StyleChanged="@(c => UpdateKey(k => k with { Style = c.Style }, basePath + "/style/" + c.Field))" />
+            <IconEditor Icon="@key?.Icon" Path="@(basePath + "/icon")" Name="@control.Label"
+                        IconChanged="i => UpdateKey(k => k with { Icon = i })" />
+            <div class="slots">
+                <h3>Acciones</h3>
+                @foreach (var slot in control.Slots)
+                {
+                    <ActionSlot Pointer="ActionPointer.Of(pageIndex, control, slot.Name)" Label="@slot.Label" OnReview="OnReviewApproval" @key="@(control.Path + slot.Name)" />
+                }
+            </div>
+            <div class="panel-foot">
+                <button type="button" class="btn small" @onclick="() => Ctx.State.CopyKey(control.Id)" disabled="@(key is null)">Copiar tecla</button>
+                <button type="button" class="btn small" @onclick="Paste" disabled="@(Ctx.State.Clipboard is null)">Pegar aquí</button>
+                <button type="button" class="btn small danger" @onclick="Clear" disabled="@(key is null)">Vaciar tecla</button>
+            </div>
+            <p class="help">También puedes arrastrar una tecla sobre otra para intercambiarlas.</p>
+            break;
+        case ControlKind.Knob:
+            <TextField Label="Título" Value="@knob?.Title" Path="@(basePath + "/title")" Placeholder="Por ejemplo, Volumen"
+                       Help="La zona de la franja que está sobre la perilla muestra este título y su imagen."
+                       ValueChanged="@(v => UpdateKnob(k => k with { Title = ProfileOps.NullIfEmpty(v) }, basePath + "/title"))" />
+            <IconEditor Icon="@knob?.Icon" Path="@(basePath + "/icon")" Name="@control.Label"
+                        IconChanged="i => UpdateKnob(k => k with { Icon = i })" />
+            <div class="slots">
+                <h3>Acciones</h3>
+                @foreach (var slot in control.Slots)
+                {
+                    <ActionSlot Pointer="ActionPointer.Of(pageIndex, control, slot.Name)" Label="@slot.Label" OnReview="OnReviewApproval" @key="@(control.Path + slot.Name)" />
+                }
+            </div>
+            <p class="help">En una perilla, la acción de girar se repite en cada clic de giro.</p>
+            break;
+        case ControlKind.Zone:
+            <p class="help">Una zona solo avisa cuando la sueltas. Su título e imagen son los de la <button type="button" class="link" @onclick="() => Ctx.State.Select(ControlRef.Knob(int.Parse(control.Id)))">perilla @control.Id</button>@(knob?.Title is { } t ? $" (\"{t}\")" : "").</p>
+            <div class="slots">
+                <h3>Acciones</h3>
+                @foreach (var slot in control.Slots)
+                {
+                    <ActionSlot Pointer="ActionPointer.Of(pageIndex, control, slot.Name)" Label="@slot.Label" OnReview="OnReviewApproval" @key="@(control.Path + slot.Name)" />
+                }
+            </div>
+            break;
+        default:
+            <p class="help">Se activa al deslizar el dedo por toda la franja táctil, de lado a lado.</p>
+            <div class="slots">
+                <h3>Acciones</h3>
+                @foreach (var slot in control.Slots)
+                {
+                    <ActionSlot Pointer="ActionPointer.Of(pageIndex, control, slot.Name)" Label="@slot.Label" OnReview="OnReviewApproval" @key="@(control.Path + slot.Name)" />
+                }
+            </div>
+            break;
+    }
+</div>
+
+@code {
+    [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
+    [Parameter] public EventCallback<string> OnReviewApproval { get; set; }
+
+    private void UpdateKey(Func<KeySpec, KeySpec> edit, string? coalesce = null)
+    {
+        var control = Ctx.State.Selected!.Value;
+        Ctx.Edit(p => ProfileOps.UpdateKey(p, Ctx.State.PageIndex, control.Id, edit), coalesce);
+    }
+
+    private void UpdateKnob(Func<KnobSpec, KnobSpec> edit, string? coalesce = null)
+    {
+        var control = Ctx.State.Selected!.Value;
+        Ctx.Edit(p => ProfileOps.UpdateKnob(p, Ctx.State.PageIndex, control.Id, edit), coalesce);
+    }
+
+    private void Paste()
+    {
+        var control = Ctx.State.Selected!.Value;
+        if (Ctx.State.Clipboard is { } copy) Ctx.Edit(p => ProfileOps.SetKey(p, Ctx.State.PageIndex, control.Id, copy));
+    }
+
+    private void Clear()
+    {
+        var control = Ctx.State.Selected!.Value;
+        Ctx.Edit(p => ProfileOps.SetKey(p, Ctx.State.PageIndex, control.Id, null));
+    }
+}

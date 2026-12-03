@@ -1,0 +1,82 @@
+@* name = value pairs (profile variables, environment variables of a command). *@
+<div class="field @CssClass">
+    <span class="label" id="@_id">@Label</span>
+    <ul class="list-editor kv" aria-labelledby="@_id">
+        @foreach (var (name, value) in Items)
+        {
+            var key = name;
+            var issues = Path is not null && Ctx is not null ? Ctx.IssuesAt(JsonPointer.Append(Path, key)) : [];
+            <li @key="key">
+                <input type="text" class="mono" value="@key" placeholder="nombre" spellcheck="false" autocomplete="off"
+                       aria-label="@($"Nombre de {key}")" aria-invalid="@(issues.Count > 0 ? "true" : null)"
+                       @onchange="e => Rename(key, e.Value?.ToString() ?? string.Empty)" />
+                <span aria-hidden="true">=</span>
+                <input type="text" class="mono" value="@value" placeholder="valor" spellcheck="false" autocomplete="off"
+                       aria-label="@($"Valor de {key}")" @oninput="e => SetValue(key, e.Value?.ToString() ?? string.Empty)" />
+                <button type="button" class="icon-btn" aria-label="@($"Quitar {key}")" @onclick="() => Remove(key)">×</button>
+                @foreach (var issue in issues)
+                {
+                    <small class="issue error" role="alert">@issue.Message</small>
+                }
+            </li>
+        }
+    </ul>
+    <div class="row">
+        <input type="text" class="mono" @bind="_newName" @bind:event="oninput" placeholder="@NewPlaceholder" spellcheck="false"
+               autocomplete="off" aria-label="Nombre nuevo" @onkeydown="OnNewKey" />
+        <button type="button" class="btn small" @onclick="Add" disabled="@(string.IsNullOrWhiteSpace(_newName))">Agregar</button>
+    </div>
+    @if (Help is not null)
+    {
+        <small class="help">@Help</small>
+    }
+</div>
+
+@code {
+    private static int _next;
+    private readonly string _id = "kv" + Interlocked.Increment(ref _next);
+    private string _newName = "";
+
+    [CascadingParameter] public EditorContext? Ctx { get; set; }
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public IReadOnlyDictionary<string, string>? Value { get; set; }
+    [Parameter] public EventCallback<IReadOnlyDictionary<string, string>> ValueChanged { get; set; }
+    [Parameter] public string? Path { get; set; }
+    [Parameter] public string NewPlaceholder { get; set; } = "nombre nuevo";
+    [Parameter] public string? Help { get; set; }
+    [Parameter] public string? CssClass { get; set; }
+
+    private IReadOnlyList<KeyValuePair<string, string>> Items => (Value ?? new Dictionary<string, string>()).ToList();
+
+    private Task Emit(IEnumerable<KeyValuePair<string, string>> pairs)
+    {
+        var map = new Dictionary<string, string>();
+        foreach (var (k, v) in pairs) map[k] = v;
+        return ValueChanged.InvokeAsync(map);
+    }
+
+    private Task SetValue(string name, string value) =>
+        Emit(Items.Select(p => p.Key == name ? new KeyValuePair<string, string>(name, value) : p));
+
+    private Task Remove(string name) => Emit(Items.Where(p => p.Key != name));
+
+    private Task Rename(string name, string newName)
+    {
+        newName = newName.Trim();
+        if (newName.Length == 0 || (newName != name && Items.Any(p => p.Key == newName))) return Task.CompletedTask;
+        return Emit(Items.Select(p => p.Key == name ? new KeyValuePair<string, string>(newName, p.Value) : p));
+    }
+
+    private async Task Add()
+    {
+        var name = _newName.Trim();
+        if (name.Length == 0 || Items.Any(p => p.Key == name)) return;
+        _newName = "";
+        await Emit([.. Items, new KeyValuePair<string, string>(name, "")]);
+    }
+
+    private async Task OnNewKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await Add();
+    }
+}

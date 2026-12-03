@@ -1,0 +1,60 @@
+@* An ordered list of text values (program arguments, apps that activate a profile). *@
+<div class="field @CssClass">
+    <span class="label" id="@_id">@Label</span>
+    <ul class="list-editor" aria-labelledby="@_id">
+        @for (var i = 0; i < Items.Count; i++)
+        {
+            var index = i;
+            var path = Path is null ? null : $"{Path}/{index}";
+            var issues = path is not null && Ctx is not null ? Ctx.IssuesAt(path) : [];
+            <li>
+                <input type="text" class="mono" value="@Items[index]" placeholder="@Placeholder" spellcheck="false" autocomplete="off"
+                       aria-label="@($"{Label}, elemento {index + 1}")" aria-invalid="@(issues.Count > 0 ? "true" : null)"
+                       @oninput="e => Change(index, e.Value?.ToString() ?? string.Empty)" />
+                <button type="button" class="icon-btn" aria-label="@($"Quitar el elemento {index + 1}")" @onclick="() => Remove(index)">×</button>
+                @foreach (var issue in issues)
+                {
+                    <small class="issue error" role="alert">@issue.Message</small>
+                }
+            </li>
+        }
+    </ul>
+    <button type="button" class="btn small" @onclick="Add">@AddText</button>
+    @if (Help is not null)
+    {
+        <small class="help">@Help</small>
+    }
+</div>
+
+@code {
+    private static int _next;
+    private readonly string _id = "l" + Interlocked.Increment(ref _next);
+
+    [CascadingParameter] public EditorContext? Ctx { get; set; }
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public IReadOnlyList<string>? Value { get; set; }
+    [Parameter] public EventCallback<IReadOnlyList<string>> ValueChanged { get; set; }
+    [Parameter] public string? Path { get; set; }
+    [Parameter] public string? Placeholder { get; set; }
+    [Parameter] public string? Help { get; set; }
+    [Parameter] public string AddText { get; set; } = "Agregar";
+    [Parameter] public string? CssClass { get; set; }
+
+    private IReadOnlyList<string> Items => Value ?? [];
+
+    private Task Change(int index, string text)
+    {
+        var list = Items.ToList();
+        list[index] = text;
+        return ValueChanged.InvokeAsync(list);
+    }
+
+    private Task Remove(int index)
+    {
+        var list = Items.ToList();
+        list.RemoveAt(index);
+        return ValueChanged.InvokeAsync(list);
+    }
+
+    private Task Add() => ValueChanged.InvokeAsync([.. Items, ""]);
+}

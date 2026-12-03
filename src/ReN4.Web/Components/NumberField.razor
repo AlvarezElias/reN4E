@@ -1,0 +1,21 @@
+<Field Label="@Label" Path="@Path" Help="@Help" CssClass="@CssClass" Context="f">
+    <input id="@f.Id" type="number" value="@Value" min="@Min" max="@Max" step="@Step" placeholder="@Placeholder"
+           aria-invalid="@(f.Invalid ? "true" : null)" aria-describedby="@(f.DescribedBy.Length > 0 ? f.DescribedBy : null)"
+           @oninput="OnInput" />
+</Field>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public int? Value { get; set; }
+    [Parameter] public EventCallback<int?> ValueChanged { get; set; }
+    [Parameter] public string? Path { get; set; }
+    [Parameter] public string? Help { get; set; }
+    [Parameter] public string? Placeholder { get; set; }
+    [Parameter] public string? CssClass { get; set; }
+    [Parameter] public int? Min { get; set; }
+    [Parameter] public int? Max { get; set; }
+    [Parameter] public int Step { get; set; } = 1;
+
+    private Task OnInput(ChangeEventArgs e) =>
+        ValueChanged.InvokeAsync(int.TryParse(e.Value?.ToString(), out var n) ? n : null);
+}

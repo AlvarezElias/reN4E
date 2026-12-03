@@ -1,0 +1,99 @@
+@* Sensitive actions of the saved profile. Nothing runs from a key until the user approves it here. *@
+@{
+    var saved = Ctx.State.Saved;
+    var items = Ctx.Session.Approvals.OrderBy(a => a.Approved).ThenBy(a => a.Path, StringComparer.Ordinal).ToList();
+    var pending = items.Count(a => !a.Approved && a.Approvable);
+}
+
+<div class="approvals-panel">
+    <h2>Aprobaciones <span class="badge @(pending > 0 ? "warn" : "ok")">@(pending > 0 ? $"{pending} pendiente(s)" : "al día")</span></h2>
+    <p class="help">
+        Las acciones que ejecutan programas, comandos, atajos de teclado o texto no se ejecutan solas: cada una necesita tu aprobación.
+        La aprobación vale solo para el contenido exacto de la acción y para tu usuario; si cambias la acción o una variable que usa, hay que aprobarla de nuevo.
+    </p>
+    @if (Ctx.State.IsDirty)
+    {
+        <p class="banner warn" role="status">Tienes cambios sin guardar. Esta lista es la de la versión guardada: guarda para aprobar lo nuevo.</p>
+    }
+
+    @if (items.Count == 0)
+    {
+        <p class="muted">Este perfil no tiene acciones sensibles.</p>
+    }
+
+    <ul class="approval-list">
+        @foreach (var item in items)
+        {
+            var action = ProfileOps.GetAction(saved, ActionPointer.TryParse(item.Path, out var pointer) ? pointer : ActionPointer.Of(0, ControlRef.Strip, "onSwipeLeft"));
+            var location = ControlRef.TryParse(item.Control, out var control) ? $"{control.Label} · {ControlRef.SlotLabel(item.Slot)}" : $"{item.Control} · {item.Slot}";
+            <li class="approval @(item.Path == Highlight ? "highlight" : "") @(item.Approved ? "approved" : "")" @key="item.Path">
+                <div class="approval-head">
+                    <div>
+                        <strong>@location</strong>
+                        <span class="muted">· página "@item.PageId"</span>
+                    </div>
+                    @if (item.Approved)
+                    {
+                        <span class="badge ok">Aprobada</span>
+                    }
+                    else if (!item.Approvable)
+                    {
+                        <span class="badge warn">No se puede aprobar</span>
+                    }
+                    else
+                    {
+                        <span class="badge warn">Pendiente</span>
+                    }
+                </div>
+                <p class="summary">@item.Summary</p>
+                @if (action is not null)
+                {
+                    <dl class="details">
+                        @foreach (var detail in ActionDescriber.Details(action, saved.Variables))
+                        {
+                            <dt>@detail.Label</dt>
+                            <dd>@detail.Value</dd>
+                        }
+                    </dl>
+                }
+
+                @if (!item.Approvable)
+                {
+                    <p class="muted">Este tipo de acción no existe en esta versión, así que no se puede ejecutar ni aprobar.</p>
+                }
+                <div class="approval-actions">
+                    @if (item.Approved)
+                    {
+                        <button type="button" class="btn small" @onclick="() => Set(item, false)">Revocar aprobación</button>
+                    }
+                    else if (item.Approvable)
+                    {
+                        <button type="button" class="btn small primary" disabled="@Ctx.State.IsDirty" @onclick="() => Set(item, true)">
+                            Aprobar esta acción
+                        </button>
+                    }
+                    @if (ActionPointer.TryParse(item.Path, out var testPointer))
+                    {
+                        <button type="button" class="btn small" @onclick="() => Ctx.TestAsync(testPointer)">Probar</button>
+                        <button type="button" class="btn small" @onclick="() => Show(item)">Ver en la réplica</button>
+                    }
+                </div>
+            </li>
+        }
+    </ul>
+</div>
+
+@code {
+    [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
+    [Parameter] public string? Highlight { get; set; }
+
+    private async Task Set(ApprovalItem item, bool approve)
+    {
+        var result = await Ctx.Session.SetApprovalAsync(item.Path, approve);
+        Ctx.Live.Notify(result.IsOk ? NoticeKind.Info : NoticeKind.Warning,
+            result.IsOk ? (approve ? "Acción aprobada." : "Aprobación revocada.") : result.Message ?? "No se pudo cambiar la aprobación.");
+        await Ctx.App.RefreshProfilesAsync();
+    }
+
+    private void Show(ApprovalItem item) => Ctx.State.Reveal(item.Path);
+}

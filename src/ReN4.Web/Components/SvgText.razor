@@ -1,0 +1,11 @@
+@* Own component because Razor reserves <text> inside code blocks. *@
+<text x="@X" y="@Y" text-anchor="middle" font-size="@Size" font-weight="700"
+      font-family="-apple-system, system-ui, sans-serif" fill="@Color">@Content</text>
+
+@code {
+    [Parameter] public double X { get; set; }
+    [Parameter] public double Y { get; set; }
+    [Parameter] public double Size { get; set; }
+    [Parameter] public string Color { get; set; } = "";
+    [Parameter] public string Content { get; set; } = "";
+}

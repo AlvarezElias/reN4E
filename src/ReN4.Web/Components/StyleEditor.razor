@@ -1,0 +1,61 @@
+@* Background, title colour, size and position of a key. *@
+@{
+    var style = Style ?? new KeyStyle();
+    var background = style.Background;
+    var mode = background is null ? "none" : background.IsGradient ? "gradient" : "solid";
+}
+
+<fieldset class="field style-editor">
+    <legend>Aspecto</legend>
+    <SelectField Label="Fondo" Value="@mode"
+                 Options="@(new List<(string, string)> { ("none", "Negro (predeterminado)"), ("solid", "Color liso"), ("gradient", "Degradado vertical") })"
+                 ValueChanged="SetMode" />
+    @if (mode == "solid")
+    {
+        <ColorField Label="Color de fondo" Value="@background!.Color" Path="@(Path + "/background")"
+                    ValueChanged="@(v => Update(style with { Background = v is null ? null : new BackgroundSpec { Color = v } }, "bg"))" />
+    }
+    else if (mode == "gradient")
+    {
+        <div class="two">
+            <ColorField Label="Color de arriba" Value="@background!.From" Path="@(Path + "/background/from")"
+                        ValueChanged="@(v => Update(style with { Background = new BackgroundSpec { From = v ?? "#000000", To = background.To ?? "#000000" } }, "from"))" />
+            <ColorField Label="Color de abajo" Value="@background.To" Path="@(Path + "/background/to")"
+                        ValueChanged="@(v => Update(style with { Background = new BackgroundSpec { From = background.From ?? "#000000", To = v ?? "#000000" } }, "to"))" />
+        </div>
+    }
+
+    <ColorField Label="Color del título" Value="@style.TitleColor" Fallback="#ffffff" Path="@(Path + "/titleColor")"
+                ValueChanged="@(v => Update(style with { TitleColor = v }, "titleColor"))" />
+    <div class="two">
+        <NumberField Label="Tamaño del título" Value="@style.TitleSize" Path="@(Path + "/titleSize")" Min="6" Max="72" Placeholder="18"
+                     ValueChanged="@(v => Update(style with { TitleSize = v }, "titleSize"))" />
+        <SelectField Label="Posición del título" Value="@(style.TitlePosition ?? "bottom")" Path="@(Path + "/titlePosition")"
+                     Options="@(new List<(string, string)> { ("top", "Arriba"), ("middle", "Centro"), ("bottom", "Abajo") })"
+                     ValueChanged="@(v => Update(style with { TitlePosition = v == "bottom" ? null : v }, "titlePosition"))" />
+    </div>
+    <CheckField Label="Mostrar el título" Value="@(style.ShowTitle != false)"
+                ValueChanged="@(v => Update(style with { ShowTitle = v ? null : false }, "showTitle"))" />
+</fieldset>
+
+@code {
+    [Parameter] public KeyStyle? Style { get; set; }
+
+    /// <summary>JSON pointer of the style, for example <c>/pages/0/keys/1,1/style</c>.</summary>
+    [Parameter, EditorRequired] public string Path { get; set; } = "";
+    [Parameter] public EventCallback<(KeyStyle? Style, string Field)> StyleChanged { get; set; }
+
+    private Task Update(KeyStyle style, string field) => StyleChanged.InvokeAsync((ProfileOps.TidyStyle(style), field));
+
+    private Task SetMode(string? mode)
+    {
+        var style = Style ?? new KeyStyle();
+        var next = mode switch
+        {
+            "solid" => new BackgroundSpec { Color = "#1B2A41" },
+            "gradient" => new BackgroundSpec { From = "#1B2A41", To = "#324A5F" },
+            _ => null,
+        };
+        return Update(style with { Background = next }, "bgmode");
+    }
+}

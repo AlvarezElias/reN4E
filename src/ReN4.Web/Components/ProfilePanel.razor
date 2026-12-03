@@ -1,0 +1,36 @@
+@* Name, apps that activate the profile and variables. *@
+@{
+    var profile = Ctx.State.Profile;
+}
+
+<div class="profile-panel">
+    <h2>Perfil</h2>
+    <TextField Label="Nombre" Value="@profile.Name" Path="/name"
+               ValueChanged="@(v => Ctx.Edit(p => ProfileOps.SetName(p, v), "profile-name"))" />
+    <p class="help">Id: <code>@profile.Id</code> (no cambia: otros perfiles y atajos pueden apuntar a él).</p>
+
+    <StringListEditor Label="Se activa solo con estas apps" Value="@profile.ActivateWhen?.Apps" Path="/activateWhen/apps"
+                      Placeholder="com.apple.Safari" AddText="Agregar app"
+                      Help="Identificadores (bundle id) de las apps. Cuando una de ellas pasa al frente, este perfil se activa en el equipo."
+                      ValueChanged="@(v => Ctx.Edit(p => ProfileOps.SetActivateApps(p, v), "profile-apps"))" />
+    <PickFrontApp />
+
+    <KeyValueEditor Label="Variables" Value="@profile.Variables" Path="/variables" NewPlaceholder="nombre (por ejemplo, repo)"
+                    Help="Se usan escribiendo ${nombre} en rutas, direcciones y comandos. Cambiar el valor de una variable también invalida las aprobaciones de las acciones que la usan."
+                    ValueChanged="@(v => Ctx.Edit(p => ProfileOps.SetVariables(p, v), "profile-vars"))" />
+
+    <div class="panel-foot">
+        <button type="button" class="btn small" @onclick="Activate">Activar este perfil en el equipo</button>
+        <a class="btn small" href="@ApiClient.ExportUrl(Ctx.ProfileId)" download>Exportar (.ren4)</a>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
+
+    private async Task Activate()
+    {
+        var result = await Ctx.App.Api.ActivateProfileAsync(Ctx.ProfileId, Ctx.State.CurrentPage?.Id);
+        Ctx.App.Notify(result, "Perfil activado en el equipo.");
+    }
+}

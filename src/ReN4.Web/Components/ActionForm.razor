@@ -1,0 +1,241 @@
+@* The fields of one action. Pointer says where it lives in the profile; each edit goes back through Ctx.SetAction. *@
+@{
+    var path = Pointer.ToString();
+    var own = Ctx.IssuesAt(path);
+}
+
+<div class="action-form">
+    @foreach (var issue in own)
+    {
+        <small class="issue @(issue.Severity == IssueSeverity.Error ? "error" : "warning")" role="alert">@issue.Message</small>
+    }
+
+    @switch (Action)
+    {
+        case AppOpenAction a:
+            <TextField Label="Identificador de la app (bundle id)" Value="@a.BundleId" Path="@P("bundleId")" Mono="true"
+                       Placeholder="com.apple.Safari" Help="Es el identificador que macOS da a la app. Si no lo conoces, usa la ruta."
+                       ValueChanged="@(v => Set(a with { BundleId = N(v) }, "bundleId"))" />
+            <TextField Label="Ruta de la app (opcional)" Value="@a.Path" Path="@P("path")" Mono="true"
+                       Placeholder="/Applications/Safari.app" ValueChanged="@(v => Set(a with { Path = N(v) }, "path"))" />
+            break;
+        case UrlOpenAction a:
+            <TextField Label="Dirección" Value="@a.Url" Path="@P("url")" Mono="true" Placeholder="https://ejemplo.com"
+                       Help="Las direcciones que no empiezan con http:// o https:// son sensibles y piden aprobación."
+                       ValueChanged="@(v => Set(a with { Url = N(v) }, "url"))" />
+            break;
+        case FileOpenAction a:
+            <TextField Label="Archivo o carpeta" Value="@a.Path" Path="@P("path")" Mono="true" Placeholder="~/Documentos/notas.txt"
+                       Help="Admite ~ y variables como ${repo}." ValueChanged="@(v => Set(a with { Path = N(v) }, "path"))" />
+            break;
+        case ProcessRunAction a:
+            <TextField Label="Programa" Value="@a.Executable" Path="@P("executable")" Mono="true" Placeholder="/usr/bin/env"
+                       Help="Ruta completa del programa. Va sin intérprete: los espacios y símbolos no se reinterpretan."
+                       ValueChanged="@(v => Set(a with { Executable = N(v) }, "executable"))" />
+            <StringListEditor Label="Argumentos" Value="@a.Args" Path="@P("args")" AddText="Agregar argumento" Placeholder="argumento"
+                              Help="Uno por elemento. Admite variables como ${repo}."
+                              ValueChanged="@(v => Set(a with { Args = v.Count == 0 ? null : v }, "args"))" />
+            <TextField Label="Carpeta de trabajo (opcional)" Value="@a.WorkingDirectory" Path="@P("workingDirectory")" Mono="true"
+                       Placeholder="${repo}" ValueChanged="@(v => Set(a with { WorkingDirectory = N(v) }, "workingDirectory"))" />
+            <KeyValueEditor Label="Variables de entorno" Value="@a.Env" Path="@P("env")" NewPlaceholder="NOMBRE"
+                            ValueChanged="@(v => Set(a with { Env = v.Count == 0 ? null : v }, "env"))" />
+            <div class="two">
+                <NumberField Label="Tiempo límite (segundos)" Value="@a.TimeoutSeconds" Path="@P("timeoutSeconds")" Min="1"
+                             Max="@ProfileValidator.MaxTimeoutSeconds" Placeholder="predeterminado"
+                             ValueChanged="@(v => Set(a with { TimeoutSeconds = v }, "timeoutSeconds"))" />
+                <CheckField Label="Mostrar el resultado" Value="@(a.ShowResult == true)"
+                            Help="Avisa en el editor si terminó bien o mal."
+                            ValueChanged="@(v => Set(a with { ShowResult = v ? true : null }, "showResult"))" />
+            </div>
+            break;
+        case TerminalRunAction a:
+            <TextField Label="Comando" Value="@a.Command" Path="@P("command")" Mono="true" Multiline="true" Rows="3"
+                       Placeholder="docker compose logs --follow api"
+                       Help="Se escribe en una ventana de Terminal, así que admite |, && y redirecciones. Es más flexible y más riesgoso que ejecutar un programa."
+                       ValueChanged="@(v => Set(a with { Command = N(v) }, "command"))" />
+            <TextField Label="Carpeta de trabajo (opcional)" Value="@a.WorkingDirectory" Path="@P("workingDirectory")" Mono="true"
+                       Placeholder="${repo}" ValueChanged="@(v => Set(a with { WorkingDirectory = N(v) }, "workingDirectory"))" />
+            <CheckField Label="Dejar la ventana abierta al terminar" Value="@(a.KeepOpen == true)"
+                        ValueChanged="@(v => Set(a with { KeepOpen = v ? true : null }, "keepOpen"))" />
+            break;
+        case HotkeyAction a:
+            var hotkey = HotkeyParts.Parse(a.Keys);
+            <fieldset class="field">
+                <legend>Atajo de teclado</legend>
+                <div class="chips">
+                    <CheckField Label="⌃ Control" Value="hotkey.Ctrl" ValueChanged="v => SetHotkey(a, hotkey with { Ctrl = v })" />
+                    <CheckField Label="⌥ Opción" Value="hotkey.Alt" ValueChanged="v => SetHotkey(a, hotkey with { Alt = v })" />
+                    <CheckField Label="⇧ Mayúsculas" Value="hotkey.Shift" ValueChanged="v => SetHotkey(a, hotkey with { Shift = v })" />
+                    <CheckField Label="⌘ Comando" Value="hotkey.Cmd" ValueChanged="v => SetHotkey(a, hotkey with { Cmd = v })" />
+                    <CheckField Label="fn" Value="hotkey.Fn" ValueChanged="v => SetHotkey(a, hotkey with { Fn = v })" />
+                </div>
+            </fieldset>
+            <TextField Label="Tecla" Value="@hotkey.Key" Path="@P("keys")" Mono="true" Placeholder="4"
+                       Help="Una letra, número o nombre de tecla (space, return, tab, left, f5…). El atajo resultante:"
+                       ValueChanged="v => SetHotkey(a, hotkey with { Key = v.Trim() })" />
+            <p class="preview-text"><code>@(string.IsNullOrEmpty(a.Keys) ? "(sin definir)" : a.Keys)</code></p>
+            break;
+        case TextTypeAction a:
+            <TextField Label="Texto" Value="@a.Text" Path="@P("text")" Multiline="true" Rows="3"
+                       Help="Se escribe con el teclado en la app que esté al frente. Admite variables como ${correo}."
+                       ValueChanged="@(v => Set(a with { Text = N(v) }, "text"))" />
+            break;
+        case MediaAction a:
+            <SelectField Label="Comando" Value="@a.Command" Path="@P("command")"
+                         Options="@(ActionKinds.MediaCommands.Select(c => (c, ActionKinds.MediaLabel(c))).ToList())"
+                         ValueChanged="@(v => Set(a with { Command = v }, "command"))" />
+            break;
+        case AudioVolumeAction a:
+            <NumberField Label="Cambio de volumen" Value="@a.Step" Path="@P("step")" Min="-100" Max="100"
+                         Help="Positivo sube, negativo baja. En una perilla se aplica en cada clic de giro."
+                         ValueChanged="@(v => Set(a with { Step = v }, "step"))" />
+            break;
+        case AudioMuteAction a:
+            <SelectField Label="Modo" Value="@a.Mode" Path="@P("mode")"
+                         Options="@(ActionKinds.MuteModes.Select(m => (m, ActionKinds.MuteLabel(m))).ToList())"
+                         ValueChanged="@(v => Set(a with { Mode = v }, "mode"))" />
+            break;
+        case DeviceBrightnessAction a:
+            var byValue = a.Value is not null;
+            <SelectField Label="Cómo cambiar el brillo" Value="@(byValue ? "value" : "step")"
+                         Options="@(new List<(string, string)> { ("step", "Subir o bajar en pasos"), ("value", "Fijar un valor") })"
+                         ValueChanged="@(v => Set(v == "value" ? new DeviceBrightnessAction { Value = 50 } : new DeviceBrightnessAction { Step = 10 }, "mode"))" />
+            @if (byValue)
+            {
+                <NumberField Label="Brillo (0 a 100)" Value="@a.Value" Path="@P("value")" Min="0" Max="100"
+                             ValueChanged="@(v => Set(a with { Value = v }, "value"))" />
+            }
+            else
+            {
+                <NumberField Label="Cambio de brillo" Value="@a.Step" Path="@P("step")" Min="-100" Max="100"
+                             Help="Positivo sube, negativo baja."
+                             ValueChanged="@(v => Set(a with { Step = v }, "step"))" />
+            }
+
+            break;
+        case PageGotoAction a:
+            <SelectField Label="Página" Value="@a.Page" Path="@P("page")" Placeholder="Elige una página…"
+                         Options="@(Ctx.State.Profile.Pages.Select(p => (p.Id, p.Name ?? p.Id)).ToList())"
+                         ValueChanged="@(v => Set(a with { Page = v }, "page"))" />
+            break;
+        case PageNextAction:
+            <p class="help">Avanza a la página siguiente y, desde la última, vuelve a la primera.</p>
+            break;
+        case PagePreviousAction:
+            <p class="help">Retrocede a la página anterior y, desde la primera, salta a la última.</p>
+            break;
+        case ProfileSwitchAction a:
+            <SelectField Label="Perfil" Value="@a.Profile" Path="@P("profile")" Placeholder="Elige un perfil…"
+                         Options="@(Ctx.App.Profiles.Select(p => (p.Id, p.Name)).ToList())"
+                         ValueChanged="@(v => Set(a with { Profile = v }, "profile"))" />
+            break;
+        case DelayAction a:
+            <NumberField Label="Espera (milisegundos)" Value="@a.Milliseconds" Path="@P("milliseconds")" Min="0"
+                         Max="@ProfileValidator.MaxDelayMilliseconds" Help="1000 ms = 1 segundo."
+                         ValueChanged="@(v => Set(a with { Milliseconds = v }, "milliseconds"))" />
+            break;
+        case ShortcutRunAction a:
+            <TextField Label="Nombre del atajo" Value="@a.Name" Path="@P("name")" Placeholder="Modo concentración"
+                       Help="Tal como aparece en la app Atajos de macOS."
+                       ValueChanged="@(v => Set(a with { Name = N(v) }, "name"))" />
+            break;
+        case AppleScriptAction a:
+            <TextField Label="Script" Value="@a.Script" Path="@P("script")" Mono="true" Multiline="true" Rows="5"
+                       Placeholder="tell application &quot;Finder&quot; to activate"
+                       ValueChanged="@(v => Set(a with { Script = N(v) }, "script"))" />
+            break;
+        case SequenceAction a:
+            <SelectField Label="Si un paso falla" Value="@(a.OnError ?? "stop")" Path="@P("onError")"
+                         Options="@(new List<(string, string)> { ("stop", "Detener la secuencia"), ("continue", "Seguir con el siguiente paso") })"
+                         ValueChanged="@(v => Set(a with { OnError = v == "stop" ? null : v }, "onError"))" />
+            <ol class="steps" aria-label="Pasos de la secuencia">
+                @for (var i = 0; i < (a.Steps?.Count ?? 0); i++)
+                {
+                    var index = i;
+                    var step = a.Steps![index];
+                    var stepPointer = Pointer.Step(index);
+                    <li class="step" @key="@($"{path}-{index}")">
+                        <div class="step-head">
+                            <span class="step-n">@(index + 1)</span>
+                            <select aria-label="@($"Tipo del paso {index + 1}")" @onchange="e => ChangeStepType(stepPointer, step, e.Value?.ToString())">
+                                @foreach (var group in ActionKinds.Grouped)
+                                {
+                                    <optgroup label="@group.Key">
+                                        @foreach (var kind in group)
+                                        {
+                                            <option value="@kind.Type" selected="@(step.Type == kind.Type)">@kind.Label</option>
+                                        }
+                                    </optgroup>
+                                }
+                                @if (step is UnknownAction unknown)
+                                {
+                                    <option value="@unknown.Type" selected>Desconocida (@unknown.Type)</option>
+                                }
+                            </select>
+                            <button type="button" class="icon-btn" aria-label="@($"Subir el paso {index + 1}")" disabled="@(index == 0)"
+                                    @onclick="() => Ctx.Edit(p => ProfileOps.MoveStep(p, Pointer, index, -1))">↑</button>
+                            <button type="button" class="icon-btn" aria-label="@($"Bajar el paso {index + 1}")" disabled="@(index == a.Steps!.Count - 1)"
+                                    @onclick="() => Ctx.Edit(p => ProfileOps.MoveStep(p, Pointer, index, 1))">↓</button>
+                            <button type="button" class="icon-btn" aria-label="@($"Quitar el paso {index + 1}")"
+                                    @onclick="() => Ctx.Edit(p => ProfileOps.RemoveStep(p, Pointer, index))">×</button>
+                        </div>
+                        <ActionForm Pointer="stepPointer" Action="step" />
+                    </li>
+                }
+            </ol>
+            <div class="row add-step">
+                <select aria-label="Tipo del paso nuevo" @onchange="e => _newStep = e.Value?.ToString() ?? ActionTypes.Delay">
+                    @foreach (var group in ActionKinds.Grouped)
+                    {
+                        <optgroup label="@group.Key">
+                            @foreach (var kind in group)
+                            {
+                                <option value="@kind.Type" selected="@(kind.Type == _newStep)">@kind.Label</option>
+                            }
+                        </optgroup>
+                    }
+                </select>
+                <button type="button" class="btn small" @onclick="() => AddStep(a)">Agregar paso</button>
+            </div>
+            @if ((a.Steps?.Count ?? 0) == 0)
+            {
+                <small class="help">Una secuencia necesita al menos un paso.</small>
+            }
+
+            break;
+        case UnknownAction u:
+            <p class="help">Este tipo de acción (<code>@u.Type</code>) no existe en esta versión. Se conserva tal cual en el archivo, pero no se ejecutará.</p>
+            <pre class="raw">@u.Raw.ToString()</pre>
+            break;
+    }
+</div>
+
+@code {
+    private string _newStep = ActionTypes.Delay;
+
+    [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
+    [Parameter, EditorRequired] public ActionPointer Pointer { get; set; } = null!;
+    [Parameter, EditorRequired] public ProfileAction Action { get; set; } = null!;
+
+    private string P(string field) => Pointer.Pointer(field);
+
+    /// <summary>Empty text means "not set": the JSON should not carry empty strings.</summary>
+    private static string? N(string? text) => string.IsNullOrEmpty(text) ? null : text;
+
+    // The coalescing key is the field's own pointer, so typing in one field is one undo step.
+    private void Set(ProfileAction updated, string field) => Ctx.SetAction(Pointer, updated, Pointer.Pointer(field));
+
+    private void SetHotkey(HotkeyAction action, HotkeyParts parts) =>
+        Ctx.SetAction(Pointer, action with { Keys = N(parts.Format()) }, Pointer.Pointer("keys"));
+
+    private void ChangeStepType(ActionPointer stepPointer, ProfileAction current, string? type)
+    {
+        if (type is null || type == current.Type) return;
+        if (ActionKinds.Create(type) is { } created) Ctx.SetAction(stepPointer, created);
+    }
+
+    private void AddStep(SequenceAction sequence)
+    {
+        if (ActionKinds.Create(_newStep) is { } step) Ctx.Edit(p => ProfileOps.AddStep(p, Pointer, step));
+    }
+}

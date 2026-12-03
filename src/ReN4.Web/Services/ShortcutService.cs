@@ -1,0 +1,70 @@
+using Microsoft.JSInterop;
+
+namespace ReN4.Web.Services;
+
+/// <summary>
+/// Ctrl/Cmd+S, Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z need a document-wide listener that can cancel the browser's own
+/// action (saving the page). That cannot be done from Razor, so a small module (wwwroot/js/shortcuts.js) reports
+/// the key combinations back here.
+/// </summary>
+public sealed class ShortcutService(IJSRuntime js) : IAsyncDisposable
+{
+    private IJSObjectReference? _module;
+    private DotNetObjectReference<ShortcutService>? _self;
+
+    public event Func<Task>? SaveRequested;
+
+    public event Action? UndoRequested;
+
+    public event Action? RedoRequested;
+
+    public async Task StartAsync()
+    {
+        if (_module is not null) return;
+        try
+        {
+            _module = await js.InvokeAsync<IJSObjectReference>("import", "./js/shortcuts.js");
+            _self = DotNetObjectReference.Create(this);
+            await _module.InvokeVoidAsync("register", _self);
+        }
+        catch (JSException)
+        {
+            // Without the module the editor still works; only the keyboard shortcuts are lost.
+            _module = null;
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnShortcut(string name)
+    {
+        switch (name)
+        {
+            case "save" when SaveRequested is { } save:
+                await save();
+                break;
+            case "undo":
+                UndoRequested?.Invoke();
+                break;
+            case "redo":
+                RedoRequested?.Invoke();
+                break;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_module is not null)
+        {
+            try
+            {
+                await _module.InvokeVoidAsync("unregister");
+                await _module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+
+        _self?.Dispose();
+    }
+}
