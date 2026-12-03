@@ -18,7 +18,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T05 | `ReN4.Engine`: motor de ejecución | Sonnet · **high** | T01–T04 | en curso |
 | T06 | `ReN4.Host`: API local segura y CLI | Sonnet · medium | T01, T02 | en curso |
 | T07 | Importar y exportar: `.ren4` y StreamDock | Sonnet · medium | T01 | integrada |
-| T07b | Importador de StreamDock: atajos y rejillas de otros equipos | Sonnet · medium | T07 | en curso |
+| T07b | Importador de StreamDock: atajos y rejillas de otros equipos | Sonnet · medium | T07 | integrada |
 | T08 | `ReN4.Web`: editor Blazor | Sonnet · medium | T01, T06 | pendiente |
 | T09 | App de macOS, inicio con sesión y documentación de uso | Sonnet · low | T05, T06, T08 | pendiente |
 | T10 | Verificar con el usuario: deslizamiento, suspensión, regreso a StreamDock, cambio de app activa, permisos de macOS e importación de StreamDock | Coordinador + usuario | T00 | pendiente |
@@ -37,6 +37,10 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08–T09.
 | 2026-12-03 | Coordinador: contrato `IDeckRuntime` y `ApprovalKey` en `ReN4.Core/Runtime` (`64e5fb8`), y formato de StreamDock en [docs/formato-streamdock.md](docs/formato-streamdock.md). Ola 2 lanzada: T06 y T07. T05 espera a T04. |
 | 2026-12-03 | T04 integrada (`a6db898`): 308 tests y 10 manuales omitidos. `FrontmostApp` usa `lsappinfo` (`CGWindowList` dio resultados erróneos). Pendiente con el usuario (T10): el cambio entre dos apps, la Accesibilidad concedida (atajos y multimedia) y la automatización de Terminal. `AppLauncher.OpenFile` rechaza archivos ejecutables. Ola 2 completa: T05 lanzada. |
 | 2026-12-03 | T07 integrada (`84be6e6`): 94 tests. Prueba del coordinador sobre una copia temporal del respaldo: 63 perfiles importados, todos válidos al recargarlos. Pero hay 898 acciones no soportadas, por dos causas: 282 atajos con `NativeCode` −1 (la tecla está en `VKeyCode`) y 356 teclas de perfiles hechos para rejillas más grandes. Se abre T07b. |
+| 2026-12-03 | T07b integrada (`7d562f4`): 106 tests en Interchange. Segunda prueba sobre el respaldo:
+  - Acciones: 849 convertidas (antes 244), 48 con aviso, 450 no soportadas y 48 ignoradas. Los 63 perfiles cargan sin errores.
+  - Lo que queda son sobre todo complementos y acciones del sistema sin equivalente.
+  - `profile.rotate`: 65 de 94 no tienen `ProfileUUID` (¿"siguiente perfil"? reN4 no tiene esa acción) y 29 apuntan a perfiles que no están en el respaldo. Para T10. |
 
 ---
 
