@@ -200,7 +200,8 @@ internal sealed class ArtBuilder(DeckGeometry geometry, IProfileFileStore files)
             using var animation = decoded.Value!;
             if (animation.IsAnimated)
             {
-                var frames = animation.ToKeyFrames(request, maxFps);
+                // The renderer only draws a frame when the template carries an icon spec (its bytes are not re-read).
+                var frames = animation.ToKeyFrames(request with { Icon = new RenderIcon { Data = iconBytes, Fit = fit } }, maxFps);
                 if (!frames.IsSuccess)
                 {
                     return Warning(key, request, "Icono no válido");
