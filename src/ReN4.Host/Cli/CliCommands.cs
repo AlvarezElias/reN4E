@@ -4,6 +4,8 @@ using ReN4.Core.Model;
 using ReN4.Core.Storage;
 using ReN4.Core.Validation;
 using ReN4.Host.Api;
+using ReN4.Interchange;
+using ReN4.Interchange.StreamDock;
 using ReN4.Host.Profiles;
 using ReN4.Host.Runtime;
 using ReN4.Storage;
@@ -39,7 +41,7 @@ internal static class CliCommands
             }
         }
 
-        var options = new HostOptions { Paths = paths, Port = port, UserId = args.Value("user"), Clock = context.Clock };
+        var options = new HostOptions { Paths = paths, Port = port, UserId = args.Value("user"), Clock = context.Clock, FileLog = true };
         if (context.DeviceRuntime is { } deviceRuntime && !args.Flag("offline"))
         {
             options = options with { RuntimeFactory = deviceRuntime };
@@ -223,6 +225,9 @@ internal static class CliCommands
             }
         }
 
+        // Log file
+        Report("OK", "Registro", Path.Combine(paths.LogsDirectory, Logging.FileLoggerProvider.FileName));
+
         // Port
         var running = RunFile.Read(paths);
         if (running is not null && RunFile.IsProcessAlive(running.Pid))
@@ -286,19 +291,51 @@ internal static class CliCommands
             return Usage(context, "Usa solo una de las opciones --list, --all o --path.");
         }
 
-        var (data, exit) = OpenData(args, context);
-        if (data is null)
+        var profileId = args.Positionals[0];
+        var paths = DataPaths.Resolve(context.GetEnvironmentVariable);
+
+        // With ren4 running, the change goes through its API so the engine reloads the profile right away.
+        // Anything else (no host, or another user than the one it serves) writes to the database directly.
+        HostClient? client = null;
+        if (RunFile.Read(paths) is { } info && RunFile.IsProcessAlive(info.Pid))
         {
-            return exit;
+            var (connected, connectError) = await HostClient.ConnectAsync(info, context.Shutdown).ConfigureAwait(false);
+            if (connected is null)
+            {
+                context.Error.WriteLine(connectError);
+                return CliApp.ProblemsFound;
+            }
+
+            if (args.Value("user") is { } wanted && wanted != connected.UserId)
+            {
+                connected.Dispose();
+            }
+            else
+            {
+                client = connected;
+            }
         }
 
-        var profileId = args.Positionals[0];
-        var workspace = UserWorkspace.Create(data.Db, data.User.UserId).Value!;
-        var service = new ApprovalService(data.Db, workspace);
+        using var _ = client;
+        IApprovalBackend backend;
+        if (client is not null)
+        {
+            backend = new RemoteApprovals(client);
+        }
+        else
+        {
+            var (data, exit) = OpenData(args, context);
+            if (data is null)
+            {
+                return exit;
+            }
+
+            backend = new DirectApprovals(new ApprovalService(data.Db, UserWorkspace.Create(data.Db, data.User.UserId).Value!), data.User.UserId);
+        }
 
         if (args.Value("path") is { } path)
         {
-            var result = await service.SetAsync(profileId, path, approve: true, context.Shutdown).ConfigureAwait(false);
+            var result = await backend.SetAsync(profileId, path, context.Shutdown).ConfigureAwait(false);
             if (!result.IsOk)
             {
                 return Problem(context, result);
@@ -310,7 +347,7 @@ internal static class CliCommands
 
         if (args.Flag("all"))
         {
-            var result = await service.ApproveAllAsync(profileId, context.Shutdown).ConfigureAwait(false);
+            var result = await backend.ApproveAllAsync(profileId, context.Shutdown).ConfigureAwait(false);
             if (!result.IsOk)
             {
                 return Problem(context, result);
@@ -321,19 +358,19 @@ internal static class CliCommands
                 : $"Aprobadas {result.Value.Count} acción(es) de \"{profileId}\":");
             foreach (var action in result.Value)
             {
-                context.Out.WriteLine($"  {action.Path}  {action.Action.Type}  {action.Summary}");
+                context.Out.WriteLine($"  {action.Path}  {action.Type}  {action.Summary}");
             }
 
             return CliApp.Ok;
         }
 
-        var list = await service.ListAsync(profileId, context.Shutdown).ConfigureAwait(false);
+        var list = await backend.ListAsync(profileId, context.Shutdown).ConfigureAwait(false);
         if (!list.IsOk)
         {
             return Problem(context, list);
         }
 
-        context.Out.WriteLine($"Acciones sensibles de \"{profileId}\" (usuario \"{data.User.UserId}\"):");
+        context.Out.WriteLine($"Acciones sensibles de \"{profileId}\" (usuario \"{backend.UserId}\"):");
         if (list.Value!.Count == 0)
         {
             context.Out.WriteLine("  Ninguna.");
@@ -351,6 +388,81 @@ internal static class CliCommands
         }
 
         return CliApp.Ok;
+    }
+
+    private interface IApprovalBackend
+    {
+        string UserId { get; }
+
+        Task<ServiceResult<IReadOnlyList<ApprovalItem>>> ListAsync(string profileId, CancellationToken ct);
+
+        Task<ServiceResult<bool>> SetAsync(string profileId, string path, CancellationToken ct);
+
+        /// <summary>Approves what was pending and returns it.</summary>
+        Task<ServiceResult<IReadOnlyList<ApprovalItem>>> ApproveAllAsync(string profileId, CancellationToken ct);
+    }
+
+    private sealed class DirectApprovals(ApprovalService service, string userId) : IApprovalBackend
+    {
+        public string UserId => userId;
+
+        public Task<ServiceResult<IReadOnlyList<ApprovalItem>>> ListAsync(string profileId, CancellationToken ct) =>
+            service.ListAsync(profileId, ct);
+
+        public Task<ServiceResult<bool>> SetAsync(string profileId, string path, CancellationToken ct) =>
+            service.SetAsync(profileId, path, approve: true, ct);
+
+        public async Task<ServiceResult<IReadOnlyList<ApprovalItem>>> ApproveAllAsync(string profileId, CancellationToken ct)
+        {
+            var result = await service.ApproveAllAsync(profileId, ct).ConfigureAwait(false);
+            if (!result.IsOk)
+            {
+                return ServiceResult<IReadOnlyList<ApprovalItem>>.Fail(result.Status, result.Message!, result.Issues);
+            }
+
+            IReadOnlyList<ApprovalItem> items = result.Value!
+                .Select(a => new ApprovalItem(a.Path, a.PageId, a.Control, a.Slot, a.Action.Type, a.Summary, Approved: true, a.Approvable))
+                .ToList();
+            return ServiceResult<IReadOnlyList<ApprovalItem>>.Ok(items);
+        }
+    }
+
+    private sealed class RemoteApprovals(HostClient client) : IApprovalBackend
+    {
+        public string UserId => client.UserId;
+
+        public Task<ServiceResult<IReadOnlyList<ApprovalItem>>> ListAsync(string profileId, CancellationToken ct) =>
+            client.GetAsync($"/api/profiles/{Uri.EscapeDataString(profileId)}/approvals", HostJsonContext.Default.IReadOnlyListApprovalItem, ct);
+
+        public async Task<ServiceResult<bool>> SetAsync(string profileId, string path, CancellationToken ct)
+        {
+            var body = JsonSerializer.SerializeToUtf8Bytes(new ApprovalRequest(profileId, path), HostJsonContext.Default.ApprovalRequest);
+            var result = await client.PostAsync("/api/approvals", body, HostJsonContext.Default.ApprovalChangeResponse, ct).ConfigureAwait(false);
+            return result.IsOk
+                ? ServiceResult<bool>.Ok(true)
+                : ServiceResult<bool>.Fail(result.Status, result.Message!, result.Issues);
+        }
+
+        public async Task<ServiceResult<IReadOnlyList<ApprovalItem>>> ApproveAllAsync(string profileId, CancellationToken ct)
+        {
+            var list = await ListAsync(profileId, ct).ConfigureAwait(false);
+            if (!list.IsOk)
+            {
+                return list;
+            }
+
+            IReadOnlyList<ApprovalItem> pending = list.Value!.Where(i => !i.Approved && i.Approvable).ToList();
+            foreach (var item in pending)
+            {
+                var set = await SetAsync(profileId, item.Path, ct).ConfigureAwait(false);
+                if (!set.IsOk)
+                {
+                    return ServiceResult<IReadOnlyList<ApprovalItem>>.Fail(set.Status, set.Message!, set.Issues);
+                }
+            }
+
+            return ServiceResult<IReadOnlyList<ApprovalItem>>.Ok(pending);
+        }
     }
 
     // ---- open ---------------------------------------------------------------------------------
@@ -372,22 +484,15 @@ internal static class CliCommands
         string code;
         try
         {
-            using var http = new HttpClient(new SocketsHttpHandler { UseProxy = false })
+            using var http = HostClient.CreateHttp(info.Port);
+            var (issued, error) = await HostClient.RequestCodeAsync(http, info.Secret, context.Shutdown).ConfigureAwait(false);
+            if (issued is null)
             {
-                BaseAddress = new Uri($"http://127.0.0.1:{info.Port}"),
-                Timeout = TimeSpan.FromSeconds(5),
-            };
-            using var body = new ByteArrayContent(JsonSerializer.SerializeToUtf8Bytes(new AuthCodeRequest(info.Secret), HostJsonContext.Default.AuthCodeRequest));
-            body.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-            using var response = await http.PostAsync("/auth/code", body, context.Shutdown).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode)
-            {
-                context.Error.WriteLine($"ren4 rechazó la solicitud (HTTP {(int)response.StatusCode}). Reinicia con \"ren4 run\".");
+                context.Error.WriteLine(error);
                 return CliApp.ProblemsFound;
             }
 
-            var issued = JsonSerializer.Deserialize(await response.Content.ReadAsByteArrayAsync(context.Shutdown).ConfigureAwait(false), HostJsonContext.Default.AuthCodeResponse);
-            code = issued?.Code ?? "";
+            code = issued;
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
         {
@@ -405,6 +510,112 @@ internal static class CliCommands
 
         context.Out.WriteLine("Abriendo el editor en el navegador.");
         return CliApp.Ok;
+    }
+
+    // ---- import -------------------------------------------------------------------------------
+
+    public static async Task<int> ImportAsync(ParsedArgs args, CliContext context)
+    {
+        const string usage = "Uso: ren4 import streamdock <carpeta> [--dry-run] | ren4 import ren4 <archivo.ren4> [--dry-run]";
+        if (args.Positionals.Count != 2 || args.Positionals[0] is not ("streamdock" or "ren4"))
+        {
+            return Usage(context, usage);
+        }
+
+        var kind = args.Positionals[0];
+        var source = Path.GetFullPath(args.Positionals[1]);
+        var dryRun = args.Flag("dry-run");
+        var exists = kind == "streamdock" ? Directory.Exists(source) : File.Exists(source);
+        if (!exists)
+        {
+            context.Error.WriteLine(kind == "streamdock"
+                ? $"No existe la carpeta \"{args.Positionals[1]}\"."
+                : $"No existe el archivo \"{args.Positionals[1]}\".");
+            return CliApp.ProblemsFound;
+        }
+
+        var (data, exit) = OpenData(args, context);
+        if (data is null)
+        {
+            return exit;
+        }
+
+        // A dry run reads the real folder (so ids that would collide are reported) but keeps what it "writes" in memory.
+        IProfileFileStore real = new DiskProfileFileStore(data.User.ProfilesDirectory);
+        IProfileFileStore store = dryRun ? new DryRunFileStore(real) : real;
+
+        bool success;
+        int sensitive;
+        int unsupported = 0;
+        IReadOnlyList<ImportedProfile> profiles;
+        IReadOnlyList<ReportMessage> messages;
+        string text;
+        if (kind == "streamdock")
+        {
+            var result = await StreamDockImporter.ImportAsync(source, store, cancellationToken: context.Shutdown).ConfigureAwait(false);
+            (success, sensitive, profiles, messages, text) = (result.Success, result.SensitiveActionCount, result.Profiles, result.Messages, result.ToSummaryText());
+            unsupported = result.Count(ActionStatus.Unsupported);
+        }
+        else
+        {
+            await using var stream = File.OpenRead(source);
+            var result = await Ren4Importer.ImportAsync(stream, store, context.Shutdown).ConfigureAwait(false);
+            (success, sensitive, profiles, messages, text) = (result.Success, result.SensitiveActionCount, result.Profiles, result.Messages, result.ToText());
+        }
+
+        if (dryRun)
+        {
+            context.Out.WriteLine("Simulacro: no se escribió nada en la carpeta de perfiles.");
+        }
+
+        if (kind == "ren4")
+        {
+            context.Out.WriteLine($"Perfiles importados: {profiles.Count}");
+            context.Out.WriteLine($"Acciones sensibles sin aprobar: {sensitive}");
+        }
+
+        context.Out.Write(text);
+        foreach (var profile in profiles)
+        {
+            context.Out.WriteLine(profile.Renamed
+                ? $"  {profile.Id}  {profile.Name}  (renombrado: \"{profile.SourceId}\" ya existía)"
+                : $"  {profile.Id}  {profile.Name}");
+        }
+
+        if (!dryRun && sensitive > 0)
+        {
+            context.Out.WriteLine("Las acciones sensibles no están aprobadas: revísalas con \"ren4 approve <perfil>\".");
+        }
+
+        var failed = !success || messages.Any(m => m.Severity == MessageSeverity.Error) || unsupported > 0;
+        return failed ? CliApp.ProblemsFound : CliApp.Ok;
+    }
+
+    /// <summary>Reads from the real store, remembers writes in memory and never touches the disk.</summary>
+    private sealed class DryRunFileStore(IProfileFileStore inner) : IProfileFileStore
+    {
+        private readonly Dictionary<(string, string), byte[]> _written = [];
+
+        public async Task<byte[]?> ReadAsync(string profileId, string relativePath, CancellationToken cancellationToken = default) =>
+            _written.TryGetValue((profileId, relativePath), out var bytes)
+                ? bytes
+                : await inner.ReadAsync(profileId, relativePath, cancellationToken).ConfigureAwait(false);
+
+        public Task WriteAtomicAsync(string profileId, string relativePath, ReadOnlyMemory<byte> content, CancellationToken cancellationToken = default)
+        {
+            _written[(profileId, relativePath)] = content.ToArray();
+            return Task.CompletedTask;
+        }
+
+        public async Task<bool> ExistsAsync(string profileId, string relativePath, CancellationToken cancellationToken = default) =>
+            _written.ContainsKey((profileId, relativePath))
+            || await inner.ExistsAsync(profileId, relativePath, cancellationToken).ConfigureAwait(false);
+
+        public async Task<IReadOnlyList<string>> ListProfilesAsync(CancellationToken cancellationToken = default)
+        {
+            var real = await inner.ListProfilesAsync(cancellationToken).ConfigureAwait(false);
+            return [.. real.Concat(_written.Keys.Where(k => k.Item2 == ProfileSchema.FileName).Select(k => k.Item1)).Distinct()];
+        }
     }
 
     // ---- users --------------------------------------------------------------------------------

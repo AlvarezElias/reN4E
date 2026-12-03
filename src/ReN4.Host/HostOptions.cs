@@ -33,6 +33,9 @@ public sealed record HostOptions
     /// <summary>Silences the server logs (tests).</summary>
     public bool Quiet { get; init; }
 
+    /// <summary>Writes <c>logs/ren4.log</c> in the data folder. <c>ren4 run</c> turns it on.</summary>
+    public bool FileLog { get; init; }
+
     /// <summary>
     /// Builds the runtime the API talks to. The default is <see cref="Runtime.OfflineDeckRuntime"/>;
     /// the engine replaces it here. The host disposes the runtime it creates.

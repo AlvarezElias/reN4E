@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.Logging;
 using ReN4.Core.Runtime;
 using ReN4.Host.Api;
+using ReN4.Host.Logging;
 using ReN4.Host.Profiles;
 using ReN4.Host.Runtime;
 using ReN4.Host.Security;
@@ -15,12 +16,16 @@ namespace ReN4.Host;
 public sealed class RunningHost : IAsyncDisposable
 {
     private readonly WebApplication _app;
+    private readonly FileLoggerProvider? _fileLog;
+    private readonly Action<RuntimeEvent>? _eventLog;
     private bool _disposed;
 
-    private RunningHost(WebApplication app, HostServices services)
+    private RunningHost(WebApplication app, HostServices services, FileLoggerProvider? fileLog, Action<RuntimeEvent>? eventLog)
     {
         _app = app;
         Services = services;
+        _fileLog = fileLog;
+        _eventLog = eventLog;
     }
 
     public HostServices Services { get; }
@@ -82,13 +87,37 @@ public sealed class RunningHost : IAsyncDisposable
             services.Runtime = offline;
         }
 
-        var app = BuildApp(options, services);
+        FileLoggerProvider? fileLog = null;
+        Action<RuntimeEvent>? eventLog = null;
+        if (options.FileLog)
+        {
+            try
+            {
+                fileLog = new FileLoggerProvider(options.Paths.LogsDirectory, clock);
+                fileLog.Redactor.AddSecret(services.Auth.Secret);
+                eventLog = new RuntimeEventLog(fileLog.CreateLogger("ReN4")).Handle;
+                services.Runtime.EventRaised += eventLog;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // No log file is no reason to refuse to start.
+                fileLog = null;
+            }
+        }
+
+        var app = BuildApp(options, services, fileLog);
         try
         {
             await app.StartAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (IOException)
         {
+            if (eventLog is not null)
+            {
+                services.Runtime.EventRaised -= eventLog;
+            }
+
+            fileLog?.Dispose();
             await app.DisposeAsync().ConfigureAwait(false);
             await DisposeRuntimeAsync(services.Runtime).ConfigureAwait(false);
             return StorageResult<RunningHost>.Fail($"El puerto {options.Port} está en uso. Elige otro con --port.");
@@ -98,7 +127,8 @@ public sealed class RunningHost : IAsyncDisposable
         services.Port = new Uri(address).Port;
 
         RunFile.Write(options.Paths, new RunInfo(services.Port, Environment.ProcessId, services.Auth.Secret, clock.GetUtcNow()));
-        return StorageResult<RunningHost>.Ok(new RunningHost(app, services));
+        fileLog?.CreateLogger("ReN4").LogInformation("ren4 {Version} arrancó en el puerto {Port} (usuario \"{User}\").", AuthEndpoints.Version, services.Port, services.Workspace.Current.UserId);
+        return StorageResult<RunningHost>.Ok(new RunningHost(app, services, fileLog, eventLog));
     }
 
     public Task WaitForShutdownAsync(CancellationToken cancellationToken = default) =>
@@ -112,6 +142,7 @@ public sealed class RunningHost : IAsyncDisposable
         }
 
         _disposed = true;
+        _fileLog?.CreateLogger("ReN4").LogInformation("ren4 se está cerrando.");
         RunFile.Delete(Services.Options.Paths, Secret);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         try
@@ -123,7 +154,13 @@ public sealed class RunningHost : IAsyncDisposable
         }
 
         await _app.DisposeAsync().ConfigureAwait(false);
+        if (_eventLog is not null)
+        {
+            Services.Runtime.EventRaised -= _eventLog;
+        }
+
         await DisposeRuntimeAsync(Services.Runtime).ConfigureAwait(false);
+        _fileLog?.Dispose();
     }
 
     private static async ValueTask DisposeRuntimeAsync(IDeckRuntime runtime)
@@ -139,7 +176,7 @@ public sealed class RunningHost : IAsyncDisposable
         }
     }
 
-    private static WebApplication BuildApp(HostOptions options, HostServices services)
+    private static WebApplication BuildApp(HostOptions options, HostServices services, FileLoggerProvider? fileLog)
     {
         var webRoot = options.WebRootPath ?? Path.Combine(AppContext.BaseDirectory, "wwwroot");
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
@@ -166,9 +203,11 @@ public sealed class RunningHost : IAsyncDisposable
         {
             builder.Logging.ClearProviders();
         }
-        else
+
+        builder.Logging.SetMinimumLevel(LogLevel.Warning);
+        if (fileLog is not null)
         {
-            builder.Logging.SetMinimumLevel(LogLevel.Warning);
+            builder.Logging.AddProvider(fileLog);
         }
 
         var app = builder.Build();
