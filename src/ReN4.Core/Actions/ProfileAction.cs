@@ -58,7 +58,9 @@ public abstract record ProfileAction
 
     /// <summary>True when the action runs code, controls apps or sends keys; imported ones start disabled.</summary>
     [JsonIgnore]
-    public virtual bool IsSensitive => false;
+    public bool IsSensitive => Sensitive;
+
+    protected virtual bool Sensitive => false;
 }
 
 /// <summary>An action whose <c>type</c> this version does not know. The original JSON is kept untouched.</summary>
@@ -77,7 +79,7 @@ public sealed record UnknownAction : ProfileAction
             : "";
 
     // Unknown means unreviewed: treat as sensitive so it never runs unnoticed.
-    public override bool IsSensitive => true;
+    protected override bool Sensitive => true;
 }
 
 public sealed record AppOpenAction : ProfileAction
@@ -92,7 +94,7 @@ public sealed record UrlOpenAction : ProfileAction
     public override string Type => ActionTypes.UrlOpen;
     public string? Url { get; init; }
 
-    public override bool IsSensitive =>
+    protected override bool Sensitive =>
         Url is not { } u
         || !(u.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
              || u.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
@@ -113,7 +115,7 @@ public sealed record ProcessRunAction : ProfileAction
     public IReadOnlyDictionary<string, string>? Env { get; init; }
     public int? TimeoutSeconds { get; init; }
     public bool? ShowResult { get; init; }
-    public override bool IsSensitive => true;
+    protected override bool Sensitive => true;
 }
 
 public sealed record TerminalRunAction : ProfileAction
@@ -122,7 +124,7 @@ public sealed record TerminalRunAction : ProfileAction
     public string? Command { get; init; }
     public string? WorkingDirectory { get; init; }
     public bool? KeepOpen { get; init; }
-    public override bool IsSensitive => true;
+    protected override bool Sensitive => true;
 }
 
 public sealed record HotkeyAction : ProfileAction
@@ -130,14 +132,14 @@ public sealed record HotkeyAction : ProfileAction
     public override string Type => ActionTypes.Hotkey;
     /// <summary>For example "cmd+shift+4".</summary>
     public string? Keys { get; init; }
-    public override bool IsSensitive => true;
+    protected override bool Sensitive => true;
 }
 
 public sealed record TextTypeAction : ProfileAction
 {
     public override string Type => ActionTypes.TextType;
     public string? Text { get; init; }
-    public override bool IsSensitive => true;
+    protected override bool Sensitive => true;
 }
 
 public sealed record MediaAction : ProfileAction
@@ -195,7 +197,7 @@ public sealed record SequenceAction : ProfileAction
     public IReadOnlyList<ProfileAction>? Steps { get; init; }
     /// <summary>"stop" (default) or "continue".</summary>
     public string? OnError { get; init; }
-    public override bool IsSensitive => Steps?.Any(s => s.IsSensitive) == true;
+    protected override bool Sensitive => Steps?.Any(s => s.IsSensitive) == true;
 }
 
 public sealed record DelayAction : ProfileAction
@@ -209,12 +211,12 @@ public sealed record ShortcutRunAction : ProfileAction
     public override string Type => ActionTypes.ShortcutRun;
     /// <summary>Name of the Apple Shortcut.</summary>
     public string? Name { get; init; }
-    public override bool IsSensitive => true;
+    protected override bool Sensitive => true;
 }
 
 public sealed record AppleScriptAction : ProfileAction
 {
     public override string Type => ActionTypes.AppleScript;
     public string? Script { get; init; }
-    public override bool IsSensitive => true;
+    protected override bool Sensitive => true;
 }

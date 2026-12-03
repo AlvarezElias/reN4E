@@ -1,0 +1,377 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ren4.local/schemas/profile.v1.json",
+  "title": "Perfil de reN4",
+  "description": "Perfil de teclas, perillas y zonas táctiles para el MiraBox N4E. Versión 1 del formato.",
+  "type": "object",
+  "required": ["schemaVersion", "id", "name", "pages"],
+  "properties": {
+    "$schema": { "type": "string", "description": "Ruta a este esquema, para que el editor ofrezca autocompletado." },
+    "schemaVersion": { "const": 1, "description": "Versión del formato. Una versión mayor que la que entiende reN4 se rechaza sin modificar el archivo." },
+    "id": { "$ref": "#/$defs/id", "description": "Identificador del perfil; debe coincidir con el nombre de su carpeta." },
+    "name": { "type": "string", "minLength": 1, "description": "Nombre visible del perfil." },
+    "activateWhen": {
+      "type": "object",
+      "description": "Condiciones para activar el perfil automáticamente.",
+      "properties": {
+        "apps": {
+          "type": "array",
+          "description": "Identificadores de app (bundle id) que activan este perfil cuando están al frente.",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      },
+      "additionalProperties": false
+    },
+    "variables": {
+      "type": "object",
+      "description": "Variables que las acciones usan como ${nombre}. Un valor que empieza con ~ se expande a la carpeta personal.",
+      "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+      "additionalProperties": { "type": "string" }
+    },
+    "pages": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Páginas del perfil. Los ids no pueden repetirse.",
+      "items": { "$ref": "#/$defs/page" }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+      "description": "Minúsculas, números, guion y guion bajo; máximo 64 caracteres."
+    },
+    "color": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$",
+      "description": "Color en formato #RRGGBB."
+    },
+    "page": {
+      "type": "object",
+      "required": ["id"],
+      "description": "Una página con sus teclas, perillas y zonas táctiles.",
+      "properties": {
+        "id": { "$ref": "#/$defs/id", "description": "Identificador de la página, único dentro del perfil." },
+        "name": { "type": "string", "description": "Nombre visible de la página." },
+        "keys": {
+          "type": "object",
+          "description": "Teclas por \"fila,columna\", desde \"1,1\". El N4 tiene 2 filas y 5 columnas.",
+          "propertyNames": { "pattern": "^[1-2],[1-5]$" },
+          "additionalProperties": { "$ref": "#/$defs/key" }
+        },
+        "knobs": {
+          "type": "object",
+          "description": "Perillas del \"1\" al \"4\".",
+          "propertyNames": { "pattern": "^[1-4]$" },
+          "additionalProperties": { "$ref": "#/$defs/knob" }
+        },
+        "strip": { "$ref": "#/$defs/strip" }
+      },
+      "additionalProperties": false
+    },
+    "key": {
+      "type": "object",
+      "description": "Una tecla: imagen, estilo y acciones.",
+      "properties": {
+        "title": { "type": "string", "description": "Texto que se dibuja en la tecla." },
+        "icon": { "$ref": "#/$defs/icon" },
+        "style": { "$ref": "#/$defs/style" },
+        "onPress": { "$ref": "#/$defs/action", "description": "Se ejecuta al presionar la tecla." },
+        "onRelease": { "$ref": "#/$defs/action", "description": "Se ejecuta al soltar la tecla." },
+        "onLongPress": { "$ref": "#/$defs/action", "description": "Se ejecuta con una pulsación larga, si el equipo la informa." }
+      },
+      "additionalProperties": false
+    },
+    "knob": {
+      "type": "object",
+      "description": "Una perilla: giro a cada lado y clic.",
+      "properties": {
+        "title": { "type": "string", "description": "Texto que describe la perilla." },
+        "icon": { "$ref": "#/$defs/icon" },
+        "onRotateLeft": { "$ref": "#/$defs/action", "description": "Se ejecuta por cada paso de giro a la izquierda." },
+        "onRotateRight": { "$ref": "#/$defs/action", "description": "Se ejecuta por cada paso de giro a la derecha." },
+        "onPress": { "$ref": "#/$defs/action", "description": "Se ejecuta al presionar la perilla." }
+      },
+      "additionalProperties": false
+    },
+    "strip": {
+      "type": "object",
+      "description": "Franja táctil con 4 zonas y deslizamientos.",
+      "properties": {
+        "zones": {
+          "type": "object",
+          "description": "Zonas del \"1\" al \"4\".",
+          "propertyNames": { "pattern": "^[1-4]$" },
+          "additionalProperties": {
+            "type": "object",
+            "description": "Una zona táctil.",
+            "properties": {
+              "onTap": { "$ref": "#/$defs/action", "description": "Se ejecuta al tocar la zona." }
+            },
+            "additionalProperties": false
+          }
+        },
+        "onSwipeLeft": { "$ref": "#/$defs/action", "description": "Se ejecuta al deslizar hacia la izquierda." },
+        "onSwipeRight": { "$ref": "#/$defs/action", "description": "Se ejecuta al deslizar hacia la derecha." }
+      },
+      "additionalProperties": false
+    },
+    "icon": {
+      "type": "object",
+      "description": "Imagen de la tecla o perilla.",
+      "properties": {
+        "file": { "type": "string", "description": "Ruta relativa dentro de la carpeta del perfil. No puede ser absoluta ni contener \"..\"." },
+        "fit": { "enum": ["contain", "cover"], "description": "Cómo se ajusta la imagen: entera (contain) o llenando el recuadro (cover)." },
+        "maxFps": { "type": "integer", "minimum": 1, "maximum": 30, "description": "Cuadros por segundo máximos para un GIF." }
+      },
+      "additionalProperties": false
+    },
+    "style": {
+      "type": "object",
+      "description": "Aspecto de la tecla.",
+      "properties": {
+        "background": {
+          "description": "Color de fondo (#RRGGBB) o degradado de dos colores.",
+          "oneOf": [
+            { "$ref": "#/$defs/color" },
+            {
+              "type": "object",
+              "required": ["from", "to"],
+              "properties": {
+                "from": { "$ref": "#/$defs/color", "description": "Color inicial del degradado." },
+                "to": { "$ref": "#/$defs/color", "description": "Color final del degradado." }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "titleColor": { "$ref": "#/$defs/color", "description": "Color del título." },
+        "titleSize": { "type": "integer", "minimum": 6, "maximum": 72, "description": "Tamaño del título en puntos." },
+        "titlePosition": { "enum": ["top", "middle", "bottom"], "description": "Posición vertical del título." },
+        "showTitle": { "type": "boolean", "description": "Si es false, el título no se dibuja." }
+      },
+      "additionalProperties": false
+    },
+    "action": {
+      "description": "Una acción, identificada por su campo \"type\".",
+      "oneOf": [
+        { "$ref": "#/$defs/action-app.open" },
+        { "$ref": "#/$defs/action-url.open" },
+        { "$ref": "#/$defs/action-file.open" },
+        { "$ref": "#/$defs/action-process.run" },
+        { "$ref": "#/$defs/action-terminal.run" },
+        { "$ref": "#/$defs/action-hotkey" },
+        { "$ref": "#/$defs/action-text.type" },
+        { "$ref": "#/$defs/action-media" },
+        { "$ref": "#/$defs/action-audio.volume" },
+        { "$ref": "#/$defs/action-audio.mute" },
+        { "$ref": "#/$defs/action-device.brightness" },
+        { "$ref": "#/$defs/action-page.goto" },
+        { "$ref": "#/$defs/action-page.next" },
+        { "$ref": "#/$defs/action-page.previous" },
+        { "$ref": "#/$defs/action-profile.switch" },
+        { "$ref": "#/$defs/action-sequence" },
+        { "$ref": "#/$defs/action-delay" },
+        { "$ref": "#/$defs/action-shortcut.run" },
+        { "$ref": "#/$defs/action-applescript" }
+      ]
+    },
+    "action-app.open": {
+      "type": "object",
+      "description": "Abre o enfoca una app, por bundle id o por ruta. Indica al menos uno.",
+      "required": ["type"],
+      "anyOf": [{ "required": ["bundleId"] }, { "required": ["path"] }],
+      "properties": {
+        "type": { "const": "app.open" },
+        "bundleId": { "type": "string", "description": "Identificador de la app, por ejemplo com.apple.Safari." },
+        "path": { "type": "string", "description": "Ruta de la app (.app)." }
+      },
+      "additionalProperties": false
+    },
+    "action-url.open": {
+      "type": "object",
+      "description": "Abre una URL. Las que no son http ni https se consideran sensibles.",
+      "required": ["type", "url"],
+      "properties": {
+        "type": { "const": "url.open" },
+        "url": { "type": "string", "minLength": 1, "description": "URL a abrir." }
+      },
+      "additionalProperties": false
+    },
+    "action-file.open": {
+      "type": "object",
+      "description": "Abre un archivo o una carpeta con su app predeterminada.",
+      "required": ["type", "path"],
+      "properties": {
+        "type": { "const": "file.open" },
+        "path": { "type": "string", "minLength": 1, "description": "Ruta del archivo o carpeta. Acepta ~ y variables." }
+      },
+      "additionalProperties": false
+    },
+    "action-process.run": {
+      "type": "object",
+      "description": "Ejecuta un programa con argumentos separados, sin intérprete. Es una acción sensible.",
+      "required": ["type", "executable"],
+      "properties": {
+        "type": { "const": "process.run" },
+        "executable": { "type": "string", "minLength": 1, "description": "Ruta del programa." },
+        "args": { "type": "array", "items": { "type": "string" }, "description": "Argumentos, uno por elemento." },
+        "workingDirectory": { "type": "string", "description": "Carpeta de trabajo. Acepta ~ y variables." },
+        "env": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Variables de entorno adicionales." },
+        "timeoutSeconds": { "type": "integer", "minimum": 1, "maximum": 3600, "description": "Tiempo límite en segundos." },
+        "showResult": { "type": "boolean", "description": "Muestra el resultado (éxito o error) en la tecla." }
+      },
+      "additionalProperties": false
+    },
+    "action-terminal.run": {
+      "type": "object",
+      "description": "Abre una consola visible y ejecuta un comando; admite |, && y redirecciones. Es una acción sensible.",
+      "required": ["type", "command"],
+      "properties": {
+        "type": { "const": "terminal.run" },
+        "command": { "type": "string", "minLength": 1, "description": "Comando completo." },
+        "workingDirectory": { "type": "string", "description": "Carpeta de trabajo. Acepta ~ y variables." },
+        "keepOpen": { "type": "boolean", "description": "Deja la consola abierta al terminar." }
+      },
+      "additionalProperties": false
+    },
+    "action-hotkey": {
+      "type": "object",
+      "description": "Envía un atajo de teclado. Es una acción sensible.",
+      "required": ["type", "keys"],
+      "properties": {
+        "type": { "const": "hotkey" },
+        "keys": { "type": "string", "minLength": 1, "description": "Modificadores y tecla separados por +, por ejemplo cmd+shift+4." }
+      },
+      "additionalProperties": false
+    },
+    "action-text.type": {
+      "type": "object",
+      "description": "Escribe un texto como si se tecleara. Es una acción sensible.",
+      "required": ["type", "text"],
+      "properties": {
+        "type": { "const": "text.type" },
+        "text": { "type": "string", "minLength": 1, "description": "Texto a escribir." }
+      },
+      "additionalProperties": false
+    },
+    "action-media": {
+      "type": "object",
+      "description": "Control multimedia.",
+      "required": ["type", "command"],
+      "properties": {
+        "type": { "const": "media" },
+        "command": { "enum": ["playpause", "next", "previous"], "description": "Reproducir o pausar, siguiente o anterior." }
+      },
+      "additionalProperties": false
+    },
+    "action-audio.volume": {
+      "type": "object",
+      "description": "Cambia el volumen del sistema.",
+      "required": ["type", "step"],
+      "properties": {
+        "type": { "const": "audio.volume" },
+        "step": { "type": "integer", "minimum": -100, "maximum": 100, "not": { "const": 0 }, "description": "Cambio en puntos porcentuales; negativo baja el volumen." }
+      },
+      "additionalProperties": false
+    },
+    "action-audio.mute": {
+      "type": "object",
+      "description": "Silencia o reactiva el audio del sistema.",
+      "required": ["type", "mode"],
+      "properties": {
+        "type": { "const": "audio.mute" },
+        "mode": { "enum": ["toggle", "on", "off"], "description": "Alternar, silenciar o reactivar." }
+      },
+      "additionalProperties": false
+    },
+    "action-device.brightness": {
+      "type": "object",
+      "description": "Cambia el brillo de la pantalla del N4. Indica step o value, no ambos.",
+      "required": ["type"],
+      "oneOf": [{ "required": ["step"] }, { "required": ["value"] }],
+      "properties": {
+        "type": { "const": "device.brightness" },
+        "step": { "type": "integer", "minimum": -100, "maximum": 100, "description": "Cambio relativo en puntos porcentuales." },
+        "value": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Brillo absoluto de 0 a 100." }
+      },
+      "additionalProperties": false
+    },
+    "action-page.goto": {
+      "type": "object",
+      "description": "Va a una página del mismo perfil.",
+      "required": ["type", "page"],
+      "properties": {
+        "type": { "const": "page.goto" },
+        "page": { "$ref": "#/$defs/id", "description": "Id de la página de destino." }
+      },
+      "additionalProperties": false
+    },
+    "action-page.next": {
+      "type": "object",
+      "description": "Va a la página siguiente.",
+      "required": ["type"],
+      "properties": { "type": { "const": "page.next" } },
+      "additionalProperties": false
+    },
+    "action-page.previous": {
+      "type": "object",
+      "description": "Va a la página anterior.",
+      "required": ["type"],
+      "properties": { "type": { "const": "page.previous" } },
+      "additionalProperties": false
+    },
+    "action-profile.switch": {
+      "type": "object",
+      "description": "Cambia a otro perfil.",
+      "required": ["type", "profile"],
+      "properties": {
+        "type": { "const": "profile.switch" },
+        "profile": { "$ref": "#/$defs/id", "description": "Id del perfil de destino." }
+      },
+      "additionalProperties": false
+    },
+    "action-sequence": {
+      "type": "object",
+      "description": "Ejecuta varias acciones en orden. Es sensible si algún paso lo es.",
+      "required": ["type", "steps"],
+      "properties": {
+        "type": { "const": "sequence" },
+        "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/action" }, "description": "Pasos, en orden." },
+        "onError": { "enum": ["stop", "continue"], "default": "stop", "description": "Qué hacer si un paso falla: detener o continuar." }
+      },
+      "additionalProperties": false
+    },
+    "action-delay": {
+      "type": "object",
+      "description": "Espera antes del siguiente paso de una secuencia.",
+      "required": ["type", "milliseconds"],
+      "properties": {
+        "type": { "const": "delay" },
+        "milliseconds": { "type": "integer", "minimum": 0, "maximum": 300000, "description": "Tiempo de espera en milisegundos." }
+      },
+      "additionalProperties": false
+    },
+    "action-shortcut.run": {
+      "type": "object",
+      "description": "Ejecuta un atajo de la app Atajos de Apple. Es una acción sensible.",
+      "required": ["type", "name"],
+      "properties": {
+        "type": { "const": "shortcut.run" },
+        "name": { "type": "string", "minLength": 1, "description": "Nombre del atajo." }
+      },
+      "additionalProperties": false
+    },
+    "action-applescript": {
+      "type": "object",
+      "description": "Ejecuta un AppleScript. Es una acción sensible.",
+      "required": ["type", "script"],
+      "properties": {
+        "type": { "const": "applescript" },
+        "script": { "type": "string", "minLength": 1, "description": "Código AppleScript." }
+      },
+      "additionalProperties": false
+    }
+  }
+}
