@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/ReN4.Core/ReN4.Core.csproj" />
     <Project Path="src/ReN4.Device/ReN4.Device.csproj" />
+    <Project Path="src/ReN4.Engine/ReN4.Engine.csproj" />
     <Project Path="src/ReN4.Platform.MacOS/ReN4.Platform.MacOS.csproj" />
     <Project Path="src/ReN4.Rendering/ReN4.Rendering.csproj" />
     <Project Path="src/ReN4.Storage/ReN4.Storage.csproj" />
@@ -9,6 +10,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/ReN4.Core.Tests/ReN4.Core.Tests.csproj" />
     <Project Path="tests/ReN4.Device.Tests/ReN4.Device.Tests.csproj" />
+    <Project Path="tests/ReN4.Engine.Tests/ReN4.Engine.Tests.csproj" />
     <Project Path="tests/ReN4.Platform.MacOS.Tests/ReN4.Platform.MacOS.Tests.csproj" />
     <Project Path="tests/ReN4.Rendering.Tests/ReN4.Rendering.Tests.csproj" />
     <Project Path="tests/ReN4.Storage.Tests/ReN4.Storage.Tests.csproj" />
