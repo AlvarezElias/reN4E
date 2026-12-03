@@ -151,6 +151,67 @@ public sealed class ProfileService(HostServices services)
         return ServiceResult<ValidateResponse>.Ok(new ValidateResponse(!issues.HasErrors(), issues));
     }
 
+    /// <summary>Copies a profile, images included, under a new id and name.</summary>
+    public async Task<ServiceResult<SaveResponse>> DuplicateAsync(string id, string? newId, string? newName, CancellationToken ct = default)
+    {
+        if (!ProfileValidator.IsValidId(id))
+        {
+            return ServiceResult<SaveResponse>.Fail(ServiceStatus.NotFound, $"No existe el perfil \"{id}\".");
+        }
+
+        if (!ProfileValidator.IsValidId(newId))
+        {
+            return ServiceResult<SaveResponse>.Fail(ServiceStatus.Invalid, "El id del perfil nuevo no es válido: usa minúsculas, números, guion y guion bajo (máximo 64).",
+                [new(IssueSeverity.Error, "/id", IssueCodes.IdInvalid, "El id no es válido.")]);
+        }
+
+        var load = await Current.Store.LoadAsync(id, ct).ConfigureAwait(false);
+        if (load.Profile is null)
+        {
+            return load.Status == LoadStatus.NotFound
+                ? ServiceResult<SaveResponse>.Fail(ServiceStatus.NotFound, $"No existe el perfil \"{id}\".")
+                : ServiceResult<SaveResponse>.Fail(ServiceStatus.Invalid, "El perfil tiene errores y no se puede duplicar.", load.Issues);
+        }
+
+        if (await Current.Files.ExistsAsync(newId!, ProfileSchema.FileName, ct).ConfigureAwait(false))
+        {
+            return ServiceResult<SaveResponse>.Fail(ServiceStatus.Conflict, $"Ya existe un perfil con el id \"{newId}\".");
+        }
+
+        var source = Path.Combine(Current.User.ProfilesDirectory, id);
+        var target = Path.Combine(Current.User.ProfilesDirectory, newId!);
+        var created = !Directory.Exists(target);
+        try
+        {
+            CopyFolder(source, target);
+            var copy = load.Profile with { Id = newId!, Name = string.IsNullOrWhiteSpace(newName) ? load.Profile.Name + " (copia)" : newName.Trim() };
+            var saved = await SaveCoreAsync(copy, null, ct).ConfigureAwait(false);
+            if (!saved.IsOk && created) Directory.Delete(target, recursive: true);
+            return saved;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            if (created && Directory.Exists(target)) Directory.Delete(target, recursive: true);
+            return ServiceResult<SaveResponse>.Fail(ServiceStatus.BadRequest, "No se pudo copiar la carpeta del perfil: " + e.Message);
+        }
+    }
+
+    // Plain files only: links are skipped so a copy can never reach outside the profile folder.
+    private static void CopyFolder(string source, string target)
+    {
+        Directory.CreateDirectory(target);
+        foreach (var file in Directory.EnumerateFiles(source))
+        {
+            if (Path.GetFileName(file) == ProfileSchema.FileName || new FileInfo(file).LinkTarget is not null) continue;
+            File.Copy(file, Path.Combine(target, Path.GetFileName(file)));
+        }
+
+        foreach (var folder in Directory.EnumerateDirectories(source))
+        {
+            if (new DirectoryInfo(folder).LinkTarget is null) CopyFolder(folder, Path.Combine(target, Path.GetFileName(folder)));
+        }
+    }
+
     /// <summary>Moves the profile folder to <c>backups/</c>. Nothing is ever deleted.</summary>
     public ServiceResult<DeleteResponse> Delete(string id)
     {

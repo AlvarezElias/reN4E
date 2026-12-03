@@ -110,6 +110,11 @@ internal static class SecurityMiddleware
     private static long BodyLimit(HttpContext context, HostOptions options)
     {
         var path = context.Request.Path;
+        if (path.StartsWithSegments("/api/import/ren4"))
+        {
+            return options.MaxPackageBytes;
+        }
+
         if (!path.StartsWithSegments("/api/profiles"))
         {
             return ApiHelpers.SmallBodyBytes;
@@ -137,12 +142,17 @@ internal static class SecurityMiddleware
             headers["Referrer-Policy"] = "no-referrer";
             headers["X-Frame-Options"] = "DENY";
             headers["Content-Security-Policy"] =
-                "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; " +
+                "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; " +
                 $"img-src 'self' data: blob:; connect-src 'self' ws://127.0.0.1:{port} ws://localhost:{port}; " +
                 "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
             if (context.Request.Path.StartsWithSegments("/api") || context.Request.Path.StartsWithSegments("/auth"))
             {
                 headers["Cache-Control"] = "no-store";
+            }
+            else
+            {
+                // The editor's files are not fingerprinted: always revalidate so an update is picked up.
+                headers["Cache-Control"] = "no-cache";
             }
 
             return Task.CompletedTask;

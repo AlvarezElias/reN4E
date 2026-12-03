@@ -74,6 +74,23 @@ internal static class ProfileEndpoints
             await Respond(context, result, HostJsonContext.Default.SaveResponse).ConfigureAwait(false);
         });
 
+        app.MapPost("/api/profiles/{id}/duplicate", async (HttpContext context) =>
+        {
+            if (await ApiHelpers.ReadJsonAsync(context, HostJsonContext.Default.DuplicateRequest).ConfigureAwait(false) is not { } request)
+            {
+                return;
+            }
+
+            var result = await Profiles().DuplicateAsync(ApiHelpers.RouteValue(context, "id")!, request.Id, request.Name, context.RequestAborted).ConfigureAwait(false);
+            if (result.IsOk)
+            {
+                context.Response.Headers.Location = "/api/profiles/" + result.Value!.Id;
+                await Reload(result.Value.Id, context).ConfigureAwait(false);
+            }
+
+            await Respond(context, result, HostJsonContext.Default.SaveResponse, StatusCodes.Status201Created).ConfigureAwait(false);
+        });
+
         app.MapDelete("/api/profiles/{id}", async (HttpContext context) =>
         {
             var id = ApiHelpers.RouteValue(context, "id")!;

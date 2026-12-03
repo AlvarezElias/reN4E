@@ -10,6 +10,7 @@ public sealed record HostOptions
     public const int DefaultPort = 47821;
     public const int DefaultMaxProfileBytes = 2 * 1024 * 1024;
     public const int DefaultMaxAssetBytes = 32 * 1024 * 1024;
+    public const int DefaultMaxPackageBytes = 64 * 1024 * 1024;
 
     public required DataPaths Paths { get; init; }
 
@@ -22,6 +23,9 @@ public sealed record HostOptions
     public TimeProvider? Clock { get; init; }
     public int MaxProfileBytes { get; init; } = DefaultMaxProfileBytes;
     public int MaxAssetBytes { get; init; } = DefaultMaxAssetBytes;
+
+    /// <summary>Largest <c>.ren4</c> package the import endpoint accepts.</summary>
+    public int MaxPackageBytes { get; init; } = DefaultMaxPackageBytes;
 
     /// <summary>Folder served as static files. Defaults to <c>wwwroot</c> next to the program.</summary>
     public string? WebRootPath { get; init; }

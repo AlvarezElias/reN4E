@@ -44,6 +44,30 @@ public sealed record BrightnessRequest(int? Value);
 
 public sealed record TestActionRequest(string? Pointer);
 
+public sealed record DuplicateRequest(string? Id, string? Name);
+
+public sealed record StreamDockImportRequest(string? Path, bool? Reflow);
+
+public sealed record ImportedProfileDto(string SourceId, string Id, string Name, bool Renamed);
+
+/// <param name="Severity"><c>info</c>, <c>warning</c> or <c>error</c>.</param>
+public sealed record ReportLineDto(string Severity, string Code, string Text, string? Location);
+
+/// <param name="Status"><c>converted</c>, <c>convertedWithWarning</c>, <c>unsupported</c> or <c>ignored</c>.</param>
+public sealed record ActionLineDto(string Status, string SourceType, string SourceLocation, string? TargetLocation, string Message);
+
+public sealed record ActionCountsDto(int Converted, int ConvertedWithWarning, int Unsupported, int Ignored);
+
+/// <summary>Result of importing a <c>.ren4</c> package or StreamDock profiles. Actions only come with StreamDock.</summary>
+public sealed record ImportResponse(
+    bool Success,
+    IReadOnlyList<ImportedProfileDto> Profiles,
+    int SensitiveActions,
+    IReadOnlyList<ReportLineDto> Messages,
+    ActionCountsDto? Actions,
+    IReadOnlyList<ActionLineDto>? ActionDetails,
+    string Summary);
+
 /// <summary>Contents of <c>run/host.json</c>: how other local processes find the running host.</summary>
 public sealed record RunInfo(int Port, int Pid, string Secret, DateTimeOffset StartedAt);
 
@@ -69,6 +93,9 @@ public sealed record RunInfo(int Port, int Pid, string Secret, DateTimeOffset St
 [JsonSerializable(typeof(ActivateRequest))]
 [JsonSerializable(typeof(BrightnessRequest))]
 [JsonSerializable(typeof(TestActionRequest))]
+[JsonSerializable(typeof(DuplicateRequest))]
+[JsonSerializable(typeof(StreamDockImportRequest))]
+[JsonSerializable(typeof(ImportResponse))]
 [JsonSerializable(typeof(RunInfo))]
 [JsonSerializable(typeof(RuntimeStatus))]
 [JsonSerializable(typeof(RuntimeCommandResult))]

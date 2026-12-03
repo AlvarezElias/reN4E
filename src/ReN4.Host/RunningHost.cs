@@ -180,6 +180,7 @@ public sealed class RunningHost : IAsyncDisposable
 
         AuthEndpoints.Map(app, services);
         ProfileEndpoints.Map(app, services);
+        InterchangeEndpoints.Map(app, services);
         RuntimeEndpoints.Map(app, services, app.Lifetime);
         app.MapFallbackToFile("index.html");
         return app;
