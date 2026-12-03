@@ -1,0 +1,85 @@
+using System.Text.Json.Nodes;
+using ReN4.Core.Actions;
+using ReN4.Core.Json;
+using ReN4.Core.Storage;
+using ReN4.Core.Validation;
+
+namespace ReN4.Core.Tests;
+
+public class SchemaAndExamplesTests
+{
+    private static readonly string ExamplesDir = Path.Combine(TestSupport.RepoRoot, "examples", "profiles");
+
+    [Fact]
+    public void Schema_action_types_match_the_code_exactly()
+    {
+        var schema = JsonNode.Parse(File.ReadAllText(Path.Combine(TestSupport.RepoRoot, "schemas", "profile.v1.json")))!;
+        var defs = schema["$defs"]!.AsObject();
+
+        var inSchema = defs
+            .Where(d => d.Key.StartsWith("action-", StringComparison.Ordinal))
+            .Select(d => d.Value!["properties"]!["type"]!["const"]!.GetValue<string>())
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.Equal(ActionTypes.Known.Keys.Order(StringComparer.Ordinal), inSchema);
+
+        // The oneOf must reference each of them, or the editor would not offer it.
+        var referenced = defs["action"]!["oneOf"]!.AsArray().Select(n => n!["$ref"]!.GetValue<string>()).Order(StringComparer.Ordinal);
+        Assert.Equal(ActionTypes.Known.Keys.Select(k => "#/$defs/action-" + k).Order(StringComparer.Ordinal), referenced);
+    }
+
+    [Fact]
+    public void Schema_is_draft_2020_12_with_spanish_descriptions()
+    {
+        var schema = JsonNode.Parse(File.ReadAllText(Path.Combine(TestSupport.RepoRoot, "schemas", "profile.v1.json")))!;
+        Assert.Equal("https://json-schema.org/draft/2020-12/schema", schema["$schema"]!.GetValue<string>());
+        Assert.Contains("Perfil", schema["title"]!.GetValue<string>());
+        Assert.Equal(1, schema["properties"]!["schemaVersion"]!["const"]!.GetValue<int>());
+    }
+
+    [Theory]
+    [InlineData("desarrollo")]
+    [InlineData("multimedia")]
+    public async Task Examples_load_with_zero_issues(string id)
+    {
+        var store = new ProfileStore(new DiskProfileFileStore(ExamplesDir));
+
+        var result = await store.LoadAsync(id);
+
+        Assert.Equal(LoadStatus.Loaded, result.Status);
+        Assert.Empty(result.Issues);
+    }
+
+    [Theory]
+    [InlineData("desarrollo")]
+    [InlineData("multimedia")]
+    public void Examples_round_trip_json_to_model_to_json(string id)
+    {
+        var original = File.ReadAllText(Path.Combine(ExamplesDir, id, "profile.json"));
+        Assert.True(TestSupport.SameJson(original, ProfileJson.Serialize(ProfileJson.Deserialize(original)!)));
+    }
+
+    [Fact]
+    public void Example_profile_matches_the_plan()
+    {
+        var profile = TestSupport.Parse(File.ReadAllText(Path.Combine(ExamplesDir, "desarrollo", "profile.json")));
+        var tests = (ProcessRunAction)profile.Pages[0].Keys!["1,2"].OnPress!;
+        Assert.Equal("${repo}", tests.WorkingDirectory);
+        Assert.Equal(300, tests.TimeoutSeconds);
+        Assert.False(profile.Pages[0].Keys!["2,1"].OnPress!.IsSensitive);
+        Assert.True(tests.IsSensitive);
+        Assert.Equal("~/Source/mi-api", profile.Variables!["repo"]);
+    }
+
+    [Fact]
+    public void Examples_contain_no_personal_data()
+    {
+        foreach (var file in Directory.EnumerateFiles(ExamplesDir, "profile.json", SearchOption.AllDirectories))
+        {
+            var text = File.ReadAllText(file);
+            Assert.DoesNotContain("/Users/", text);
+            Assert.DoesNotContain("@", text);
+        }
+    }
+}
