@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\ReN4.Core\ReN4.Core.csproj" />
+    <ProjectReference Include="..\ReN4.Device\ReN4.Device.csproj" />
+    <ProjectReference Include="..\ReN4.Rendering\ReN4.Rendering.csproj" />
+    <ProjectReference Include="..\ReN4.Storage\ReN4.Storage.csproj" />
+    <ProjectReference Include="..\ReN4.Platform.MacOS\ReN4.Platform.MacOS.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ReN4.Engine.Tests" />
+  </ItemGroup>
+
+</Project>
