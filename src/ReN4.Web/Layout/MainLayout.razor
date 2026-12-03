@@ -1,0 +1,85 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject AppState App
+@inject LiveConnection Connection
+@inject NavigationManager Nav
+
+<a class="skip-link" href="#main">Saltar al contenido</a>
+
+<header class="topbar">
+    <a class="brand" href="/" aria-label="reN4, ir a los perfiles">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+            <rect x="2" y="2" width="9" height="9" rx="2" fill="currentColor" />
+            <rect x="13" y="2" width="9" height="9" rx="2" fill="currentColor" opacity="0.55" />
+            <rect x="2" y="13" width="9" height="9" rx="2" fill="currentColor" opacity="0.55" />
+            <rect x="13" y="13" width="9" height="9" rx="2" fill="currentColor" />
+        </svg>
+        <span>reN4</span>
+    </a>
+    @if (App.Ready)
+    {
+        <nav class="topnav" aria-label="Principal">
+            <NavLink href="/" Match="NavLinkMatch.All">Perfiles</NavLink>
+            @if (App.TotalPendingApprovals > 0)
+            {
+                <span class="badge warn" title="Acciones sensibles que esperan tu aprobación">@App.TotalPendingApprovals por aprobar</span>
+            }
+        </nav>
+        <DeviceStatusBar />
+        <UserPicker />
+    }
+</header>
+
+<main id="main" tabindex="-1">
+    @if (App.SessionLost)
+    {
+        <section class="empty" role="alert">
+            <h1>Ejecuta <code>ren4 open</code></h1>
+            <p>El editor no tiene una sesión iniciada. Es normal si reiniciaste <code>ren4</code> o abriste esta dirección a mano.</p>
+            <p>En una terminal ejecuta <code>dotnet ren4.dll open</code> (o <code>ren4 open</code>) y se abrirá el editor con sesión.</p>
+            <button class="btn primary" @onclick="Reload">Reintentar</button>
+        </section>
+    }
+    else if (App.StartupError is not null)
+    {
+        <section class="empty" role="alert">
+            <h1>No se pudo conectar con ren4</h1>
+            <p>@App.StartupError</p>
+            <button class="btn primary" @onclick="Reload">Reintentar</button>
+        </section>
+    }
+    else if (!App.Ready)
+    {
+        <p class="loading" role="status">Conectando con ren4…</p>
+    }
+    else
+    {
+        @Body
+    }
+</main>
+
+<Toasts />
+
+@code {
+    private Timer? _tick;
+
+    protected override async Task OnInitializedAsync()
+    {
+        App.Changed += OnChanged;
+        App.Live.Changed += OnChanged;
+        _tick = new Timer(_ => { if (App.Live.HasActivity) InvokeAsync(() => App.Live.Expire()); }, null, 500, 500);
+        await App.StartAsync();
+        if (App.Ready) Connection.Start();
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    private void Reload() => Nav.NavigateTo(Nav.Uri, forceLoad: true);
+
+    public void Dispose()
+    {
+        App.Changed -= OnChanged;
+        App.Live.Changed -= OnChanged;
+        _tick?.Dispose();
+    }
+}

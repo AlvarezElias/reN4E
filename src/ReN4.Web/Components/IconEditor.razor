@@ -1,0 +1,100 @@
+@* Picks, previews and adjusts the image of a key or knob. *@
+@{
+    var url = Icon?.File is { Length: > 0 } file && ProfileValidator.IsSafeRelativePath(file) ? Ctx.AssetUrl(file) : null;
+    var issues = Ctx.IssuesAt(Path + "/file");
+}
+
+<fieldset class="field icon-editor">
+    <legend>Imagen</legend>
+    <div class="icon-row">
+        <div class="icon-thumb" aria-hidden="true">
+            @if (url is not null)
+            {
+                <img src="@url" alt="" />
+            }
+            else
+            {
+                <span class="muted">Sin imagen</span>
+            }
+        </div>
+        <div class="icon-actions">
+            <label class="btn small file-btn">
+                Elegir imagen…
+                <InputFile OnChange="Upload" accept="@IconNaming.Accept" aria-label="@($"Elegir una imagen para {Name ?? "el control"}")" />
+            </label>
+            @if (Icon?.File is not null)
+            {
+                <button type="button" class="btn small" @onclick="Clear">Quitar</button>
+                <code class="muted file-name">@Icon.File</code>
+            }
+        </div>
+    </div>
+    @if (_busy)
+    {
+        <small class="help" role="status">Subiendo…</small>
+    }
+    @if (_error is not null)
+    {
+        <small class="issue error" role="alert">@_error</small>
+    }
+    @foreach (var issue in issues)
+    {
+        <small class="issue @(issue.Severity == IssueSeverity.Error ? "error" : "warning")" role="alert">@issue.Message</small>
+    }
+    <small class="help">PNG, JPG, GIF, WebP o BMP, hasta 32 MB. El equipo recibe un JPEG de máximo 10 KB por tecla; las imágenes grandes se reducen solas.</small>
+
+    @if (Icon?.File is not null)
+    {
+        <SelectField Label="Ajuste" Value="@(Icon.Fit ?? "contain")" Path="@(Path + "/fit")"
+                     Options="@(new List<(string, string)> { ("contain", "Mostrar completa"), ("cover", "Llenar la tecla (recorta)") })"
+                     ValueChanged="@(v => Change(Icon with { Fit = v == "contain" ? null : v }, "fit"))" />
+        @if (IconNaming.IsAnimatable(Icon.File))
+        {
+            <NumberField Label="Cuadros por segundo (máximo)" Value="@Icon.MaxFps" Path="@(Path + "/maxFps")" Min="1" Max="30"
+                         Placeholder="15" Help="Una imagen animada se reproduce en el equipo. Menos cuadros por segundo es más fluido para el USB."
+                         ValueChanged="@(v => Change(Icon with { MaxFps = v }, "maxFps"))" />
+        }
+    }
+</fieldset>
+
+@code {
+    private bool _busy;
+    private string? _error;
+
+    [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
+    [Parameter] public IconSpec? Icon { get; set; }
+
+    /// <summary>JSON pointer of the icon, for example <c>/pages/0/keys/1,1/icon</c>.</summary>
+    [Parameter, EditorRequired] public string Path { get; set; } = "";
+    [Parameter] public string? Name { get; set; }
+    [Parameter] public EventCallback<IconSpec?> IconChanged { get; set; }
+
+    private Task Change(IconSpec icon, string field) => IconChanged.InvokeAsync(ProfileOps.TidyIcon(icon));
+
+    private Task Clear() => IconChanged.InvokeAsync(null);
+
+    private async Task Upload(InputFileChangeEventArgs e)
+    {
+        _error = null;
+        var file = e.File;
+        if (file is null) return;
+        _busy = true;
+        try
+        {
+            using var stream = file.OpenReadStream(maxAllowedSize: 32L * 1024 * 1024);
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+            var (path, error) = await Ctx.Session.UploadIconAsync(file.Name, buffer.ToArray());
+            if (path is null) _error = error;
+            else await IconChanged.InvokeAsync(ProfileOps.TidyIcon((Icon ?? new IconSpec()) with { File = path }));
+        }
+        catch (IOException)
+        {
+            _error = "La imagen supera los 32 MB o no se pudo leer.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

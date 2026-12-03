@@ -7,8 +7,12 @@
 
   <ItemGroup>
     <!-- `dotnet ren4.dll` serves wwwroot from next to the dll, so it has to be copied on build.
-         The Blazor editor (T08) will publish its files into this folder. -->
+         The editor's own files (_framework, css) come from ReN4.Web as static web assets. -->
     <Content Update="wwwroot/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" />
   </ItemGroup>
 
   <ItemGroup>
@@ -16,6 +20,8 @@
     <ProjectReference Include="..\ReN4.Storage\ReN4.Storage.csproj" />
     <ProjectReference Include="..\ReN4.Device\ReN4.Device.csproj" />
     <ProjectReference Include="..\ReN4.Engine\ReN4.Engine.csproj" />
+    <ProjectReference Include="..\ReN4.Interchange\ReN4.Interchange.csproj" />
+    <ProjectReference Include="..\ReN4.Web\ReN4.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup>

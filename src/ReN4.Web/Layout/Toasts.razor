@@ -1,0 +1,20 @@
+@implements IDisposable
+@inject LiveState Live
+
+<div class="toasts" role="region" aria-label="Avisos" aria-live="polite">
+    @foreach (var notice in Live.Notices)
+    {
+        <div class="toast @notice.Kind.ToString().ToLowerInvariant()" @key="notice.Id">
+            <span>@notice.Text</span>
+            <button class="icon-btn" aria-label="Cerrar aviso" @onclick="() => Live.Dismiss(notice.Id)">×</button>
+        </div>
+    }
+</div>
+
+@code {
+    protected override void OnInitialized() => Live.Changed += OnChanged;
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Live.Changed -= OnChanged;
+}

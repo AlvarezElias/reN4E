@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+
+  <PropertyGroup>
+    <RootNamespace>ReN4.Web</RootNamespace>
+    <AssemblyName>ReN4.Web</AssemblyName>
+    <WasmFingerprintDotnetJs>false</WasmFingerprintDotnetJs>
+    <WasmFingerprintAssets>false</WasmFingerprintAssets>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ReN4.Core\ReN4.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ReN4.Web.Tests" />
+  </ItemGroup>
+
+</Project>

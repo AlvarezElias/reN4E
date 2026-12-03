@@ -1,0 +1,214 @@
+@page "/"
+@implements IDisposable
+@inject AppState App
+@inject NavigationManager Nav
+
+<PageTitle>Perfiles · reN4</PageTitle>
+
+<div class="page-head">
+    <h1>Perfiles</h1>
+    <div class="row">
+        <button class="btn primary" @onclick="() => _dialog = Dialog.New">Nuevo perfil</button>
+        <button class="btn" @onclick="() => _dialog = Dialog.Import">Importar…</button>
+        @if (App.Profiles.Count > 0)
+        {
+            <a class="btn" href="@ApiClient.ExportAllUrl" download title="Un solo archivo .ren4 con todos los perfiles. No incluye aprobaciones ni historial.">Exportar todo</a>
+        }
+    </div>
+</div>
+
+@if (App.Profiles.Count == 0)
+{
+    <section class="empty">
+        <h2>Todavía no hay perfiles</h2>
+        <p>Un perfil es un conjunto de páginas con las teclas, perillas y franja de tu N4E. Crea uno, o importa tus perfiles de StreamDock o un archivo <code>.ren4</code>.</p>
+        <div class="row center">
+            <button class="btn primary" @onclick="() => _dialog = Dialog.New">Crear mi primer perfil</button>
+            <button class="btn" @onclick="() => _dialog = Dialog.Import">Importar…</button>
+        </div>
+    </section>
+}
+else
+{
+    <ul class="profile-list">
+        @foreach (var profile in App.Profiles)
+        {
+            var active = App.Live.Status?.ActiveProfileId == profile.Id;
+            <li class="profile-card @(active ? "active" : "")" @key="profile.Id">
+                <div class="profile-main">
+                    <h2><a href="@($"/perfil/{profile.Id}")">@profile.Name</a></h2>
+                    <p class="muted"><code>@profile.Id</code></p>
+                    <div class="badges">
+                        @if (active)
+                        {
+                            <span class="badge ok">Activo en el equipo</span>
+                        }
+                        @if (profile.Errors > 0)
+                        {
+                            <span class="badge error">@profile.Errors error(es)</span>
+                        }
+                        @if (profile.Warnings > 0)
+                        {
+                            <span class="badge warn">@profile.Warnings aviso(s)</span>
+                        }
+                        @if (profile.PendingApprovals > 0)
+                        {
+                            <span class="badge warn">@profile.PendingApprovals por aprobar</span>
+                        }
+                    </div>
+                </div>
+                <div class="profile-actions">
+                    <a class="btn small primary" href="@($"/perfil/{profile.Id}")">Editar</a>
+                    <button class="btn small" @onclick="() => Activate(profile)" disabled="@(profile.Errors > 0)">Activar en el equipo</button>
+                    <button class="btn small" @onclick="() => Start(Dialog.Duplicate, profile)">Duplicar</button>
+                    <a class="btn small" href="@ApiClient.ExportUrl(profile.Id)" download>Exportar</a>
+                    <button class="btn small danger" @onclick="() => Start(Dialog.Delete, profile)">Eliminar</button>
+                </div>
+            </li>
+        }
+    </ul>
+}
+
+@switch (_dialog)
+{
+    case Dialog.New:
+        <Modal Title="Nuevo perfil" OnClose="Close">
+            <ChildContent>
+                <TextField Label="Nombre" Value="@_name" ValueChanged="v => _name = v" Placeholder="Por ejemplo, Desarrollo" />
+                <p class="help">Id: <code>@IdFor(_name)</code></p>
+                @if (_error is not null)
+                {
+                    <p class="banner error" role="alert">@_error</p>
+                }
+            </ChildContent>
+            <Footer>
+                <button class="btn" @onclick="Close">Cancelar</button>
+                <button class="btn primary" disabled="@(string.IsNullOrWhiteSpace(_name) || _busy)" @onclick="Create">Crear y editar</button>
+            </Footer>
+        </Modal>
+        break;
+    case Dialog.Duplicate:
+        <Modal Title="@($"Duplicar \"{_target?.Name}\"")" OnClose="Close">
+            <ChildContent>
+                <TextField Label="Nombre de la copia" Value="@_name" ValueChanged="v => _name = v" />
+                <p class="help">Id: <code>@IdFor(_name)</code>. Se copian las imágenes; las aprobaciones no: la copia empieza sin acciones aprobadas.</p>
+                @if (_error is not null)
+                {
+                    <p class="banner error" role="alert">@_error</p>
+                }
+            </ChildContent>
+            <Footer>
+                <button class="btn" @onclick="Close">Cancelar</button>
+                <button class="btn primary" disabled="@(string.IsNullOrWhiteSpace(_name) || _busy)" @onclick="Duplicate">Duplicar</button>
+            </Footer>
+        </Modal>
+        break;
+    case Dialog.Delete:
+        <ConfirmDialog Title="Eliminar el perfil" ConfirmText="Eliminar" Danger="true" OnCancel="Close" OnConfirm="Delete">
+            <p>Se eliminará <strong>"@_target?.Name"</strong> de la lista.</p>
+            <p class="muted">No se borra nada de verdad: la carpeta se mueve a <code>backups/profiles-eliminados</code> dentro de la carpeta de datos de reN4, y puedes recuperarla desde ahí.</p>
+            @if (_error is not null)
+            {
+                <p class="banner error" role="alert">@_error</p>
+            }
+        </ConfirmDialog>
+        break;
+    case Dialog.Import:
+        <ImportDialog OnClose="Close" />
+        break;
+}
+
+@code {
+    private enum Dialog { None, New, Duplicate, Delete, Import }
+
+    private Dialog _dialog;
+    private ProfileSummary? _target;
+    private string _name = "";
+    private string? _error;
+    private bool _busy;
+
+    protected override void OnInitialized() => App.Changed += OnChanged;
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    private string IdFor(string name) => IdGenerator.Unique(IdGenerator.Slug(name, "perfil"), App.ProfileIds);
+
+    private void Start(Dialog dialog, ProfileSummary profile)
+    {
+        _target = profile;
+        _error = null;
+        _name = dialog == Dialog.Duplicate ? profile.Name + " (copia)" : "";
+        _dialog = dialog;
+    }
+
+    private async Task Close()
+    {
+        _dialog = Dialog.None;
+        _target = null;
+        _name = "";
+        _error = null;
+        await App.RefreshProfilesAsync();
+    }
+
+    private async Task Create()
+    {
+        _busy = true;
+        _error = null;
+        var id = IdFor(_name);
+        var profile = new Profile
+        {
+            Id = id,
+            Name = _name.Trim(),
+            Pages = [new Page { Id = "principal", Name = "Principal" }],
+        };
+        var result = await App.Api.CreateProfileAsync(profile);
+        _busy = false;
+        if (!result.IsOk)
+        {
+            _error = result.Message;
+            return;
+        }
+
+        await App.RefreshProfilesAsync();
+        Nav.NavigateTo($"/perfil/{id}");
+    }
+
+    private async Task Duplicate()
+    {
+        _busy = true;
+        _error = null;
+        var id = IdFor(_name);
+        var result = await App.Api.DuplicateProfileAsync(_target!.Id, id, _name.Trim());
+        _busy = false;
+        if (!result.IsOk)
+        {
+            _error = result.Message;
+            return;
+        }
+
+        await App.RefreshProfilesAsync();
+        Nav.NavigateTo($"/perfil/{id}");
+    }
+
+    private async Task Delete()
+    {
+        _error = null;
+        var result = await App.Api.DeleteProfileAsync(_target!.Id);
+        if (!result.IsOk)
+        {
+            _error = result.Message;
+            return;
+        }
+
+        App.Live.Notify(NoticeKind.Info, $"Perfil movido a la carpeta de copias: {result.Value!.Backup}");
+        await Close();
+    }
+
+    private async Task Activate(ProfileSummary profile)
+    {
+        var result = await App.Api.ActivateProfileAsync(profile.Id);
+        App.Notify(result, $"\"{profile.Name}\" está activo en el equipo.");
+    }
+
+    public void Dispose() => App.Changed -= OnChanged;
+}

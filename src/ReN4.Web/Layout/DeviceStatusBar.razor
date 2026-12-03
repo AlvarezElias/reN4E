@@ -1,0 +1,60 @@
+@implements IDisposable
+@inject AppState App
+
+@{
+    var status = App.Live.Status;
+    var device = status?.Device;
+    var connected = device?.Connection == DeviceConnection.Connected;
+    var connecting = device?.Connection == DeviceConnection.Connecting;
+    var activeName = status?.ActiveProfileId is { } pid ? App.Profiles.FirstOrDefault(p => p.Id == pid)?.Name ?? pid : null;
+}
+
+<div class="device-bar" role="group" aria-label="Estado del equipo">
+    <span class="dot @(connected ? "ok" : connecting ? "wait" : "off")" aria-hidden="true"></span>
+    <span class="device-text">
+        @if (connected)
+        {
+            <strong>@(device!.ModelName ?? "N4E")</strong> <span class="muted">conectado</span>
+        }
+        else if (connecting)
+        {
+            <strong>Conectando con el equipo…</strong>
+        }
+        else
+        {
+            <strong>Equipo sin conexión</strong>
+        }
+        @if (!App.Live.Connected)
+        {
+            <span class="badge warn" title="El editor perdió la conexión en vivo con ren4 y la está reintentando.">sin señal de ren4</span>
+        }
+    </span>
+    @if (activeName is not null)
+    {
+        <span class="muted device-active">En el equipo: <strong>@activeName</strong>@(status?.ActivePageId is { } page ? $" · {page}" : "")</span>
+    }
+    @if (connected)
+    {
+        <label class="brightness">
+            <span>Brillo</span>
+            <input type="range" min="0" max="100" step="5" value="@device!.Brightness" @onchange="SetBrightness" aria-label="Brillo del equipo" />
+            <span class="muted">@device.Brightness</span>
+        </label>
+    }
+</div>
+
+@code {
+    // No parameters means Blazor never re-renders this from its parent, so it listens by itself.
+    protected override void OnInitialized() => App.Changed += OnChanged;
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => App.Changed -= OnChanged;
+
+    private async Task SetBrightness(ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), out var value)) return;
+        var result = await App.Api.SetBrightnessAsync(value);
+        if (!result.IsOk) App.Live.Notify(NoticeKind.Warning, result.Message ?? "No se pudo cambiar el brillo.");
+    }
+}

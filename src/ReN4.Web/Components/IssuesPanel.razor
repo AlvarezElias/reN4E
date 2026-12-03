@@ -1,0 +1,40 @@
+@{
+    var issues = Ctx.State.Issues.All;
+}
+
+<div class="issues-panel">
+    <h2>Problemas <span class="badge @(Ctx.State.Issues.Errors > 0 ? "error" : issues.Count > 0 ? "warn" : "ok")">@(issues.Count == 0 ? "ninguno" : issues.Count.ToString())</span></h2>
+    @if (Ctx.Session.DiskIssues.Count > 0)
+    {
+        <p class="banner warn" role="status">
+            El archivo en el disco tiene errores, así que el equipo sigue usando la última versión válida. Al guardar desde aquí se repara.
+        </p>
+        <ul class="issue-list">
+            @foreach (var issue in Ctx.Session.DiskIssues)
+            {
+                <li class="@(issue.Severity == IssueSeverity.Error ? "error" : "warning")">
+                    <span class="where">@IssueIndex.Describe(Ctx.State.Profile, issue.Path)</span> @issue.Message
+                </li>
+            }
+        </ul>
+    }
+
+    @if (issues.Count == 0)
+    {
+        <p class="muted">El perfil es válido. Se comprueba mientras escribes.</p>
+    }
+
+    <ul class="issue-list">
+        @foreach (var issue in issues.OrderByDescending(i => i.Severity))
+        {
+            <li class="@(issue.Severity == IssueSeverity.Error ? "error" : "warning")">
+                <button type="button" class="link where" @onclick="() => Ctx.State.Reveal(issue.Path)">@IssueIndex.Describe(Ctx.State.Profile, issue.Path)</button>
+                <span>@issue.Message</span>
+            </li>
+        }
+    </ul>
+</div>
+
+@code {
+    [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
+}

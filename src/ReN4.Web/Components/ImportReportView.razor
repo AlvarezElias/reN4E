@@ -1,0 +1,113 @@
+@* What an import did: profiles created, counts per action, warnings and what could not be converted. *@
+<div class="import-report">
+    @if (Report.Success)
+    {
+        <p class="banner ok" role="status">
+            Se importaron <strong>@Report.Profiles.Count</strong> perfil(es).
+        </p>
+    }
+    else
+    {
+        <p class="banner error" role="alert">No se importó nada.</p>
+    }
+
+    @if (Report.SensitiveActions > 0)
+    {
+        <p class="banner warn" role="status">
+            <strong>@Report.SensitiveActions</strong> acción(es) sensible(s) llegaron <strong>sin aprobar</strong>. No se ejecutarán hasta que las revises en la pestaña "Aprobaciones" de cada perfil.
+        </p>
+    }
+
+    @if (Report.Actions is { } counts && counts.Converted + counts.ConvertedWithWarning + counts.Unsupported + counts.Ignored > 0)
+    {
+        <table class="counts">
+            <caption>Acciones de StreamDock</caption>
+            <tbody>
+                <tr><th scope="row">Convertidas</th><td>@counts.Converted</td></tr>
+                <tr><th scope="row">Convertidas con aviso</th><td>@counts.ConvertedWithWarning</td></tr>
+                <tr><th scope="row">No soportadas (se conservan desactivadas)</th><td>@counts.Unsupported</td></tr>
+                <tr><th scope="row">Ignoradas (solo visuales)</th><td>@counts.Ignored</td></tr>
+            </tbody>
+        </table>
+    }
+
+    @if (Report.Profiles.Count > 0)
+    {
+        <h3>Perfiles</h3>
+        <ul>
+            @foreach (var profile in Report.Profiles)
+            {
+                <li>
+                    <a href="@($"/perfil/{profile.Id}")">@profile.Name</a>
+                    <code>@profile.Id</code>
+                    @if (profile.Renamed)
+                    {
+                        <span class="badge warn">renombrado: ya existía otro con el id de origen</span>
+                    }
+                </li>
+            }
+        </ul>
+    }
+
+    @if (Report.Messages.Count > 0)
+    {
+        <h3>Avisos</h3>
+        <ul class="issue-list">
+            @foreach (var message in Report.Messages)
+            {
+                <li class="@(message.Severity == "error" ? "error" : message.Severity == "warning" ? "warning" : "")">
+                    @message.Text @if (message.Location is not null) { <span class="muted">(@message.Location)</span> }
+                </li>
+            }
+        </ul>
+    }
+
+    @if (Report.ActionDetails is { Count: > 0 } details)
+    {
+        var grouped = details.Where(d => d.Status == "unsupported").GroupBy(d => d.SourceType).OrderByDescending(g => g.Count()).ToList();
+        @if (grouped.Count > 0)
+        {
+            <h3>Lo que no se pudo convertir</h3>
+            <ul>
+                @foreach (var group in grouped)
+                {
+                    <li><code>@group.Key</code> × @group.Count()</li>
+                }
+            </ul>
+        }
+
+        <details>
+            <summary>Ver el detalle de @(Math.Min(details.Count, 200)) acción(es) con aviso o sin soporte</summary>
+            <table class="detail-table">
+                <thead><tr><th scope="col">Estado</th><th scope="col">Origen</th><th scope="col">Destino</th><th scope="col">Detalle</th></tr></thead>
+                <tbody>
+                    @foreach (var detail in details.Take(200))
+                    {
+                        <tr>
+                            <td>@StatusText(detail.Status)</td>
+                            <td><code>@detail.SourceType</code><br /><small class="muted">@detail.SourceLocation</small></td>
+                            <td><small>@(detail.TargetLocation ?? "—")</small></td>
+                            <td><small>@detail.Message</small></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            @if (details.Count > 200)
+            {
+                <p class="muted">Se muestran las primeras 200.</p>
+            }
+        </details>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ImportReport Report { get; set; } = null!;
+
+    private static string StatusText(string status) => status switch
+    {
+        "converted" => "Convertida",
+        "convertedWithWarning" => "Con aviso",
+        "unsupported" => "No soportada",
+        _ => "Ignorada",
+    };
+}

@@ -1,0 +1,365 @@
+@page "/perfil/{Id}"
+@implements IAsyncDisposable
+@inject ProfileSession Session
+@inject AppState App
+@inject ShortcutService Shortcuts
+@inject NavigationManager Nav
+
+<PageTitle>@(Session.State?.Profile.Name ?? Id) · reN4</PageTitle>
+<NavigationLock OnBeforeInternalNavigation="Guard" ConfirmExternalNavigation="@(Session.State?.IsDirty == true)" />
+
+@if (_loading)
+{
+    <p class="loading" role="status">Abriendo el perfil…</p>
+}
+else if (Session.State is null)
+{
+    <section class="empty" role="alert">
+        <h1>@(Session.LoadKind == LoadKind.NotFound ? "No existe ese perfil" : "No se pudo abrir el perfil")</h1>
+        <p>@_loadMessage</p>
+        @if (Session.DiskIssues.Count > 0)
+        {
+            <ul class="issue-list">
+                @foreach (var issue in Session.DiskIssues)
+                {
+                    <li class="error">@issue.Message</li>
+                }
+            </ul>
+        }
+
+        @if (Session.RawText is not null)
+        {
+            <p>Este es el texto del archivo. Corrígelo con un editor de texto y vuelve a cargarlo; reN4 no sobrescribe un archivo que no entiende.</p>
+            <pre class="raw">@Session.RawText</pre>
+        }
+
+        <div class="row">
+            <button class="btn primary" @onclick="Reload">Volver a cargar</button>
+            <a class="btn" href="/">Ir a los perfiles</a>
+        </div>
+    </section>
+}
+else
+{
+    var state = Session.State;
+    <CascadingValue Value="_ctx">
+        <div class="editor">
+            <div class="editor-bar">
+                <a class="btn small" href="/" aria-label="Volver a los perfiles">← Perfiles</a>
+                <h1>@state.Profile.Name</h1>
+                <span class="save-state @(state.IsDirty ? "dirty" : "clean")" role="status">
+                    @(Session.Saving ? "Guardando…" : state.IsDirty ? "Cambios sin guardar" : "Guardado")
+                </span>
+                <span class="spacer"></span>
+                <button class="btn" disabled="@(!state.CanUndo)" @onclick="Undo" title="Deshacer (Ctrl/Cmd+Z)">Deshacer</button>
+                <button class="btn" disabled="@(!state.CanRedo)" @onclick="Redo" title="Rehacer (Ctrl/Cmd+Mayús+Z)">Rehacer</button>
+                <button class="btn primary" disabled="@(Session.Saving || (!state.IsDirty && Session.LoadKind == LoadKind.Loaded))" @onclick="Save"
+                        title="Guardar (Ctrl/Cmd+S)">Guardar</button>
+            </div>
+
+            @if (state.Issues.Errors > 0)
+            {
+                <p class="banner error" role="status">
+                    El perfil tiene @state.Issues.Errors error(es): no se puede guardar hasta corregirlos.
+                    <button type="button" class="link" @onclick="() => _tab = Tab.Issues">Ver problemas</button>
+                </p>
+            }
+
+            @if (Session.LoadKind == LoadKind.UsingLastValid)
+            {
+                <p class="banner warn" role="status">
+                    El archivo en el disco tiene errores; aquí ves su última versión válida. Al guardar se repara el archivo.
+                    <button type="button" class="link" @onclick="() => _tab = Tab.Issues">Ver detalles</button>
+                </p>
+            }
+
+            @if (ExternalChange)
+            {
+                <p class="banner warn" role="status">
+                    El archivo de este perfil cambió fuera del editor (otro programa o una edición a mano).
+                    <button type="button" class="btn small" @onclick="Reload">Recargar y descartar mis cambios</button>
+                    <button type="button" class="btn small" @onclick="() => _dismissedRevision = App.Live.ReloadedRevision(Id)">Seguir editando</button>
+                </p>
+            }
+
+            <PageTabs />
+
+            <div class="editor-main">
+                <section class="deck-wrap" aria-label="Réplica del equipo">
+                    <DeckView />
+                    <p class="help center">
+                        Presiona una tecla del equipo y se resaltará aquí. @(App.Live.IsShowing(Id, null) ? "Este perfil está activo en el equipo." : "")
+                        @if (!App.Live.IsShowing(Id, null))
+                        {
+                            <button type="button" class="link" @onclick="Activate">Activarlo en el equipo</button>
+                        }
+                    </p>
+                </section>
+
+                <aside class="inspector" aria-label="Panel de edición">
+                    <div class="tablist inspector-tabs" role="tablist" aria-label="Secciones">
+                        @TabButton(Tab.Control, "Control")
+                        @TabButton(Tab.Profile, "Perfil")
+                        @TabButton(Tab.Approvals, "Aprobaciones", Session.Approvals.Count(a => !a.Approved && a.Approvable))
+                        @TabButton(Tab.Issues, "Problemas", state.Issues.All.Count)
+                        @TabButton(Tab.History, "Historial")
+                    </div>
+                    <div class="inspector-body" role="tabpanel">
+                        @switch (_tab)
+                        {
+                            case Tab.Control when state.Selected is not null:
+                                <ControlPanel OnReviewApproval="Review" />
+                                break;
+                            case Tab.Control:
+                                <div class="empty small">
+                                    <h2>Elige un control</h2>
+                                    <p>Haz clic en una tecla, una zona o una perilla de la réplica para editarla. También puedes presionarla en el equipo.</p>
+                                </div>
+                                break;
+                            case Tab.Profile:
+                                <ProfilePanel />
+                                break;
+                            case Tab.Approvals:
+                                <ApprovalsPanel Highlight="@_highlight" />
+                                break;
+                            case Tab.Issues:
+                                <IssuesPanel />
+                                break;
+                            case Tab.History:
+                                <HistoryPanel />
+                                break;
+                        }
+                    </div>
+                </aside>
+            </div>
+        </div>
+    </CascadingValue>
+
+    @if (_showConflict)
+    {
+        <Modal Title="El archivo cambió en el disco" OnClose="() => _showConflict = false">
+            <ChildContent>
+                <p>@Session.ConflictMessage</p>
+                <p>Alguien (otro programa, otra pestaña o una edición a mano) guardó este perfil después de que lo abrieras. Elige qué hacer; reN4 no decide por ti.</p>
+                <ul>
+                    <li><strong>Recargar</strong>: abre la versión del disco y <em>descarta</em> tus cambios sin guardar.</li>
+                    <li><strong>Sobrescribir</strong>: guarda tu versión encima de la del disco. La versión del disco queda en el historial.</li>
+                </ul>
+            </ChildContent>
+            <Footer>
+                <button class="btn" @onclick="() => _showConflict = false">Cancelar</button>
+                <button class="btn" @onclick="ReloadAfterConflict">Recargar y descartar mis cambios</button>
+                <button class="btn danger" @onclick="Overwrite">Sobrescribir con mi versión</button>
+            </Footer>
+        </Modal>
+    }
+
+    @if (_leaveTo is not null)
+    {
+        <ConfirmDialog Title="Hay cambios sin guardar" ConfirmText="Salir sin guardar" CancelText="Seguir editando" Danger="true"
+                       OnCancel="() => _leaveTo = null" OnConfirm="Leave">
+            <p>Si sales ahora se perderán los cambios que no guardaste en <strong>@state.Profile.Name</strong>.</p>
+        </ConfirmDialog>
+    }
+}
+
+@code {
+    private enum Tab { Control, Profile, Approvals, Issues, History }
+
+    private EditorContext _ctx = null!;
+    private EditorState? _watched;
+    private Tab _tab = Tab.Control;
+    private bool _loading = true;
+    private bool _showConflict;
+    private bool _leaving;
+    private string? _leaveTo;
+    private string? _loadMessage;
+    private string? _highlight;
+    private string? _dismissedRevision;
+    private string? _loadedId;
+    private bool _shortcutsStarted;
+    private ControlRef? _lastSelected;
+
+    [Parameter] public string Id { get; set; } = "";
+
+    private bool ExternalChange =>
+        Session.State is { } state
+        && App.Live.ReloadedRevision(Id) is { } disk
+        && disk != state.Revision
+        && disk != _dismissedRevision;
+
+    protected override void OnInitialized()
+    {
+        _ctx = new EditorContext(Session, App);
+        Session.Changed += OnChanged;
+        App.Live.Changed += OnChanged;
+        App.Changed += OnChanged;
+        Shortcuts.SaveRequested += OnSaveShortcut;
+        Shortcuts.UndoRequested += OnUndoShortcut;
+        Shortcuts.RedoRequested += OnRedoShortcut;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedId == Id) return;
+        _loadedId = Id;
+        _loading = true;
+        _tab = Tab.Control;
+        var outcome = await Session.LoadAsync(Id, App.ProfileIds);
+        _loadMessage = outcome.Message ?? (outcome.Kind == LoadKind.Failed ? "El archivo del perfil tiene errores." : null);
+        Watch(Session.State);
+        _loading = false;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !_shortcutsStarted)
+        {
+            _shortcutsStarted = true;
+            await Shortcuts.StartAsync();
+        }
+    }
+
+    private void Watch(EditorState? state)
+    {
+        if (_watched is not null) _watched.Changed -= OnChanged;
+        _watched = state;
+        if (state is not null) state.Changed += OnChanged;
+    }
+
+    private void OnChanged()
+    {
+        // Picking a control always brings its panel forward.
+        if (Session.State?.Selected is { } selected && selected != _lastSelected) _tab = Tab.Control;
+        _lastSelected = Session.State?.Selected;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private RenderFragment TabButton(Tab tab, string label, int count = 0) => builder =>
+    {
+        var selected = _tab == tab;
+        builder.OpenElement(0, "button");
+        builder.AddAttribute(1, "type", "button");
+        builder.AddAttribute(2, "role", "tab");
+        builder.AddAttribute(3, "class", "tab" + (selected ? " active" : ""));
+        builder.AddAttribute(4, "aria-selected", selected ? "true" : "false");
+        builder.AddAttribute(5, "onclick", EventCallback.Factory.Create(this, () => _tab = tab));
+        builder.AddContent(6, label);
+        if (count > 0)
+        {
+            builder.OpenElement(7, "span");
+            builder.AddAttribute(8, "class", "count");
+            builder.AddContent(9, count);
+            builder.CloseElement();
+        }
+
+        builder.CloseElement();
+    };
+
+    private void Review(string pointer)
+    {
+        _highlight = pointer;
+        _tab = Tab.Approvals;
+    }
+
+    private void Undo() => Session.State?.Undo();
+
+    private void Redo() => Session.State?.Redo();
+
+    private Task OnSaveShortcut() => InvokeAsync(Save);
+
+    private void OnUndoShortcut() => InvokeAsync(Undo);
+
+    private void OnRedoShortcut() => InvokeAsync(Redo);
+
+    private async Task Save()
+    {
+        if (Session.State is null || Session.Saving) return;
+        var outcome = await Session.SaveAsync();
+        switch (outcome.Kind)
+        {
+            case SaveKind.Saved:
+                App.Live.Notify(NoticeKind.Info, "Perfil guardado.");
+                App.Live.Notify(NoticeKind.Info, "El equipo ya usa la versión nueva.");
+                await App.RefreshProfilesAsync();
+                break;
+            case SaveKind.Conflict:
+                _showConflict = true;
+                break;
+            case SaveKind.Invalid:
+                App.Live.Notify(NoticeKind.Warning, outcome.Message ?? "El perfil tiene errores y no se guardó.");
+                _tab = Tab.Issues;
+                break;
+            case SaveKind.Failed:
+                App.Live.Notify(NoticeKind.Warning, outcome.Message ?? "No se pudo guardar.");
+                break;
+        }
+    }
+
+    private async Task Overwrite()
+    {
+        _showConflict = false;
+        var outcome = await Session.OverwriteAsync();
+        if (outcome.IsSaved)
+        {
+            App.Live.Notify(NoticeKind.Info, "Guardado: tu versión reemplazó a la del disco.");
+            await App.RefreshProfilesAsync();
+        }
+        else if (outcome.Kind == SaveKind.Conflict)
+        {
+            _showConflict = true;
+        }
+        else
+        {
+            App.Live.Notify(NoticeKind.Warning, outcome.Message ?? "No se pudo guardar.");
+        }
+    }
+
+    private async Task ReloadAfterConflict()
+    {
+        _showConflict = false;
+        await Reload();
+    }
+
+    private async Task Reload()
+    {
+        _dismissedRevision = null;
+        var outcome = await Session.ReloadAsync(App.ProfileIds);
+        _loadMessage = outcome.Message;
+        Watch(Session.State);
+        await App.RefreshProfilesAsync();
+    }
+
+    private async Task Activate()
+    {
+        var result = await App.Api.ActivateProfileAsync(Id, Session.State?.CurrentPage?.Id);
+        App.Notify(result, "Perfil activado en el equipo.");
+    }
+
+    private void Guard(LocationChangingContext context)
+    {
+        if (_leaving || Session.State is not { IsDirty: true }) return;
+        context.PreventNavigation();
+        _leaveTo = context.TargetLocation;
+    }
+
+    private void Leave()
+    {
+        var target = _leaveTo!;
+        _leaveTo = null;
+        _leaving = true;
+        Nav.NavigateTo(target);
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        Session.Changed -= OnChanged;
+        App.Live.Changed -= OnChanged;
+        App.Changed -= OnChanged;
+        Shortcuts.SaveRequested -= OnSaveShortcut;
+        Shortcuts.UndoRequested -= OnUndoShortcut;
+        Shortcuts.RedoRequested -= OnRedoShortcut;
+        Watch(null);
+        return ValueTask.CompletedTask;
+    }
+}

@@ -1,0 +1,88 @@
+@* One trigger of a control (for example "Al presionar") and the action it runs. *@
+@{
+    var action = ProfileOps.GetAction(Ctx.State.Profile, Pointer);
+    var pointer = Pointer.ToString();
+    var approval = Ctx.ApprovalFor(pointer);
+}
+
+<section class="slot @(action is null ? "empty-slot" : "")" aria-label="@Label">
+    <div class="slot-head">
+        <h4>@Label</h4>
+        <select aria-label="@($"Acción: {Label}")" @onchange="ChangeType">
+            <option value="" selected="@(action is null)">Sin acción</option>
+            @foreach (var group in ActionKinds.Grouped)
+            {
+                <optgroup label="@group.Key">
+                    @foreach (var kind in group)
+                    {
+                        <option value="@kind.Type" selected="@(action?.Type == kind.Type)">@kind.Label</option>
+                    }
+                </optgroup>
+            }
+            @if (action is UnknownAction unknown)
+            {
+                <option value="@unknown.Type" selected>Desconocida (@unknown.Type)</option>
+            }
+        </select>
+    </div>
+
+    @if (action is not null)
+    {
+        @if (action.IsSensitive)
+        {
+            <div class="sensitive @(approval is { Approved: true } ? "approved" : "")">
+                @if (action is UnknownAction)
+                {
+                    <span class="badge warn">No se ejecuta</span>
+                }
+                else if (approval is { Approved: true })
+                {
+                    <span class="badge ok">Aprobada</span>
+                    <span class="muted">Solo esta acción exacta. Si la cambias, hay que aprobarla otra vez.</span>
+                    <button type="button" class="btn small" @onclick="Revoke">Revocar</button>
+                }
+                else if (approval is not null)
+                {
+                    <span class="badge warn">Requiere aprobación</span>
+                    <span class="muted">No se ejecutará hasta que la apruebes.</span>
+                    <button type="button" class="btn small" @onclick="() => OnReview.InvokeAsync(pointer)">Revisar y aprobar</button>
+                }
+                else
+                {
+                    <span class="badge warn">Requiere aprobación</span>
+                    <span class="muted">Guarda el perfil para poder aprobarla.</span>
+                }
+            </div>
+        }
+
+        <ActionForm Pointer="Pointer" Action="action" />
+
+        <div class="slot-foot">
+            <button type="button" class="btn small" @onclick="() => Ctx.TestAsync(Pointer)"
+                    title="Ejecuta en este Mac la versión guardada de la acción, con las mismas reglas que una pulsación.">Probar</button>
+            <button type="button" class="btn small" @onclick="() => Ctx.SetAction(Pointer, null)">Quitar acción</button>
+        </div>
+    }
+</section>
+
+@code {
+    [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
+    [Parameter, EditorRequired] public ActionPointer Pointer { get; set; } = null!;
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public EventCallback<string> OnReview { get; set; }
+
+    private void ChangeType(ChangeEventArgs e)
+    {
+        var type = e.Value?.ToString();
+        var current = ProfileOps.GetAction(Ctx.State.Profile, Pointer);
+        if (string.IsNullOrEmpty(type)) Ctx.SetAction(Pointer, null);
+        else if (current?.Type != type && ActionKinds.Create(type) is { } created) Ctx.SetAction(Pointer, created);
+    }
+
+    private async Task Revoke()
+    {
+        var result = await Ctx.Session.SetApprovalAsync(Pointer.ToString(), approve: false);
+        if (!result.IsOk) Ctx.Live.Notify(NoticeKind.Warning, result.Message ?? "No se pudo revocar la aprobación.");
+        await Ctx.App.RefreshProfilesAsync();
+    }
+}

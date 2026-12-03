@@ -1,0 +1,70 @@
+@{
+    var state = Ctx.State;
+    var pages = state.Profile.Pages;
+}
+
+<div class="page-tabs">
+    <div class="tablist" role="tablist" aria-label="Páginas del perfil" @onkeydown="OnKey">
+        @for (var i = 0; i < pages.Count; i++)
+        {
+            var index = i;
+            var page = pages[index];
+            var errors = state.Issues.HasErrorsWithin($"/pages/{index}");
+            var onDevice = Ctx.Live.IsShowing(Ctx.ProfileId, page.Id);
+            <button type="button" role="tab" id="@($"tab-{index}")" class="tab @(errors ? "has-error" : "")"
+                    aria-selected="@(index == state.PageIndex ? "true" : "false")" tabindex="@(index == state.PageIndex ? 0 : -1)"
+                    @onclick="() => state.SelectPage(index)" @key="page.Id">
+                @(page.Name ?? page.Id)
+                @if (onDevice)
+                {
+                    <span class="dot ok" title="Es la página que se ve ahora en el equipo"></span>
+                }
+                @if (errors)
+                {
+                    <span class="mini error" aria-label="Tiene errores">!</span>
+                }
+            </button>
+        }
+        <button type="button" class="tab add" aria-label="Agregar una página" title="Agregar una página" @onclick="Add">+</button>
+    </div>
+
+    <div class="page-tools">
+        <TextField Label="Nombre de la página" Value="@(state.CurrentPage?.Name)" Path="@($"/pages/{state.PageIndex}/id")" CssClass="inline"
+                   ValueChanged="@(v => Ctx.Edit(p => ProfileOps.RenamePage(p, state.PageIndex, v), $"page-name-{state.PageIndex}"))" />
+        <div class="btn-group" role="group" aria-label="Acciones de la página">
+            <button type="button" class="btn small" disabled="@(state.PageIndex == 0)" @onclick="() => state.MovePage(state.PageIndex, -1)">← Mover</button>
+            <button type="button" class="btn small" disabled="@(state.PageIndex >= pages.Count - 1)" @onclick="() => state.MovePage(state.PageIndex, 1)">Mover →</button>
+            <button type="button" class="btn small" @onclick="() => state.DuplicatePage(state.PageIndex)">Duplicar</button>
+            <button type="button" class="btn small danger" disabled="@(pages.Count <= 1)" @onclick="() => _confirmDelete = true">Borrar</button>
+        </div>
+    </div>
+</div>
+
+@if (_confirmDelete)
+{
+    <ConfirmDialog Title="Borrar la página" ConfirmText="Borrar la página" Danger="true" OnCancel="() => _confirmDelete = false" OnConfirm="Delete">
+        <p>Se borrará la página <strong>"@(state.CurrentPage?.Name ?? state.CurrentPage?.Id)"</strong> con todas sus teclas y perillas.</p>
+        <p class="muted">Puedes deshacerlo con Ctrl/Cmd+Z mientras no cierres el editor, y el archivo no cambia hasta que guardes.</p>
+    </ConfirmDialog>
+}
+
+@code {
+    private bool _confirmDelete;
+
+    [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
+
+    private void Add() => Ctx.State.AddPage($"Página {Ctx.State.Profile.Pages.Count + 1}");
+
+    private void Delete()
+    {
+        _confirmDelete = false;
+        Ctx.State.RemovePage(Ctx.State.PageIndex);
+    }
+
+    private void OnKey(KeyboardEventArgs e)
+    {
+        var state = Ctx.State;
+        if (e.Key == "ArrowRight") state.SelectPage(Math.Min(state.PageIndex + 1, state.Profile.Pages.Count - 1));
+        else if (e.Key == "ArrowLeft") state.SelectPage(Math.Max(state.PageIndex - 1, 0));
+    }
+}

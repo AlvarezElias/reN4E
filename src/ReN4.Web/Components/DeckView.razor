@@ -1,0 +1,117 @@
+@* The N4E: 2x5 keys, the touch strip with 4 zones and 4 knobs below, in the device's proportions. *@
+@inject AppState App
+
+@{
+    var page = Ctx.State.CurrentPage;
+    var pageIndex = Ctx.State.PageIndex;
+}
+
+<div class="deck" role="group" aria-label="Réplica del N4E. Elige una tecla, zona o perilla para editarla.">
+    <div class="deck-keys">
+        @foreach (var control in ControlRef.AllKeys())
+        {
+            var spec = page?.Keys?.GetValueOrDefault(control.Id);
+            var preview = KeyPreview.ForKey(spec);
+            var path = IssueIndex.ControlPointer(pageIndex, control);
+            var errors = Ctx.State.Issues.HasErrorsWithin(path);
+            var warnings = !errors && Ctx.State.Issues.HasWarningsWithin(path);
+            var pending = Ctx.Session.Approvals.Any(a => !a.Approved && a.Approvable && a.PageId == page?.Id && a.Control == control.Path);
+            var selected = Ctx.State.Selected == control;
+            <button type="button"
+                    class="tile key @(selected ? "selected" : "") @(Ctx.IsLit(control) ? "lit" : "") @(dragOver == control.Id ? "drop" : "")"
+                    aria-pressed="@(selected ? "true" : "false")"
+                    aria-label="@KeyLabel(control, spec, errors, pending)"
+                    draggable="true"
+                    @onclick="() => Ctx.State.Select(control)"
+                    @ondragstart="() => dragging = control.Id"
+                    @ondragend="() => { dragging = null; dragOver = null; }"
+                    @ondragover="() => dragOver = control.Id"
+                    @ondragover:preventDefault
+                    @ondragleave="() => { if (dragOver == control.Id) dragOver = null; }"
+                    @ondrop="() => Drop(control.Id)"
+                    @key="control.Id">
+                <TileSvg Preview="preview" IconUrl="@IconOf(spec?.Icon)" />
+                <span class="tile-id">@control.Id</span>
+                <TileBadges Errors="errors" Warnings="warnings" Pending="pending" />
+            </button>
+        }
+    </div>
+
+    <div class="deck-strip">
+        @for (var n = 1; n <= 4; n++)
+        {
+            var control = ControlRef.Zone(n);
+            var knob = page?.Knobs?.GetValueOrDefault(n.ToString());
+            var preview = KeyPreview.ForZone(knob);
+            var path = IssueIndex.ControlPointer(pageIndex, control);
+            var errors = Ctx.State.Issues.HasErrorsWithin(path);
+            var pending = Ctx.Session.Approvals.Any(a => !a.Approved && a.Approvable && a.PageId == page?.Id && a.Control == control.Path);
+            var selected = Ctx.State.Selected == control;
+            <button type="button" class="tile zone @(selected ? "selected" : "") @(Ctx.IsLit(control) ? "lit" : "")"
+                    aria-pressed="@(selected ? "true" : "false")"
+                    aria-label="@($"Zona {n} de la franja táctil{(knob?.Title is { } t ? $", muestra {t}" : "")}{(errors ? ". Tiene errores" : "")}")"
+                    @onclick="() => Ctx.State.Select(control)" @key="control.Id">
+                <TileSvg Preview="preview" IconUrl="@IconOf(knob?.Icon)" />
+                <span class="tile-id">@n</span>
+                <TileBadges Errors="errors" Warnings="false" Pending="pending" />
+            </button>
+        }
+    </div>
+
+    <div class="deck-knobs">
+        @for (var n = 1; n <= 4; n++)
+        {
+            var control = ControlRef.Knob(n);
+            var knob = page?.Knobs?.GetValueOrDefault(n.ToString());
+            var path = IssueIndex.ControlPointer(pageIndex, control);
+            var errors = Ctx.State.Issues.HasErrorsWithin(path);
+            var pending = Ctx.Session.Approvals.Any(a => !a.Approved && a.Approvable && a.PageId == page?.Id && a.Control == control.Path);
+            var selected = Ctx.State.Selected == control;
+            var configured = knob is not null && !ProfileOps.KnobIsEmpty(knob);
+            <button type="button" class="knob @(selected ? "selected" : "") @(Ctx.IsLit(control) ? "lit" : "") @(configured ? "configured" : "")"
+                    aria-pressed="@(selected ? "true" : "false")"
+                    aria-label="@($"Perilla {n}{(knob?.Title is { } t ? $", {t}" : "")}{(errors ? ". Tiene errores" : "")}{(pending ? ". Requiere aprobación" : "")}")"
+                    @onclick="() => Ctx.State.Select(control)" @key="control.Id">
+                <span class="knob-cap" aria-hidden="true">@n</span>
+                <TileBadges Errors="errors" Warnings="false" Pending="pending" />
+            </button>
+        }
+    </div>
+
+    <button type="button" class="strip-swipe @(Ctx.State.Selected == ControlRef.Strip ? "selected" : "") @(Ctx.IsLit(ControlRef.Strip) ? "lit" : "")"
+            aria-pressed="@(Ctx.State.Selected == ControlRef.Strip ? "true" : "false")"
+            @onclick="() => Ctx.State.Select(ControlRef.Strip)">
+        ↔ Deslizamiento de la franja
+        <TileBadges Errors="Ctx.State.Issues.HasErrorsWithin(IssueIndex.ControlPointer(pageIndex, ControlRef.Strip))" Warnings="false"
+                    Pending="@(Ctx.Session.Approvals.Any(a => !a.Approved && a.Approvable && a.PageId == page?.Id && a.Control == "strip"))" />
+    </button>
+</div>
+
+@code {
+    private string? dragging;
+    private string? dragOver;
+
+    [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
+
+    private string? IconOf(IconSpec? icon) => icon?.File is { Length: > 0 } file && ProfileValidator.IsSafeRelativePath(file) ? Ctx.AssetUrl(file) : null;
+
+    private void Drop(string target)
+    {
+        var source = dragging;
+        dragging = null;
+        dragOver = null;
+        if (source is null || source == target) return;
+        Ctx.Edit(p => ProfileOps.SwapKeys(p, Ctx.State.PageIndex, source, target));
+        Ctx.State.Select(new ControlRef(ControlKind.Key, target));
+    }
+
+    private static string KeyLabel(ControlRef control, KeySpec? spec, bool errors, bool pending)
+    {
+        var text = $"Tecla {control.Id}";
+        text += spec?.Title is { Length: > 0 } title ? $", {title}" : spec is null ? ", vacía" : "";
+        if (spec?.OnPress is { } press) text += $". Al presionar: {ActionKinds.LabelOf(press)}";
+        if (errors) text += ". Tiene errores";
+        if (pending) text += ". Requiere aprobación";
+        return text;
+    }
+}

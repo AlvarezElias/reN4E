@@ -1,0 +1,30 @@
+<Field Label="@Label" Path="@Path" Help="@Help" CssClass="@CssClass" Context="f">
+    @if (Multiline)
+    {
+        <textarea id="@f.Id" rows="@Rows" class="@(Mono ? "mono" : null)" value="@Value" placeholder="@Placeholder"
+                  aria-invalid="@(f.Invalid ? "true" : null)" aria-describedby="@(f.DescribedBy.Length > 0 ? f.DescribedBy : null)"
+                  spellcheck="false" @oninput="OnInput"></textarea>
+    }
+    else
+    {
+        <input id="@f.Id" type="text" class="@(Mono ? "mono" : null)" value="@Value" placeholder="@Placeholder" maxlength="@MaxLength"
+               aria-invalid="@(f.Invalid ? "true" : null)" aria-describedby="@(f.DescribedBy.Length > 0 ? f.DescribedBy : null)"
+               spellcheck="false" autocomplete="off" @oninput="OnInput" />
+    }
+</Field>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter] public string? Path { get; set; }
+    [Parameter] public string? Help { get; set; }
+    [Parameter] public string? Placeholder { get; set; }
+    [Parameter] public string? CssClass { get; set; }
+    [Parameter] public bool Multiline { get; set; }
+    [Parameter] public bool Mono { get; set; }
+    [Parameter] public int Rows { get; set; } = 3;
+    [Parameter] public int MaxLength { get; set; } = 4000;
+
+    private Task OnInput(ChangeEventArgs e) => ValueChanged.InvokeAsync(e.Value?.ToString() ?? "");
+}

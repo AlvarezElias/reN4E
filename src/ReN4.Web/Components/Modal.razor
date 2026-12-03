@@ -1,0 +1,41 @@
+@inject NavigationManager Nav
+
+<div class="modal-backdrop" @onclick="Close">
+    <div class="modal @CssClass" role="dialog" aria-modal="true" aria-labelledby="@_titleId" tabindex="-1"
+         @ref="_dialog" @onclick:stopPropagation="true" @onkeydown="OnKey">
+        <header>
+            <h2 id="@_titleId">@Title</h2>
+            <button class="icon-btn" aria-label="Cerrar" @onclick="Close">×</button>
+        </header>
+        <div class="modal-body">@ChildContent</div>
+        @if (Footer is not null)
+        {
+            <footer>@Footer</footer>
+        }
+    </div>
+</div>
+
+@code {
+    private static int _next;
+    private readonly string _titleId = "dlg-" + Interlocked.Increment(ref _next);
+    private ElementReference _dialog;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? CssClass { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Footer { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Moves the keyboard into the dialog so Tab and Escape work from the start.
+        if (firstRender) await _dialog.FocusAsync();
+    }
+
+    private Task Close() => OnClose.InvokeAsync();
+
+    private async Task OnKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") await Close();
+    }
+}

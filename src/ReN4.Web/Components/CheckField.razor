@@ -1,0 +1,25 @@
+@{
+    var id = "c" + _id;
+}
+
+<div class="check @CssClass">
+    <input id="@id" type="checkbox" checked="@Value" @onchange="OnChange" aria-describedby="@(Help is not null ? id + "-help" : null)" />
+    <label for="@id">@Label</label>
+    @if (Help is not null)
+    {
+        <small class="help" id="@(id + "-help")">@Help</small>
+    }
+</div>
+
+@code {
+    private static int _next;
+    private readonly int _id = Interlocked.Increment(ref _next);
+
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public bool Value { get; set; }
+    [Parameter] public EventCallback<bool> ValueChanged { get; set; }
+    [Parameter] public string? Help { get; set; }
+    [Parameter] public string? CssClass { get; set; }
+
+    private Task OnChange(ChangeEventArgs e) => ValueChanged.InvokeAsync(e.Value is true);
+}

@@ -1,0 +1,106 @@
+# El editor de reN4
+
+El editor es una aplicación Blazor WebAssembly (`src/ReN4.Web`) que `ren4 run` sirve en `/`. Habla con el programa local solo por la [API local](api-local.md): lee y guarda perfiles, y recibe el estado del equipo por WebSocket. No necesita Node ni nada más que el SDK de .NET para compilarse.
+
+## Cómo abrirlo
+
+1. `dotnet ren4.dll run` deja el programa escuchando en `127.0.0.1`.
+2. `ren4 open` abre el navegador con una sesión (ver "Inicio de sesión" en la API). Si abres la dirección a mano, o reiniciaste `ren4`, el editor muestra **"Ejecuta `ren4 open`"** y un botón para reintentar.
+
+## Pantallas
+
+### Barra superior (todas las pantallas)
+
+- Marca y enlace a **Perfiles**, con el total de acciones **por aprobar** en todos los perfiles.
+- **Estado del equipo**: conectado o no, modelo, y el perfil y la página activos en el equipo. Con el equipo conectado hay un control de **brillo**. Si el editor pierde la conexión en vivo con `ren4` aparece "sin señal de ren4" y reintenta solo.
+- **Usuario**: selector del usuario local activo. Cambiarlo recarga todo, porque los perfiles son de cada usuario.
+- Los avisos (guardado, acción bloqueada o fallida, perfil recargado, resultado de "Probar") salen abajo a la derecha y se leen en voz alta con `aria-live`.
+
+### Perfiles (`/`)
+
+Una tarjeta por perfil, con insignias: **Activo en el equipo**, errores, avisos y acciones por aprobar.
+
+- **Editar**: abre el editor del perfil.
+- **Activar en el equipo**: no se permite si el perfil tiene errores.
+- **Duplicar**: pide un nombre; el id se deriva solo. Copia las imágenes y **no** las aprobaciones.
+- **Exportar**: descarga `<id>.ren4`. **Exportar todo** descarga un solo `.ren4`.
+- **Eliminar**: pide confirmación. No borra: mueve la carpeta a `backups/profiles-eliminados`, dentro de la carpeta de datos de reN4.
+- **Nuevo perfil**: pide un nombre y crea un perfil con una página vacía.
+- **Importar**: ver abajo.
+
+### Importar
+
+Un diálogo con dos pestañas.
+
+- **Archivo .ren4**: se elige un paquete exportado desde reN4 (hasta 64 MB). Si el id ya existe, el perfil entra con otro (`id-2`), nunca reemplaza.
+- **StreamDock**: se escribe la ruta de la carpeta de perfiles de StreamDock (o de un perfil) en este Mac, y si se quieren repartir en páginas los perfiles de equipos con más teclas. Los originales no se modifican.
+
+Al terminar se muestra el **informe**: cuántos perfiles se crearon (y si se renombraron), los conteos de acciones (convertidas, con aviso, no soportadas, ignoradas), los avisos, y el detalle de lo que no se pudo convertir. Las acciones sensibles importadas llegan **sin aprobar**, y el informe lo dice.
+
+### Editor de un perfil (`/perfil/{id}`)
+
+Arriba: volver, nombre, estado (**Guardado**, **Cambios sin guardar**, **Guardando…**), **Deshacer**, **Rehacer** y **Guardar**. Debajo, las páginas, la réplica del equipo y el panel de edición.
+
+**Páginas.** Pestañas con las páginas del perfil y `+` para agregar. La página activa se puede renombrar, mover a la izquierda o a la derecha, duplicar y borrar (con confirmación).
+
+**Réplica del N4E.** Dos filas de cinco teclas, la franja con cuatro zonas y cuatro perillas, y un botón para los deslizamientos de la franja. Cada tecla y zona se dibuja como en el equipo: fondo (color o degradado), imagen y título. Se elige con clic o con el teclado (Tab y Enter). Arrastrar una tecla sobre otra las intercambia.
+
+- Una **insignia roja** marca errores, una **amarilla** avisos y un **candado** una acción sensible que espera aprobación.
+- Cuando presionas un control en el equipo, se **resalta** en la réplica.
+
+**Panel de edición**, con cinco pestañas:
+
+1. **Control**: lo del control elegido.
+   - Título (una línea nueva parte el texto en dos).
+   - Aspecto: fondo sólido o degradado, color, tamaño y posición del título.
+   - Imagen: se sube un PNG, JPG, GIF, WebP o BMP (hasta 32 MB). Se guarda como `assets/<nombre>-<hash>.<ext>`. Ajuste (mostrar completa o llenar la tecla) y, para GIF, **cuadros por segundo máximos**.
+   - Acciones, según el control:
+     - tecla: al presionar, al mantener, al soltar;
+     - perilla: girar a la izquierda, girar a la derecha, presionar;
+     - zona: tocar;
+     - franja: deslizar a la izquierda y a la derecha.
+   - Cada acción tiene su propio formulario según el tipo: abrir app, dirección o archivo; ejecutar un programa o un comando en Terminal; atajo de teclado; escribir texto; multimedia; volumen; silencio; brillo del equipo; ir a una página, siguiente o anterior; cambiar de perfil; espera; atajo de Apple; AppleScript.
+   - **Secuencia**: lista de pasos que se agregan, quitan y reordenan; cada paso es una acción completa.
+   - Si la acción es sensible se ve **"Requiere aprobación"**, con **Revisar y aprobar** y, si ya está aprobada, **Revocar**.
+   - **Probar** ejecuta la acción en el momento con `test-action`, sin tocar el perfil guardado. Ojo: **de verdad hace lo que dice** (abre la app, escribe el texto). Una acción sensible sin aprobar no se ejecuta.
+2. **Perfil**: nombre, las apps que lo activan solas (`activateWhen.apps`, con un botón para tomar la app que esté al frente) y las **variables** (`${nombre}`).
+3. **Aprobaciones**: ver abajo.
+4. **Problemas**: todo lo que `ProfileValidator` encuentra, con enlace al control afectado. Si el archivo en el disco tenía errores, también se muestran aquí.
+5. **Historial**: las últimas 50 versiones guardadas, con **Restaurar**. Restaurar crea una versión nueva; no se pierde nada.
+
+**Validación en vivo.** Mientras escribes se valida el perfil completo con el mismo `ProfileValidator` que usa el programa. Cada problema aparece **debajo del campo** que lo causa (se relaciona por el puntero JSON, por ejemplo `/pages/0/keys/1,2/onPress/path`) y en la pestaña Problemas. Con errores no se puede guardar.
+
+**Guardar.** `Guardar`, Ctrl+S o Cmd+S. Envía `PUT` con `If-Match`. Si el archivo cambió en el disco desde que lo abriste (otro programa, otra pestaña, una edición a mano), aparece un diálogo de **conflicto** con tres opciones, y reN4 no elige por ti:
+
+- **Recargar y descartar mis cambios**: abre la versión del disco.
+- **Sobrescribir con mi versión**: guarda la tuya encima.
+- **Cancelar**: sigues editando.
+
+Si el archivo tiene errores en disco, el editor muestra su última versión válida y avisa; al guardar se repara. Si no hay versión válida, muestra el texto crudo del archivo para corregirlo a mano y no lo sobrescribe.
+
+Salir con cambios sin guardar pide confirmación, y el navegador avisa si cierras la pestaña.
+
+**Deshacer y rehacer.** Hasta 100 pasos. Escribir seguido en el mismo campo cuenta como un solo paso (se agrupa si pasan menos de 1,5 s entre una tecla y otra). Ctrl/Cmd+Z deshace y Ctrl/Cmd+Mayús+Z o Ctrl/Cmd+Y rehace; dentro de un campo de texto esos atajos los maneja el navegador.
+
+### Aprobaciones
+
+Las acciones que ejecutan programas, comandos, atajos de teclado o texto no se ejecutan solas. La pestaña **Aprobaciones** del perfil lista las pendientes, cada una con un resumen legible:
+
+- qué hace (por ejemplo, "Ejecuta el programa `/usr/bin/env` con 4 argumentos");
+- los argumentos, la carpeta de trabajo y el tiempo límite, con las variables ya resueltas;
+- de qué control y página es.
+
+Con **Aprobar esta acción** o **Revocar aprobación** se decide. Una aprobación vale solo para el contenido exacto de la acción y para tu usuario: si la cambias, hay que aprobarla otra vez. **Ver en la réplica** lleva al control.
+
+## Calidad
+
+- Todo el texto está en español.
+- Se maneja con teclado: enlace "Saltar al contenido", foco visible, diálogos que reciben el foco al abrirse y se cierran con Escape, estados con `aria-pressed`, `aria-selected` y `role="alert"`.
+- Tema **claro u oscuro** según el sistema (`prefers-color-scheme`), con contraste suficiente.
+- Sin estilos en línea ni scripts en línea (la política de seguridad solo permite `style-src 'self'`): los colores de las vistas previas van en atributos SVG. El único JavaScript propio es `wwwroot/js/shortcuts.js`, para Ctrl/Cmd+S y Z.
+
+## Cómo está hecho
+
+- La lógica sin interfaz vive en `src/ReN4.Web/Editing` (estado inmutable con deshacer, ediciones del perfil, correspondencia entre punteros JSON y controles, vista previa), `Api` (cliente que nunca lanza: devuelve un resultado con el estado) y `Live` (WebSocket con reconexión). Es lo que prueba `tests/ReN4.Web.Tests`, sin navegador.
+- Los componentes están en `Components`, `Layout` y `Pages`. Se comparten por un valor en cascada (`EditorContext`).
+- El host sirve los archivos del editor con los recursos web estáticos de .NET y el middleware de Blazor WebAssembly. Sin huellas en los nombres de archivo, para no necesitar un `importmap` en línea.

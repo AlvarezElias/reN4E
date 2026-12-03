@@ -1,0 +1,119 @@
+@inject AppState App
+
+<Modal Title="Importar perfiles" OnClose="OnClose" CssClass="wide">
+    <ChildContent>
+        @if (_report is null)
+        {
+            <div class="tablist" role="tablist" aria-label="Origen">
+                <button type="button" role="tab" class="tab @(_source == Source.Ren4 ? "active" : "")" aria-selected="@(_source == Source.Ren4 ? "true" : "false")"
+                        @onclick="() => _source = Source.Ren4">Archivo .ren4</button>
+                <button type="button" role="tab" class="tab @(_source == Source.StreamDock ? "active" : "")" aria-selected="@(_source == Source.StreamDock ? "true" : "false")"
+                        @onclick="() => _source = Source.StreamDock">StreamDock</button>
+            </div>
+
+            @if (_source == Source.Ren4)
+            {
+                <p>Elige un archivo <code>.ren4</code> exportado desde reN4. Si un perfil con el mismo id ya existe, el importado se renombra (<code>id-2</code>, <code>id-3</code>…): nunca se reemplaza nada.</p>
+                <label class="btn file-btn">
+                    Elegir archivo .ren4…
+                    <InputFile OnChange="ImportPackage" accept=".ren4,.zip,application/zip" aria-label="Elegir un archivo .ren4" />
+                </label>
+                <p class="help">Las acciones sensibles llegan <strong>sin aprobar</strong>: tendrás que revisarlas y aprobarlas.</p>
+            }
+            else
+            {
+                <p>Escribe la ruta de la carpeta de perfiles de StreamDock (la que contiene las carpetas <code>.sdProfile</code>) o de un perfil suelto. Los originales <strong>no se modifican</strong>.</p>
+                <TextField Label="Carpeta de StreamDock" Value="@_path" ValueChanged="v => _path = v" Mono="true"
+                           Placeholder="/Users/tu-usuario/Library/Application Support/HotSpot/StreamDock/profiles"
+                           Help="Es una ruta de este Mac. Admite ~/ al principio." />
+                <CheckField Label="Repartir en páginas los perfiles de equipos con más teclas" Value="_reflow" ValueChanged="v => _reflow = v"
+                            Help="Si un perfil es para un equipo de 5×3 o más teclas, se reparte en páginas de 10 teclas." />
+                <p class="help">Las acciones sensibles llegan sin aprobar.</p>
+            }
+
+            @if (_busy)
+            {
+                <p role="status" class="loading">Importando…</p>
+            }
+
+            @if (_error is not null)
+            {
+                <p class="banner error" role="alert">@_error</p>
+            }
+        }
+        else
+        {
+            <ImportReportView Report="_report" />
+        }
+    </ChildContent>
+    <Footer>
+        @if (_report is null)
+        {
+            <button class="btn" @onclick="OnClose">Cancelar</button>
+            @if (_source == Source.StreamDock)
+            {
+                <button class="btn primary" disabled="@(string.IsNullOrWhiteSpace(_path) || _busy)" @onclick="ImportStreamDock">Importar</button>
+            }
+        }
+        else
+        {
+            <button class="btn" @onclick="Again">Importar otro</button>
+            <button class="btn primary" @onclick="OnClose">Listo</button>
+        }
+    </Footer>
+</Modal>
+
+@code {
+    private enum Source { Ren4, StreamDock }
+
+    private Source _source;
+    private string _path = "";
+    private bool _reflow = true;
+    private bool _busy;
+    private string? _error;
+    private ImportReport? _report;
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private async Task ImportPackage(InputFileChangeEventArgs e)
+    {
+        if (e.File is not { } file) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            using var stream = file.OpenReadStream(maxAllowedSize: 64L * 1024 * 1024);
+            var result = await App.Api.ImportRen4Async(stream);
+            Finish(result);
+        }
+        catch (IOException)
+        {
+            _error = "El archivo supera los 64 MB o no se pudo leer.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ImportStreamDock()
+    {
+        _busy = true;
+        _error = null;
+        var result = await App.Api.ImportStreamDockAsync(_path.Trim(), _reflow);
+        _busy = false;
+        Finish(result);
+    }
+
+    private void Finish(ApiResult<ImportReport> result)
+    {
+        if (result.IsOk) _report = result.Value;
+        else _error = result.Message;
+    }
+
+    private async Task Again()
+    {
+        _report = null;
+        await App.RefreshProfilesAsync();
+    }
+}

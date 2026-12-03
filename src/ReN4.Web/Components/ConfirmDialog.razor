@@ -1,0 +1,21 @@
+<Modal Title="@Title" OnClose="Cancel">
+    <ChildContent>@ChildContent</ChildContent>
+    <Footer>
+        <button class="btn" @onclick="Cancel">@CancelText</button>
+        <button class="btn @(Danger ? "danger" : "primary")" @onclick="Accept">@ConfirmText</button>
+    </Footer>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string ConfirmText { get; set; } = "Aceptar";
+    [Parameter] public string CancelText { get; set; } = "Cancelar";
+    [Parameter] public bool Danger { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public EventCallback OnConfirm { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private Task Accept() => OnConfirm.InvokeAsync();
+
+    private Task Cancel() => OnCancel.InvokeAsync();
+}

@@ -1,0 +1,21 @@
+@* Offers the app that is in front of the Mac right now, so its bundle id does not have to be typed. *@
+@inject AppState App
+@inherits EditorChild
+
+@{
+    var front = App.Live.Status?.FrontmostApp;
+    var apps = Ctx.State.Profile.ActivateWhen?.Apps ?? [];
+}
+
+@if (!string.IsNullOrEmpty(front) && !apps.Contains(front))
+{
+    <p class="help">
+        App al frente ahora: <code>@front</code>
+        <button type="button" class="btn small" @onclick="() => Add(front)">Usar esta app</button>
+    </p>
+}
+
+@code {
+    private void Add(string id) =>
+        Ctx.Edit(p => ProfileOps.SetActivateApps(p, [.. p.ActivateWhen?.Apps ?? [], id]), "profile-apps-add");
+}

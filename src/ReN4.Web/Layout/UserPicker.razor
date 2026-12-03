@@ -1,0 +1,34 @@
+@inject AppState App
+@inject NavigationManager Nav
+
+@if (App.Users.Count > 0)
+{
+    <label class="user-picker">
+        <span class="muted">Usuario</span>
+        <select @onchange="Change" aria-label="Usuario local activo">
+            @foreach (var user in App.Users)
+            {
+                <option value="@user.Id" selected="@user.Active">@user.DisplayName</option>
+            }
+        </select>
+    </label>
+}
+
+@code {
+    private async Task Change(ChangeEventArgs e)
+    {
+        var id = e.Value?.ToString();
+        if (string.IsNullOrEmpty(id)) return;
+        var result = await App.Api.SetActiveUserAsync(id);
+        if (result.IsOk)
+        {
+            // Everything on screen belongs to the previous user: start over.
+            Nav.NavigateTo("/", forceLoad: true);
+        }
+        else
+        {
+            App.Live.Notify(NoticeKind.Warning, result.Message ?? "No se pudo cambiar de usuario.");
+            await App.RefreshAllAsync();
+        }
+    }
+}

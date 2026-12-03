@@ -1,0 +1,38 @@
+@* A labelled form control. Problems the validator found at Path are shown right under it. *@
+@{
+    var issues = Path is not null && Ctx is not null ? Ctx.IssuesAt(Path) : [];
+    var describedBy = (Help is not null ? _id + "-help " : "") + (issues.Count > 0 ? _id + "-issues" : "");
+}
+
+<div class="field @(issues.Any(i => i.Severity == IssueSeverity.Error) ? "has-error" : "") @CssClass">
+    <label for="@_id">@Label</label>
+    @ChildContent(new FieldBinding(_id, describedBy.Trim(), issues.Any(i => i.Severity == IssueSeverity.Error)))
+    @if (Help is not null)
+    {
+        <small class="help" id="@(_id + "-help")">@Help</small>
+    }
+    @if (issues.Count > 0)
+    {
+        <div id="@(_id + "-issues")">
+            @foreach (var issue in issues)
+            {
+                <small class="issue @(issue.Severity == IssueSeverity.Error ? "error" : "warning")" role="alert">@issue.Message</small>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private static int _next;
+    private readonly string _id = "f" + Interlocked.Increment(ref _next);
+
+    /// <summary>What the inner control needs to be wired to its label and messages.</summary>
+    public readonly record struct FieldBinding(string Id, string DescribedBy, bool Invalid);
+
+    [CascadingParameter] public EditorContext? Ctx { get; set; }
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public string? Path { get; set; }
+    [Parameter] public string? Help { get; set; }
+    [Parameter] public string? CssClass { get; set; }
+    [Parameter, EditorRequired] public RenderFragment<FieldBinding> ChildContent { get; set; } = null!;
+}

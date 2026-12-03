@@ -1,0 +1,23 @@
+@if (Errors || Warnings || Pending)
+{
+    <span class="tile-badges" aria-hidden="true">
+        @if (Errors)
+        {
+            <span class="mini error" title="Tiene errores">!</span>
+        }
+        else if (Warnings)
+        {
+            <span class="mini warn" title="Tiene avisos">!</span>
+        }
+        @if (Pending)
+        {
+            <span class="mini lock" title="Requiere aprobación">🔒</span>
+        }
+    </span>
+}
+
+@code {
+    [Parameter] public bool Errors { get; set; }
+    [Parameter] public bool Warnings { get; set; }
+    [Parameter] public bool Pending { get; set; }
+}
