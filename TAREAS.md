@@ -11,13 +11,13 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | ID | Tarea | Agente | Depende de | Estado |
 |---|---|---|---|---|
 | T00 | Fase 0: protocolo verificado, sonda y respaldo | Coordinador (Opus) | — | integrada |
-| T01 | `ReN4.Core`: modelo de perfiles, JSON y validación | Sonnet · medium | — | en curso |
+| T01 | `ReN4.Core`: modelo de perfiles, JSON y validación | Sonnet · medium | — | integrada |
 | T02 | `ReN4.Storage`: SQLite, usuarios y preferencias | Sonnet · medium | — | integrada |
 | T03 | `ReN4.Rendering`: imágenes de teclas y GIF | Sonnet · medium | — | integrada |
 | T04 | `ReN4.Platform.MacOS`: acciones del sistema | Sonnet · **high** | — | en curso |
 | T05 | `ReN4.Engine`: motor de ejecución | Sonnet · **high** | T01–T04 | pendiente |
-| T06 | `ReN4.Host`: API local segura y CLI | Sonnet · medium | T01, T02 | pendiente |
-| T07 | Importar y exportar: `.ren4` y StreamDock | Sonnet · medium | T01 | pendiente |
+| T06 | `ReN4.Host`: API local segura y CLI | Sonnet · medium | T01, T02 | en curso |
+| T07 | Importar y exportar: `.ren4` y StreamDock | Sonnet · medium | T01 | en curso |
 | T08 | `ReN4.Web`: editor Blazor | Sonnet · medium | T01, T06 | pendiente |
 | T09 | App de macOS, inicio con sesión y documentación de uso | Sonnet · low | T05, T06, T08 | pendiente |
 | T10 | Verificar deslizamiento, suspensión y regreso a StreamDock | Coordinador + usuario | T00 | pendiente |
@@ -32,6 +32,8 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08–T09.
 | 2026-12-03 | Ola 1 lanzada: T01–T04 en paralelo, cada agente en su propio worktree. |
 | 2026-12-03 | T03 integrada (`857f681`): 46 tests. Pendiente del coordinador: verificar a la vista la fuente del sistema en el N4E. |
 | 2026-12-03 | T02 integrada (`2afad92`): 49 tests. Nota para T05/T06: llamar `EnsureOwner` antes de `UserContext.Resolve`; en tests, `Ren4Database.ReleaseConnections()` antes de borrar carpetas. |
+| 2026-12-03 | T01 integrada (`77a6588`): 162 tests. Nombres de campos: `hotkey.keys`, `media.command`, `audio.mute.mode`, `shortcut.run.name`, `applescript.script`, `page.goto.page`, `profile.switch.profile`. Un `type` desconocido es un aviso y cuenta como sensible. Las propiedades desconocidas de objetos conocidos se descartan (se puede sumar `[JsonExtensionData]` más adelante). |
+| 2026-12-03 | Coordinador: contrato `IDeckRuntime` y `ApprovalKey` en `ReN4.Core/Runtime` (`64e5fb8`), y formato de StreamDock en [docs/formato-streamdock.md](docs/formato-streamdock.md). Ola 2 lanzada: T06 y T07. T05 espera a T04. |
 
 ---
 
@@ -130,30 +132,161 @@ Cada servicio tiene una interfaz, para que el motor y los tests usen dobles.
 
 ---
 
-## Próximas olas (se detallan antes de lanzarlas)
+## Contrato común de la ola 2
 
-- **T05 · Motor** (*high*):
-  - reconexión automática y elección del equipo;
-  - estado de perfil y página por usuario;
-  - eventos a acciones, sin bloquear la lectura, con límite de tiempo y agrupando giros rápidos;
-  - pintado y planificador de GIF;
-  - recarga en caliente con última versión válida;
-  - aprobación de acciones sensibles y cambio de perfil según la app activa;
-  - simulador del N4E para tests.
-- **T06 · Host:**
-  - ASP.NET Core mínimo, solo en loopback;
-  - `Host` y `Origin` validados, código de un solo uso, cookie de sesión y protección CSRF;
-  - WebSocket con eventos en vivo;
-  - CLI `run | validate | doctor | approve | open | --user`;
-  - sirve el editor.
-- **T07 · Importar/exportar:**
-  - paquete `.ren4` (ZIP seguro: sin rutas fuera del paquete, enlaces simbólicos ni bombas de compresión);
-  - importador de `.sdProfile` de StreamDock basado en FreeDock (MIT) con informe por acción, probado sobre la **copia** de respaldo y sin incluir datos personales en el repo.
+Ya está en `main`, en `src/ReN4.Core/Runtime/` (no lo modifiques; si necesitas un cambio, explícalo en el informe):
+
+- `IDeckRuntime`: estado, eventos en vivo y comandos (cambiar usuario, activar perfil o página, recargar, brillo y probar una acción). **T05 lo implementa; T06 lo consume.**
+- DTO `RuntimeStatus`, `RuntimeEvent` (discriminador `kind`) y `RuntimeCommandResult`, que se serializan con `RuntimeJsonContext`.
+- Los controles se nombran como su ruta dentro de la página: `keys/1,2`, `knobs/3`, `strip/zones/4` y `strip`.
+- `ApprovalKey.Compute(acción, variables)`: hash que se guarda en `approvals` de Storage. Motor y host **deben** usar esta función.
+
+## T05 · `ReN4.Engine`: motor de ejecución · *high*
+
+**Alcance:** `src/ReN4.Engine/`, `tests/ReN4.Engine.Tests/`. Depende de Core, Device, Rendering, Storage y Platform.MacOS. **No toca `ReN4.Host`**: el coordinador lo conecta después.
+
+1. **`DeckEngine : IDeckRuntime`**, que es el único dueño del equipo.
+2. **Equipo detrás de una interfaz** `IDeckDevice` (imagen por tecla o zona, brillo, borrar, eventos de entrada y pérdida), con dos implementaciones:
+   - un adaptador sobre `N4Device`;
+   - `SimulatedDeck` para tests, que registra lo dibujado y permite inyectar eventos.
+3. **Conexión:**
+   - busca el N4E (`KnownModels`) cada 2 s mientras no esté;
+   - se conecta, restaura perfil y página desde `device_state` y lo redibuja todo;
+   - si lo pierde, vuelve a buscar;
+   - al cerrar, lo devuelve con `Close(handBack: true)`.
+4. **Entradas a acciones**, sin bloquear nunca el hilo de lectura HID:
+   - Tecla con `onLongPress`: al soltar antes de 500 ms ejecuta `onPress`; si se mantiene, `onLongPress` a los 500 ms. Sin `onLongPress`, `onPress` al bajar. `onRelease`, al soltar.
+   - Perillas: agrupa los clics de giro que llegan en menos de 60 ms. `audio.volume` y `device.brightness` multiplican el `step` por la cantidad; otras acciones se repiten hasta 5 veces como máximo.
+   - Zonas: `onTap` al soltar. Deslizamiento: `onSwipeLeft` y `onSwipeRight` (ids sin verificar en el equipo).
+   - Ejecución en segundo plano: como máximo una ejecución a la vez por control (las pulsaciones mientras corre se ignoran y se informan), 4 en paralelo en total y tiempo límite por acción (`timeoutSeconds`, o 30 s).
+5. **Acciones:** adapta cada `ProfileAction` a los servicios de `ReN4.Platform.MacOS` mediante sus interfaces, y expande variables y `~` con `VariableExpander`.
+   - `page.*` y `profile.switch` cambian el estado y redibujan.
+   - `device.brightness` guarda el valor en `preferences`.
+   - `sequence` respeta `onError`; `delay` es cancelable.
+   - `UnknownAction` no se ejecuta: se informa como `Blocked`.
+6. **Seguridad:** una acción sensible solo corre si `ApprovalKey` está aprobada para el usuario en Storage. Si no lo está: evento `ActionRunEvent` `Blocked` y un marco rojo de 1 s en la tecla.
+   - Se registra cada ejecución en `action_runs`, sin salida ni texto escrito.
+7. **Pintado:**
+   - `KeySpec` y `ZoneSpec` se convierten en `KeyRenderRequest`, con caché por contenido;
+   - solo se redibuja lo que cambió;
+   - un icono que no carga muestra un aviso visual en la tecla, no una excepción.
+8. **GIF:** un único planificador para todas las teclas animadas.
+   - Respeta las demoras y `maxFps`, con un tope global de 60 actualizaciones por segundo.
+   - Se pausa con la pantalla apagada o el equipo desconectado.
+9. **Recarga en caliente:** observa la carpeta de perfiles del usuario, con 300 ms de espera.
+   - Recarga con `ProfileStore`, que conserva la última versión válida, y emite `ProfileReloadedEvent`.
+10. **Perfil según la app activa** (`FrontmostApp`): si un perfil tiene la app en `activateWhen.apps`, lo activa. Al salir de esa app, vuelve al perfil anterior elegido a mano.
+11. `TestActionAsync` ejecuta la acción en ese JSON Pointer con las mismas reglas de seguridad.
+
+**Aceptación:**
+
+- Al menos 40 tests con `SimulatedDeck` y servicios falsos, sin tocar la máquina. Cubren:
+  - pulsación corta y larga;
+  - giros agrupados;
+  - página siguiente y anterior;
+  - acción sensible bloqueada y luego aprobada;
+  - recarga con un archivo roto que conserva la versión anterior;
+  - cambio por app activa;
+  - planificador de GIF con un reloj falso (`TimeProvider`);
+  - desconexión y reconexión simuladas;
+  - tiempo límite.
+- Ningún test usa el N4E real.
+
+## T06 · `ReN4.Host`: API local segura y CLI
+
+**Alcance:** `src/ReN4.Host/` (SDK `Microsoft.NET.Sdk.Web`, ensamblado `ren4`), `tests/ReN4.Host.Tests/`. Depende de Core y Storage, y de Device solo para `doctor`. **No depende de `ReN4.Engine`**, que todavía no existe:
+
+- el host recibe un `IDeckRuntime` por inyección de dependencias;
+- incluye `OfflineDeckRuntime`, que informa "equipo no conectado", lee los perfiles del disco y responde los comandos con un mensaje claro;
+- más adelante, el coordinador reemplaza la registración por el motor.
+
+1. **Servidor:** Kestrel solo en `127.0.0.1` (puerto por defecto 47821, configurable).
+   - **Seguridad:**
+     - Rechaza con 421 cualquier `Host` distinto de `127.0.0.1:<puerto>` o `localhost:<puerto>`.
+     - En métodos que cambian datos y en WebSocket, exige que `Origin` coincida.
+     - **Sesión:** `ren4 open` (u otro proceso local) lee un secreto de `<REN4_HOME>/run/host.json` (con permisos `0600`, que contiene puerto, PID y secreto) y pide `POST /auth/code` con ese secreto. Recibe un código de un solo uso, que vence en 60 s.
+     - El navegador abre `/auth?code=…`, que pone una cookie `HttpOnly`, `SameSite=Strict` y redirige a `/`.
+     - **CSRF:** las llamadas que cambian datos llevan la cabecera `X-ReN4-CSRF`, con un token que se obtiene en `GET /api/session`.
+     - Cabeceras: CSP estricta (con `'wasm-unsafe-eval'` para Blazor), `X-Content-Type-Options`, `Referrer-Policy: no-referrer` y `Cache-Control: no-store` en la API.
+   - Límites de tamaño por endpoint: perfil 2 MB, imagen 32 MB.
+2. **API JSON:** usa `ProfileJson` y `RuntimeJsonContext`, y agrega su propio contexto de generación de código para los DTO del host. Los errores siguen el formato `{ "error": "mensaje en español", "issues": [...] }`.
+   - `GET /api/status`, `GET /api/session` y `WS /api/events` (cada `RuntimeEvent` como un mensaje JSON).
+   - `GET /api/profiles`, `GET /api/profiles/{id}` (perfil, revisión y problemas), `POST /api/profiles` (crear) y `PUT /api/profiles/{id}` con `If-Match: <revisión>`: 409 si hay conflicto, 422 con los problemas si tiene errores.
+   - `DELETE /api/profiles/{id}` mueve la carpeta a `backups/` y nunca borra.
+   - `POST /api/profiles/{id}/validate` valida sin guardar.
+   - Imágenes del perfil: `GET` y `PUT /api/profiles/{id}/assets/{*ruta}`, con ruta segura y solo `png`, `jpg`, `jpeg`, `gif`, `webp` y `bmp`.
+   - `GET /api/profiles/{id}/history` y `POST .../history/{entrada}/restore`. Cada guardado agrega una entrada al historial de Storage.
+   - `GET /api/profiles/{id}/approvals`: acciones sensibles con su ruta, tipo, resumen y si están aprobadas. `POST` y `DELETE /api/approvals` por ruta, usando `ApprovalKey`. Después, `ReloadProfileAsync`.
+   - `GET /api/users` y `PUT /api/users/active`, más los comandos de runtime: activar, brillo y probar acción.
+3. **Archivos estáticos:** sirve `wwwroot` con una página provisoria (el editor llega en T08) y deja preparado el lugar para los archivos de Blazor.
+4. **CLI** sin paquetes nuevos (con su propio parser simple). Mensajes en español, `--help` y códigos de salida: 0 ok, 1 error de uso, 2 problemas encontrados.
+   - `ren4 run [--user id] [--port n] [--no-browser]`
+   - `ren4 validate <carpeta|profile.json>`
+   - `ren4 doctor`: carpeta de datos y permisos, versión de la base, puerto libre, N4E visible por enumeración (sin abrirlo) y StreamDock en ejecución.
+   - `ren4 approve <perfil> [--list | --all | --path <puntero>]`
+   - `ren4 open`
+   - `ren4 users [list | add <id> <nombre>]`
+   - `--user` en todos los comandos.
+
+**Aceptación:**
+
+- Al menos 35 tests que levantan Kestrel en `127.0.0.1:0` (TestHost 11 no está en la caché: no lo agregues) con `REN4_HOME` temporal. Cubren:
+  - `Host` y `Origin` rechazados;
+  - cookie y CSRF;
+  - código vencido o reutilizado;
+  - conflicto de revisión;
+  - 422 con problemas;
+  - ruta de imagen con `..`;
+  - imagen demasiado grande;
+  - aprobación que cambia al editar la acción;
+  - borrar que mueve a `backups`;
+  - WebSocket que recibe un evento;
+  - CLI `validate` sobre los ejemplos.
+- `docs/api-local.md` documenta los endpoints y el modelo de seguridad.
+
+## T07 · Importar y exportar: `.ren4` y StreamDock
+
+**Alcance:** `src/ReN4.Interchange/` (solo depende de Core) y `tests/ReN4.Interchange.Tests/`. Trabaja con `IProfileFileStore`: no toca la base ni la API, porque T06 expone esto más adelante.
+
+1. **Exportar `.ren4`:** un ZIP con `manifest.json` (`format: 1`, fecha, versión de reN4 y lista de perfiles) y `profiles/<id>/profile.json`, más las imágenes referenciadas.
+   - Nunca incluye aprobaciones, historial ni datos fuera del perfil.
+   - Avisa en el informe cuántas acciones sensibles exporta.
+2. **Importar `.ren4`** de forma segura:
+   - **Rechaza:**
+     - más de 2 000 entradas;
+     - más de 200 MB descomprimidos en total, o más de 32 MB por archivo;
+     - una relación de compresión mayor que 100;
+     - rutas absolutas, con `..`, con `\` o con caracteres de control;
+     - enlaces simbólicos (según los atributos Unix del ZIP);
+     - nombres duplicados ignorando mayúsculas;
+     - un `format` desconocido.
+   - Valida cada perfil con `ProfileValidator`. Si un id ya existe, lo renombra a `<id>-2`, `-3`, … y lo informa.
+   - Escribe en una carpeta temporal y la mueve al final: un error no deja perfiles a medias.
+   - Las acciones sensibles llegan **sin aprobar**, porque las aprobaciones viven fuera del perfil, y el informe lo dice.
+3. **Importar desde StreamDock**, según [docs/formato-streamdock.md](docs/formato-streamdock.md):
+   - Recibe una carpeta `.sdProfile` o la carpeta `profiles` que contiene varias.
+   - Convierte páginas, teclas, perillas, franja, títulos, estilos, imágenes (copiadas a `assets/`, con GIF incluidos) y acciones, según la tabla del documento.
+   - Mapeo de coordenadas por `DeviceModel` en una tabla fácil de corregir. Si un modelo no está en la tabla, informa y usa columna/fila desde 0 → `fila+1,columna+1`, sin salirse del panel.
+   - **Informe por acción:** convertida, convertida con aviso, o no soportada (conservada como `UnknownAction`), con la ubicación de origen y destino. Además, una versión resumida en texto para la CLI.
+   - **Nunca modifica el origen.** Ignora `DeviceUUID` y `DeviceSerialNumber`.
+   - Si portas lógica de FreeDock, respeta la regla de origen de [CLAUDE.md](CLAUDE.md). No tienes acceso a la red: trabaja con el documento.
+4. **Fixtures inventadas** (escritas por los tests o en `tests/ReN4.Interchange.Tests/Fixtures/`): UUID, URLs y rutas ficticias. **Nunca** leas la copia de respaldo ni `~/Library/Application Support`.
+
+**Aceptación:**
+
+- Al menos 35 tests: ida y vuelta `.ren4` (exportar, importar y obtener lo mismo), cada caso de ZIP malicioso armado en el test, conflicto de ids y sin perfiles a medias tras un error.
+- Para StreamDock: cada tipo de la tabla, multiacción con demoras, páginas, carpetas no listadas, imagen faltante, `.mbg` ignorado y complemento no soportado.
+
+---
+
+## Próximas (se detallan antes de lanzarlas)
+
 - **T08 · Editor Blazor:**
   - réplica del N4E, edición de teclas, perillas y franja;
   - formularios de acciones e imágenes;
-  - páginas, perfiles y selector de usuario;
-  - vista previa en vivo.
+  - páginas, perfiles, selector de usuario y aprobaciones;
+  - importar y exportar;
+  - vista previa en vivo por WebSocket.
 - **T09 · Empaquetado:**
   - `.app` autocontenida con su propio .NET;
   - LaunchAgent, firma local y guía de uso.
