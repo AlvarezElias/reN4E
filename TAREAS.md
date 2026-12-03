@@ -19,7 +19,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T06 | `ReN4.Host`: API local segura y CLI | Sonnet · medium | T01, T02 | integrada |
 | T07 | Importar y exportar: `.ren4` y StreamDock | Sonnet · medium | T01 | integrada |
 | T07b | Importador de StreamDock: atajos y rejillas de otros equipos | Sonnet · medium | T07 | integrada |
-| T08 | `ReN4.Web`: editor Blazor | Sonnet · medium | T01, T06 | pendiente |
+| T08 | `ReN4.Web`: editor Blazor | Sonnet · medium | T01, T06 | en curso |
 | T09 | App de macOS, inicio con sesión y documentación de uso | Sonnet · low | T05, T06, T08 | pendiente |
 | T10 | Verificar con el usuario: deslizamiento, suspensión, regreso a StreamDock, cambio de app activa, permisos de macOS e importación de StreamDock | Coordinador + usuario | T00 | pendiente |
 
@@ -321,6 +321,58 @@ Ya está en `main`, en `src/ReN4.Core/Runtime/` (no lo modifiques; si necesitas 
   - rejillas de 5×3, 6×3, 3×6 y 8×4 reubicadas;
   - opción desactivada.
 - Los 94 tests anteriores siguen pasando (ajusta los que esperaban el comportamiento viejo y explica por qué).
+
+## T08 · `ReN4.Web`: editor Blazor
+
+**Alcance:**
+- `src/ReN4.Web/`: Blazor WebAssembly. Usa el SDK `Microsoft.NET.Sdk.BlazorWebAssembly` y depende de `ReN4.Core`.
+- `tests/ReN4.Web.Tests/`.
+- Cambios mínimos en `src/ReN4.Host/` para servir el editor. Hoy sirve `wwwroot` con una página provisoria; usa `Microsoft.AspNetCore.Components.WebAssembly.Server`, que ya está aprobado.
+
+Las APIs que consume están documentadas en [docs/api-local.md](docs/api-local.md).
+
+1. **Inicio y sesión:**
+   - El editor llega ya con sesión, porque `ren4 open` deja la cookie.
+   - Lee `GET /api/session` para obtener el token CSRF y lo manda en `X-ReN4-CSRF` en cada cambio.
+   - Si recibe 401, muestra "Ejecuta `ren4 open`".
+2. **Réplica del N4E:**
+   - 2×5 teclas cuadradas, la franja con 4 zonas y 4 perillas, con las mismas proporciones que el equipo.
+   - La vista previa de cada tecla se acerca a lo que dibuja el equipo: fondo, degradado, icono y título con su posición. No hace falta que sea idéntica.
+   - Un control seleccionado abre su panel de edición.
+3. **Edición:**
+   - **Teclas:** título, estilo, icono (subir PNG, JPG, GIF, WebP o BMP con `PUT .../assets`; si es GIF, `maxFps`), y `onPress`, `onLongPress` y `onRelease`.
+   - **Perillas:** `onRotateLeft`, `onRotateRight` y `onPress`.
+   - **Zonas:** `onTap`. **Franja:** deslizamiento.
+   - **Formularios de acción** para cada `type` de Core. Las acciones `sequence` se editan como una lista de pasos que se pueden agregar, quitar y reordenar.
+   - Validación en vivo con `ProfileValidator`, el mismo de Core, que corre en el navegador. Los problemas se muestran junto al campo, usando su ruta JSON Pointer.
+   - **Guardar:** `PUT` con `If-Match`. Ante un 409, muestra el conflicto y ofrece recargar o sobrescribir con la revisión nueva, **nunca en silencio**.
+   - **Atajos de teclado:** `Ctrl/Cmd+S` guarda, y se puede deshacer y rehacer al menos 50 pasos.
+4. **Páginas y perfiles:**
+   - Páginas: crear, renombrar, reordenar y borrar.
+   - Perfiles: crear, duplicar, borrar (va a `backups`), activar y editar `activateWhen.apps`.
+   - Variables del perfil.
+   - Historial: lista de revisiones y restaurar una.
+5. **Aprobaciones:**
+   - Una lista de acciones sensibles pendientes, con un resumen legible (qué ejecuta, con qué argumentos y en qué carpeta), y botones para aprobar o revocar.
+   - En la tecla, un indicador de "requiere aprobación".
+6. **En vivo:** WebSocket `/api/events`.
+   - Estado del equipo (conectado o no, brillo) y perfil y página activos.
+   - Al presionar en el equipo, se resalta el control.
+   - Notificaciones de acciones bloqueadas o fallidas.
+   - Botón "Probar" por acción (`test-action`).
+7. **Importar y exportar:**
+   - Si la API para `.ren4` y StreamDock no existe, agrega los endpoints mínimos en el host usando `ReN4.Interchange`: subir un `.ren4` para importarlo; descargar un perfil como `.ren4`; importar StreamDock desde una ruta local. Documéntalos en `docs/api-local.md`.
+   - El informe del importador se muestra en pantalla.
+8. **Usuarios:** selector del usuario local activo.
+9. **Calidad:** todo el texto en español, navegable con teclado, contraste suficiente y tema claro y oscuro según el sistema.
+   - **Sin JavaScript propio**, salvo lo imprescindible, que va en archivos `.js` porque la CSP no permite scripts en línea.
+   - Si puedes, quita `'unsafe-inline'` de `style-src`.
+
+**Aceptación:**
+- `dotnet ren4.dll run` sirve el editor en `/`.
+- Tests de la lógica que no es interfaz: el estado del editor, deshacer y rehacer, el mapeo de errores a campos, el cliente de la API con un `HttpMessageHandler` falso y la serialización. Al menos 30.
+- `docs/editor.md` con capturas o una descripción de cada pantalla.
+- **Bloqueo:** sin paquetes nuevos. bUnit y Playwright no están aprobados, así que no los agregues.
 
 ---
 
