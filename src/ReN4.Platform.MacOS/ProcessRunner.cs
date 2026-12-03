@@ -140,12 +140,25 @@ public sealed class ProcessRunner : IProcessRunner
             canceled = cancellationToken.IsCancellationRequested;
             timedOut = !canceled;
             KillTree(process);
-            await process.WaitForExitAsync(CancellationToken.None).WaitAsync(OutputGrace).ConfigureAwait(false);
+            try
+            {
+                await process.WaitForExitAsync(CancellationToken.None).WaitAsync(OutputGrace).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+                // The kernel did not reap it yet; the result below still says it timed out or was canceled.
+            }
         }
 
         // A background child that inherited the pipes would keep them open: do not wait for it forever.
-        await Task.WhenAny(Task.WhenAll(output.Completion, error.Completion), Task.Delay(OutputGrace, CancellationToken.None))
-            .ConfigureAwait(false);
+        try
+        {
+            await Task.WhenAll(output.Completion, error.Completion).WaitAsync(OutputGrace).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            // Return what was read so far.
+        }
 
         stopwatch.Stop();
         int? exitCode = null;
