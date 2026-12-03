@@ -22,7 +22,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T08 | `ReN4.Web`: editor Blazor | Sonnet · medium | T01, T06 | integrada |
 | T09 | App de macOS, inicio con sesión y documentación de uso | Sonnet · low | T05, T06, T08 | pendiente |
 | T10 | Verificar con el usuario: deslizamiento, suspensión, regreso a StreamDock, cambio de app activa, permisos de macOS e importación de StreamDock | Coordinador + usuario | T00 | pendiente |
-| T11 | Pendientes antes de verificar: aprobar vía API, JSON legible, eventos sin equipo, registros, importar desde la CLI y captura en tests | ren4-dev (Sonnet · medium) | T05–T08 | en curso |
+| T11 | Pendientes antes de verificar: aprobar vía API, JSON legible, eventos sin equipo, registros, importar desde la CLI y captura en tests | ren4-dev (Sonnet · medium) | T05–T08 | integrada |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 → T09**.
 
@@ -59,6 +59,10 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
   - falta medir el arranque en Release;
   - prueba manual del editor junto al usuario. |
 | 2026-12-03 | Nueva forma de trabajo: rama de integración `develop`, agentes `ren4-dev` y `ren4-reviewer` en `.claude/agents/` y receta del coordinador en `.claude/skills/ren4-orquestar`. `main` recibe `develop` solo cuando el usuario lo pide. T11 lanzada. |
+| 2026-12-03 | T11 integrada en `develop` (`7a59080`): 1 424 tests (1 414 pasan y 10 manuales omitidos). La revisión con Opus encontró un bloqueante: cada `ren4 approve` dejaba abierta una sesión de 12 h, y al llegar a 64 se perdía la del editor. Se corrigió con `DELETE /api/session`, junto con 8 arreglos menores. Pendientes:
+  - `ren4 import --dry-run` crea `ren4.db` y las carpetas del usuario si no existen;
+  - el registro del motor (`EngineRuntime` → `Console.Out`) todavía no va al archivo;
+  - con `--offline`, `StatusChangedEvent` no se emite cuando cambia la lista de perfiles. |
 
 ---
 
