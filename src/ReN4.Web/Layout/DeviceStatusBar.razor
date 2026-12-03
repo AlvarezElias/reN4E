@@ -1,3 +1,4 @@
+@implements IDisposable
 @inject AppState App
 
 @{
@@ -43,6 +44,13 @@
 </div>
 
 @code {
+    // No parameters means Blazor never re-renders this from its parent, so it listens by itself.
+    protected override void OnInitialized() => App.Changed += OnChanged;
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => App.Changed -= OnChanged;
+
     private async Task SetBrightness(ChangeEventArgs e)
     {
         if (!int.TryParse(e.Value?.ToString(), out var value)) return;

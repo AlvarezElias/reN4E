@@ -18,7 +18,7 @@
         </p>
     }
 
-    @if (Report.Actions is { } counts)
+    @if (Report.Actions is { } counts && counts.Converted + counts.ConvertedWithWarning + counts.Unsupported + counts.Ignored > 0)
     {
         <table class="counts">
             <caption>Acciones de StreamDock</caption>

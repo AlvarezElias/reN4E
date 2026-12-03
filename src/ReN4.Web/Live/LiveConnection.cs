@@ -46,9 +46,10 @@ public sealed class LiveConnection(Uri eventsUri, LiveState state) : IAsyncDispo
             {
                 break;
             }
-            catch (Exception e) when (e is WebSocketException or InvalidOperationException or IOException or JsonException)
+            catch (Exception e) when (e is not OperationCanceledException)
             {
-                // Falls through to the pause below.
+                // Whatever the browser or the network throws, the loop must survive: it falls through to the pause below.
+                Console.Error.WriteLine($"Evento en vivo: {e.GetType().Name}: {e.Message}");
             }
 
             state.SetConnected(false);

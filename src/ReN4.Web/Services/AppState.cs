@@ -11,6 +11,7 @@ public sealed class AppState
     {
         Api = api;
         Live = live;
+        live.Changed += () => Changed?.Invoke();
         api.SessionLost += () =>
         {
             SessionLost = true;

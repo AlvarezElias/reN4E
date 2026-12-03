@@ -185,8 +185,11 @@ pre.raw { background: var(--surface-2); padding: .75rem; border-radius: var(--ra
 .check > label { font-weight: 500; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 .color-row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
-.kv { display: grid; grid-template-columns: 1fr 1fr auto; gap: .4rem; align-items: start; margin-bottom: .4rem; }
-.list-editor { margin-bottom: .75rem; }
+.list-editor { list-style: none; margin: 0 0 .4rem; padding: 0; display: grid; gap: .4rem; }
+.list-editor li { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.list-editor li > input { flex: 1; min-width: 0; }
+.kv li > input { flex: 1 1 8rem; }
+.list-editor li > .issue { flex-basis: 100%; }
 .chips { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .4rem; }
 .label { font-weight: 600; font-size: .9rem; }
 
@@ -230,7 +233,7 @@ pre.raw { background: var(--surface-2); padding: .75rem; border-radius: var(--ra
 .tile.drop { border-color: var(--ok); border-style: dashed; }
 .tile-svg { display: block; width: 100%; height: 100%; }
 .tile-id {
-  position: absolute; left: 4px; bottom: 3px; font-size: .7rem; color: #fff; background: rgb(0 0 0 / 60%);
+  position: absolute; left: 4px; top: 3px; font-size: .7rem; color: #fff; background: rgb(0 0 0 / 60%);
   padding: 0 .3rem; border-radius: 4px; pointer-events: none;
 }
 .tile-badges { position: absolute; top: 3px; right: 3px; display: flex; gap: 3px; pointer-events: none; }
@@ -260,7 +263,11 @@ pre.raw { background: var(--surface-2); padding: .75rem; border-radius: var(--ra
 .panel-foot { margin-top: 1rem; display: flex; gap: .5rem; flex-wrap: wrap; }
 .icon-editor { border: 1px solid var(--border); border-radius: var(--radius); padding: .6rem; margin-bottom: .75rem; }
 .icon-row { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
-.icon-thumb { width: 56px; height: 56px; object-fit: contain; background: var(--tile-bg); border-radius: 6px; }
+.icon-thumb {
+  width: 56px; height: 56px; background: var(--tile-bg); border-radius: 6px; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; text-align: center; font-size: .65rem; color: #c9ced8;
+}
+.icon-thumb img, .icon-thumb svg { width: 100%; height: 100%; object-fit: contain; }
 .icon-actions { display: flex; gap: .4rem; flex-wrap: wrap; }
 .style-editor { border: 1px solid var(--border); border-radius: var(--radius); padding: .6rem; margin-bottom: .75rem; }
 

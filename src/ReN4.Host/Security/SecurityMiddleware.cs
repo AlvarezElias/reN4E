@@ -144,7 +144,7 @@ internal static class SecurityMiddleware
             headers["Content-Security-Policy"] =
                 "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; " +
                 $"img-src 'self' data: blob:; connect-src 'self' ws://127.0.0.1:{port} ws://localhost:{port}; " +
-                "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
+                "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
             if (context.Request.Path.StartsWithSegments("/api") || context.Request.Path.StartsWithSegments("/auth"))
             {
                 headers["Cache-Control"] = "no-store";

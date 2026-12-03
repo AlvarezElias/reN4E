@@ -34,9 +34,9 @@ Si hay más de 32 códigos pendientes, `POST /auth/code` responde 429.
 
 Todas las respuestas llevan:
 
-- `Content-Security-Policy`: `default-src 'self'`, `script-src 'self' 'wasm-unsafe-eval'` (Blazor WebAssembly), `style-src 'self' 'unsafe-inline'`, `img-src 'self' data: blob:`, `connect-src 'self'` más `ws://127.0.0.1:<puerto>` y `ws://localhost:<puerto>`, `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`, `form-action 'self'`. No se cargan scripts externos.
+- `Content-Security-Policy`: `default-src 'self'`, `script-src 'self' 'wasm-unsafe-eval'` (Blazor WebAssembly), `style-src 'self'` (sin estilos en línea), `img-src 'self' data: blob:`, `connect-src 'self'` más `ws://127.0.0.1:<puerto>` y `ws://localhost:<puerto>`, `object-src 'none'`, `base-uri 'self'` (Blazor necesita la etiqueta `<base>`), `frame-ancestors 'none'`, `form-action 'self'`. No se cargan scripts externos.
 - `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` y `X-Frame-Options: DENY`.
-- `Cache-Control: no-store` en `/api` y `/auth`.
+- `Cache-Control: no-store` en `/api` y `/auth`; `no-cache` en los archivos estáticos del editor, para que una actualización de `ren4` no deje a un navegador con una versión vieja.
 
 ### Límites
 
@@ -44,6 +44,7 @@ Todas las respuestas llevan:
 |---|---|
 | Cuerpo de perfil (`POST /api/profiles`, `PUT`, `validate`) | 2 MB |
 | Imagen (`PUT .../assets/...`) | 32 MB |
+| Paquete `.ren4` (`POST /api/import/ren4`) | 64 MB (`HostOptions.MaxPackageBytes`) |
 | Cualquier otro cuerpo JSON | 64 KB |
 | Conexiones WebSocket abiertas | 16 |
 
@@ -116,11 +117,23 @@ Los perfiles son los del usuario activo (`users/<id>/profiles/<perfil>/profile.j
 | `POST /api/profiles` | Crea un perfil (el `id` va en el cuerpo). **201** con `Location`; 409 si ya existe; 422 si tiene errores. |
 | `PUT /api/profiles/{id}` | Guarda. Exige `If-Match: <revisión>` (con o sin comillas). **409** si el archivo cambió en disco desde esa revisión, **422** si tiene errores (no se escribe nada), **428** si falta `If-Match`. Devuelve `{ id, revision, issues }` con los avisos. |
 | `DELETE /api/profiles/{id}` | **Mueve** la carpeta a `<REN4_HOME>/backups/profiles-eliminados/<usuario>-<id>-<fecha>/`. Nunca borra. Devuelve `{ backup }`. |
+| `POST /api/profiles/{id}/duplicate` | Copia el perfil. Cuerpo `{ id, name? }`: `id` es el id del perfil nuevo (obligatorio y válido) y `name` su nombre (si falta, el original más " (copia)"). Copia `profile.json` y las imágenes; **no copia aprobaciones ni historial**: la copia empieza sin acciones aprobadas. **201** con `Location`; 409 si el id existe. |
 | `POST /api/profiles/{id}/validate` | Valida el cuerpo sin guardar. Devuelve `{ valid, issues }` (siempre 200). |
 | `GET /api/profiles/{id}/history` | Entradas del historial, de la más nueva a la más vieja: `{ id, revision, source, createdAt }`. Se conservan las últimas 50. |
 | `POST /api/profiles/{id}/history/{entrada}/restore` | Vuelve a guardar esa versión (si sigue siendo válida) y agrega una entrada nueva. |
 
 Cada guardado agrega una entrada con `source: "editor"`. Antes de reemplazar un archivo, si su versión anterior no estaba en el historial (por ejemplo, la editaste a mano), también se guarda, con `source: "file"`.
+
+### Importar y exportar
+
+| Método y ruta | Descripción |
+|---|---|
+| `GET /api/profiles/{id}/export` | Descarga el perfil como `<id>.ren4` (ZIP; `Content-Disposition: attachment`). No incluye aprobaciones ni historial. |
+| `GET /api/export` | Todos los perfiles del usuario activo en un solo `.ren4`. |
+| `POST /api/import/ren4` | Cuerpo: los bytes del `.ren4` (hasta `MaxPackageBytes`). Si un perfil ya existe se importa con otro id (`id-2`…); nunca se reemplaza nada. Devuelve **200** con `ImportResponse`: `{ success, profiles: [{ id, name, renamed }], messages: [{ severity, code, text, location }], sensitiveActions }`. Si el paquete es inválido, `success` es `false` y los motivos van en `messages`. |
+| `POST /api/import/streamdock` | Cuerpo `{ path, reflow? }`. `path` es una ruta absoluta de este Mac (admite `~/`) a la carpeta de perfiles de StreamDock o a un perfil. Los originales no se tocan. Devuelve `ImportResponse` y además `actions` (conteos: convertidas, con aviso, no soportadas, ignoradas) y `actionDetails` (solo las que no se convirtieron limpiamente, hasta 2000). |
+
+Las acciones sensibles importadas llegan **sin aprobar**.
 
 ### Imágenes
 
