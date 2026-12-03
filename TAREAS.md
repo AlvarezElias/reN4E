@@ -22,8 +22,9 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T08 | `ReN4.Web`: editor Blazor | Sonnet · medium | T01, T06 | integrada |
 | T09 | App de macOS, inicio con sesión y documentación de uso | Sonnet · low | T05, T06, T08 | pendiente |
 | T10 | Verificar con el usuario: deslizamiento, suspensión, regreso a StreamDock, cambio de app activa, permisos de macOS e importación de StreamDock | Coordinador + usuario | T00 | pendiente |
+| T11 | Pendientes antes de verificar: aprobar vía API, JSON legible, eventos sin equipo, registros, importar desde la CLI y captura en tests | ren4-dev (Sonnet · medium) | T05–T08 | en curso |
 
-Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08–T09.
+Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 → T09**.
 
 ## Registro
 
@@ -57,6 +58,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08–T09.
   - "Probar" no se ejercitó;
   - falta medir el arranque en Release;
   - prueba manual del editor junto al usuario. |
+| 2026-12-03 | Nueva forma de trabajo: rama de integración `develop`, agentes `ren4-dev` y `ren4-reviewer` en `.claude/agents/` y receta del coordinador en `.claude/skills/ren4-orquestar`. `main` recibe `develop` solo cuando el usuario lo pide. T11 lanzada. |
 
 ---
 
@@ -379,16 +381,47 @@ Las APIs que consume están documentadas en [docs/api-local.md](docs/api-local.m
 - `docs/editor.md` con capturas o una descripción de cada pantalla.
 - **Bloqueo:** sin paquetes nuevos. bUnit y Playwright no están aprobados, así que no los agregues.
 
+## T11 · Pendientes antes de verificar con el usuario
+
+**Alcance:** `src/ReN4.Core/Json/`, `src/ReN4.Host/` (CLI, API, `Runtime/OfflineDeckRuntime.cs` y registros), `src/ReN4.Engine/Watching/` solo si hace falta reutilizarlo, `tests/ReN4.Core.Tests/`, `tests/ReN4.Host.Tests/`, `tests/ReN4.Device.Tests/` y `docs/api-local.md`. Lee primero el Registro de T06 y T08.
+
+1. **`ren4 approve` a través del host.**
+   - Si `ren4 run` está en marcha (`RunFile.Read` + `RunFile.IsProcessAlive`, como hace `ren4 open`), la CLI no escribe en la base: obtiene una sesión con el secreto de `host.json` (código de `POST /auth/code`, luego `/auth?code=…` para la cookie y `GET /api/session` para el token CSRF) y usa `GET /api/profiles/{id}/approvals` y `POST /api/approvals`. Así el motor recarga el perfil en el momento.
+   - Si el host no está en marcha, sigue escribiendo directo en la base, como hoy.
+   - `--list`, `--all` y `--path` se comportan igual en los dos caminos, con los mismos mensajes y códigos de salida.
+   - Actualiza la nota de `docs/api-local.md` que dice que el motor no se entera.
+2. **JSON legible.** Tildes, eñes y emoji se escriben tal cual, no como `ó`:
+   - en los `profile.json` que guarda `ProfileJson` (Core: sin reflexión, con un `JsonSerializerOptions` creado a partir del contexto generado y `JavaScriptEncoder.UnsafeRelaxedJsonEscaping`);
+   - en las respuestas JSON de la API del host.
+   - Tests: un perfil con `"Página ñandú 🎛️"` se guarda y el archivo contiene el texto literal; la ida y vuelta sigue igual. `<`, `>` y `&` en una respuesta de la API no rompen nada (la API responde `application/json`, nunca HTML).
+3. **Eventos de perfil sin equipo.** `OfflineDeckRuntime` observa la carpeta de perfiles del usuario (reutiliza `FileSystemProfileWatcher` o el mismo enfoque, con 300 ms de espera) y emite `ProfileReloadedEvent` con la revisión nueva. Así el editor avisa "archivo cambiado fuera del editor" también con `--offline`. Se libera al cerrar el host. Test: cambiar un `profile.json` en una carpeta temporal produce el evento (con tiempo límite, sin `Thread.Sleep` largos).
+4. **Registros a archivo.** `ren4 run` escribe en `<REN4_HOME>/logs/ren4.log`:
+   - sin paquetes nuevos: un `ILoggerProvider` propio y simple en el host;
+   - rotación por tamaño (5 MB) y como máximo 5 archivos (`ren4.1.log` … `ren4.4.log`);
+   - permisos `0600`; escritura que no bloquea el hilo que registra;
+   - **nunca** registra el secreto de `host.json`, códigos de sesión, cookies, tokens CSRF, texto de `text.type` ni la salida de comandos;
+   - registra arranque y cierre, equipo conectado y desconectado, perfil activado, recargas con problemas y acciones fallidas o bloqueadas (tipo y ruta, no argumentos).
+   - `ren4 doctor` muestra la ruta del registro.
+   - Tests: rotación, permisos y que un secreto de prueba no aparece en el archivo.
+5. **`ren4 import streamdock <carpeta> [--dry-run]`** y **`ren4 import ren4 <archivo>`**, sobre `ReN4.Interchange`, con `--user`.
+   - Muestra el informe resumido en texto que ya produce el importador. Con `--dry-run` no escribe nada en la carpeta de perfiles.
+   - Nunca modifica el origen. Códigos de salida: 0 ok, 1 uso, 2 si hubo acciones no soportadas o errores.
+   - Agrégalo a `--help` y a `docs/api-local.md` (sección CLI).
+   - Tests con las fixtures inventadas de `tests/ReN4.Interchange.Tests/Fixtures/` (cópialas o referéncialas; nunca la copia de respaldo real).
+6. **Captura del equipo como test.** Copia `tools/ReN4.Probe/captures/n4e-01.007-session.jsonl` a `tests/ReN4.Device.Tests/Fixtures/`. Por cada línea, arma el reporte de entrada de 512 bytes (control en el byte 9 y estado en el byte 10, según `docs/protocolo-n4e.md`), pásalo por el intérprete de `ReN4.Device` y comprueba el control y la acción esperados. Sin abrir el equipo.
+
+**Aceptación:**
+
+- Build sin warnings y todos los tests en verde; al menos 25 tests nuevos.
+- Ningún test escribe fuera de carpetas temporales ni abre el N4E.
+- `docs/api-local.md` actualizado (aprobaciones con el host en marcha, registros e `import`).
+
 ---
 
 ## Próximas (se detallan antes de lanzarlas)
 
-- **T08 · Editor Blazor:**
-  - réplica del N4E, edición de teclas, perillas y franja;
-  - formularios de acciones e imágenes;
-  - páginas, perfiles, selector de usuario y aprobaciones;
-  - importar y exportar;
-  - vista previa en vivo por WebSocket.
-- **T09 · Empaquetado:**
-  - `.app` autocontenida con su propio .NET;
-  - LaunchAgent, firma local y guía de uso.
+- **T09 · Empaquetado**, en partes que se lanzan de a una:
+  - **T09a:** `.app` autocontenida para Apple Silicon con su propio .NET y las bibliotecas nativas (SkiaSharp, SQLite), y un script de armado;
+  - **T09b:** LaunchAgent dentro de la sesión, `ren4 service install | uninstall | status`, y firma local con identidad estable (revisor con Opus);
+  - **T09c:** icono en la barra de menús (abrir editor, perfil activo, salir);
+  - **T09d:** guía de uso.
