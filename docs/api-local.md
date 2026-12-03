@@ -1,0 +1,173 @@
+# API local de ren4
+
+`ren4 run` levanta un servidor HTTP **solo en `127.0.0.1`** (puerto por defecto **47821**, cambia con `--port`). Sirve el editor (archivos estáticos) y una API JSON con la que el editor lee y guarda perfiles, aprueba acciones sensibles y controla el equipo. El código está en `src/ReN4.Host/`.
+
+Como la API puede ejecutar comandos en el Mac, está protegida contra otras páginas web y otros procesos locales. Es la implementación de [plan.md §8](plan.md).
+
+## Modelo de seguridad
+
+Cada solicitud pasa por las mismas comprobaciones, en este orden:
+
+| # | Comprobación | Resultado si falla |
+|---|---|---|
+| 1 | `Host` debe ser exactamente `127.0.0.1:<puerto>` o `localhost:<puerto>` (contra *DNS rebinding*) | **421** |
+| 2 | Si hay `Origin`, debe ser `http://127.0.0.1:<puerto>` o `http://localhost:<puerto>`. Se aplica también a `GET` | **403** |
+| 3 | Los métodos que cambian datos (`POST`, `PUT`, `DELETE`) y los WebSocket **exigen** `Origin` | **403** |
+| 4 | Todo lo que está bajo `/api` exige la cookie de sesión | **401** |
+| 5 | Los métodos que cambian datos exigen `X-ReN4-CSRF` con el token de la sesión | **403** |
+
+No hay CORS: ninguna respuesta lleva `Access-Control-*`, así que una página de otro origen no puede leer la API aunque el navegador envíe la cookie.
+
+### Inicio de sesión
+
+El editor no recibe nunca un secreto permanente en la URL:
+
+1. `ren4 run` genera un **secreto** aleatorio (256 bits) y lo escribe en `<REN4_HOME>/run/host.json`, junto con el puerto, el PID y la hora de inicio. La carpeta `run/` tiene modo `0700` y el archivo `0600` (se crea con ese modo desde el principio). Se borra al cerrar. Cada arranque genera un secreto nuevo.
+2. `ren4 open` (u otro proceso local del mismo usuario) lee ese archivo y llama a `POST /auth/code` con `{ "secret": "..." }`. No lleva `Origin`: el secreto es la prueba. Recibe `{ "code": "...", "expiresInSeconds": 60 }`.
+3. El navegador abre `http://127.0.0.1:<puerto>/auth?code=<código>`. El código **sirve una sola vez** y **vence a los 60 segundos**. El servidor responde con una cookie y redirige a `/`, así el código no queda en la barra de direcciones.
+4. La cookie es `ren4_session`, `HttpOnly`, `SameSite=Strict`, `Path=/`. La sesión vive en memoria y dura 12 horas; al reiniciar `ren4` hay que volver a entrar con `ren4 open`.
+5. `GET /api/session` devuelve el **token CSRF** de esa sesión. El editor lo manda en la cabecera `X-ReN4-CSRF` en cada `POST`, `PUT` y `DELETE`.
+
+Si hay más de 32 códigos pendientes, `POST /auth/code` responde 429.
+
+### Cabeceras de respuesta
+
+Todas las respuestas llevan:
+
+- `Content-Security-Policy`: `default-src 'self'`, `script-src 'self' 'wasm-unsafe-eval'` (Blazor WebAssembly), `style-src 'self' 'unsafe-inline'`, `img-src 'self' data: blob:`, `connect-src 'self'` más `ws://127.0.0.1:<puerto>` y `ws://localhost:<puerto>`, `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`, `form-action 'self'`. No se cargan scripts externos.
+- `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` y `X-Frame-Options: DENY`.
+- `Cache-Control: no-store` en `/api` y `/auth`.
+
+### Límites
+
+| Qué | Límite |
+|---|---|
+| Cuerpo de perfil (`POST /api/profiles`, `PUT`, `validate`) | 2 MB |
+| Imagen (`PUT .../assets/...`) | 32 MB |
+| Cualquier otro cuerpo JSON | 64 KB |
+| Conexiones WebSocket abiertas | 16 |
+
+Un cuerpo demasiado grande responde **413**. El servidor lo lee y descarta (hasta 4 veces el límite) para que el cliente reciba la respuesta y no una conexión cortada.
+
+### Acciones sensibles
+
+La aprobación vive en la base (`approvals`), **fuera del perfil**, ligada a `ApprovalKey.Compute(acción, variables)`: el JSON de la acción más el valor de las variables que usa. Por eso:
+
+- Editar la acción, o cambiar una variable que usa, invalida la aprobación. Volver al texto aprobado la vuelve a validar.
+- Mover la tecla a otra coordenada la conserva.
+- Es por usuario: lo aprobado por `owner` no vale para `ana`.
+- Una secuencia con pasos sensibles se aprueba como **una sola** acción (la que dispara el control).
+- Las acciones de tipo desconocido se listan, pero no se pueden aprobar.
+- Guardar un perfil **no** aprueba nada, tampoco desde el editor: el editor llama a `POST /api/approvals` después de mostrar al usuario lo que hará la acción.
+- El resumen guardado no incluye el texto de `text.type`.
+
+## Errores
+
+Todos los errores de la API tienen la misma forma, con el mensaje en español:
+
+```json
+{ "error": "El perfil tiene errores y no se guardó.", "issues": [
+  { "severity": "Error", "path": "/pages/0/keys/9,9", "code": "key.out-of-range", "message": "..." } ] }
+```
+
+`issues` solo aparece cuando hay problemas de un perfil; `path` es un JSON Pointer.
+
+| Código | Cuándo |
+|---|---|
+| 400 | Cuerpo no válido, ruta de imagen no permitida, parámetros que faltan |
+| 401 | Sin sesión |
+| 403 | `Origin` no permitido o ausente, falta el token CSRF o es incorrecto |
+| 404 | No existe el perfil, la imagen, la entrada del historial o la ruta |
+| 409 | Conflicto de revisión, el perfil ya existe, o el equipo no puede ejecutar el comando (por ejemplo, no está conectado) |
+| 413 | Cuerpo demasiado grande |
+| 421 | `Host` no permitido |
+| 422 | El perfil tiene errores (con `issues`), o la imagen no coincide con su extensión |
+| 428 | Falta `If-Match` al guardar |
+| 429 | Demasiados códigos de inicio de sesión pendientes |
+| 503 | Demasiadas conexiones WebSocket |
+
+## Endpoints
+
+### Sesión
+
+| Método y ruta | Descripción |
+|---|---|
+| `POST /auth/code` | Cuerpo `{ "secret" }`. Devuelve un código de un solo uso. Sin cookie ni `Origin`. |
+| `GET /auth?code=...` | Canjea el código, pone la cookie y redirige (302) a `/`. Con un código malo, 403. |
+| `GET /api/session` | `{ userId, displayName, csrfToken, port, version }` |
+
+### Estado y eventos
+
+| Método y ruta | Descripción |
+|---|---|
+| `GET /api/status` | `RuntimeStatus`: usuario, estado del equipo, perfil y página activos, aplicación al frente y resumen de perfiles (errores, avisos y aprobaciones pendientes). |
+| `WS /api/events` | Exige cookie y `Origin`. Primero envía un evento `status` con el estado actual; después, cada `RuntimeEvent` como un mensaje JSON de texto, con el discriminador `kind`: `status`, `input`, `action`, `profile`. Si el cliente es lento, se descartan los eventos más viejos (cola de 256). |
+
+Los tipos de `status` y de los eventos son los de `ReN4.Core.Runtime` (`RuntimeStatus`, `RuntimeEvent`).
+
+### Perfiles
+
+Los perfiles son los del usuario activo (`users/<id>/profiles/<perfil>/profile.json`).
+
+| Método y ruta | Descripción |
+|---|---|
+| `GET /api/profiles` | Lista de `ProfileSummary`: `id`, `name`, `revision`, `errors`, `warnings`, `pendingApprovals`. |
+| `GET /api/profiles/{id}` | `{ id, status, revision, profile, issues, raw }`. `status` es `loaded`, `usingLastValid` (el archivo en disco tiene errores y se muestra la última versión válida) o `failed` (sin versión válida; `profile` no viene). En los dos últimos casos `raw` trae el texto del archivo para poder repararlo. Lleva `ETag` con la revisión (SHA-256 del archivo). |
+| `POST /api/profiles` | Crea un perfil (el `id` va en el cuerpo). **201** con `Location`; 409 si ya existe; 422 si tiene errores. |
+| `PUT /api/profiles/{id}` | Guarda. Exige `If-Match: <revisión>` (con o sin comillas). **409** si el archivo cambió en disco desde esa revisión, **422** si tiene errores (no se escribe nada), **428** si falta `If-Match`. Devuelve `{ id, revision, issues }` con los avisos. |
+| `DELETE /api/profiles/{id}` | **Mueve** la carpeta a `<REN4_HOME>/backups/profiles-eliminados/<usuario>-<id>-<fecha>/`. Nunca borra. Devuelve `{ backup }`. |
+| `POST /api/profiles/{id}/validate` | Valida el cuerpo sin guardar. Devuelve `{ valid, issues }` (siempre 200). |
+| `GET /api/profiles/{id}/history` | Entradas del historial, de la más nueva a la más vieja: `{ id, revision, source, createdAt }`. Se conservan las últimas 50. |
+| `POST /api/profiles/{id}/history/{entrada}/restore` | Vuelve a guardar esa versión (si sigue siendo válida) y agrega una entrada nueva. |
+
+Cada guardado agrega una entrada con `source: "editor"`. Antes de reemplazar un archivo, si su versión anterior no estaba en el historial (por ejemplo, la editaste a mano), también se guarda, con `source: "file"`.
+
+### Imágenes
+
+`GET` y `PUT /api/profiles/{id}/assets/{*ruta}`
+
+- La ruta es relativa a la carpeta del perfil, por ejemplo `assets/logo.png`.
+- Se rechaza (400) una ruta con `..`, absoluta, con `\`, `%`, `:` ni caracteres de control, con segmentos vacíos u ocultos (que empiezan con `.`), de más de 200 caracteres, o sin extensión `png`, `jpg`, `jpeg`, `gif`, `webp` o `bmp`.
+- No se sigue ningún enlace simbólico dentro del perfil.
+- `PUT` comprueba además los primeros bytes: un archivo `.png` que no es PNG da 422. Responde 204.
+
+### Aprobaciones
+
+| Método y ruta | Descripción |
+|---|---|
+| `GET /api/profiles/{id}/approvals` | Acciones sensibles: `{ path, pageId, control, slot, type, summary, approved, approvable }`. `path` es el JSON Pointer de la acción, por ejemplo `/pages/0/keys/1,1/onPress`. |
+| `POST /api/approvals` | Cuerpo `{ "profileId", "path" }`. Aprueba esa acción. |
+| `DELETE /api/approvals` | Mismo cuerpo. Revoca la aprobación. |
+
+Después de aprobar o revocar se llama a `IDeckRuntime.ReloadProfileAsync`. El perfil debe estar sin errores.
+
+### Usuarios y equipo
+
+| Método y ruta | Descripción |
+|---|---|
+| `GET /api/users` | `{ id, displayName, active, createdAt, lastUsedAt }` |
+| `PUT /api/users/active` | Cuerpo `{ "id" }`. Cambia el usuario activo (pasa por `IDeckRuntime.SwitchUserAsync`) y lo recuerda. |
+| `POST /api/profiles/{id}/activate` | Cuerpo opcional `{ "pageId" }`. Activa el perfil en el equipo. |
+| `PUT /api/device/brightness` | Cuerpo `{ "value": 0-100 }`. |
+| `POST /api/profiles/{id}/test-action` | Cuerpo `{ "pointer": "/pages/0/keys/1,1/onPress" }`. Ejecuta esa acción con las mismas reglas de seguridad que una pulsación. |
+
+Los comandos de equipo responden 200 si el runtime los acepta, y **409** con el mensaje del runtime si no puede (por ejemplo, "El equipo no está conectado").
+
+## Runtime
+
+El host no depende del motor: recibe un `IDeckRuntime` en `HostOptions.RuntimeFactory`. Sin fábrica usa `OfflineDeckRuntime`, que informa el equipo como no conectado, lee los perfiles del disco y responde los comandos de equipo con un mensaje claro. Para conectar el motor, basta con pasar `RuntimeFactory = services => new DeckEngine(...)`; el host libera el runtime al cerrar.
+
+## Línea de comandos
+
+```text
+ren4 run [--user id] [--port n] [--no-browser]
+ren4 validate <carpeta|profile.json>
+ren4 doctor [--port n]
+ren4 approve <perfil> [--list | --all | --path <puntero>]
+ren4 open
+ren4 users [list | add <id> <nombre>]
+```
+
+`--user <id>` vale en todos los comandos. Códigos de salida: **0** correcto, **1** error de uso, **2** se encontraron problemas. Ejecuta el programa con `dotnet ruta/ren4.dll ...`.
+
+`ren4 approve` escribe directamente en la base. Si `ren4 run` ya está en marcha, el motor lee las aprobaciones al recargar el perfil (al editarlo o guardarlo desde el editor).

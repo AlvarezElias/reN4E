@@ -1,0 +1,53 @@
+using ReN4.Core.Runtime;
+using ReN4.Host.Profiles;
+using ReN4.Host.Security;
+using ReN4.Storage;
+
+namespace ReN4.Host;
+
+public sealed record HostOptions
+{
+    public const int DefaultPort = 47821;
+    public const int DefaultMaxProfileBytes = 2 * 1024 * 1024;
+    public const int DefaultMaxAssetBytes = 32 * 1024 * 1024;
+
+    public required DataPaths Paths { get; init; }
+
+    /// <summary>0 lets the system pick a free port (tests).</summary>
+    public int Port { get; init; } = DefaultPort;
+
+    /// <summary>Explicit user; otherwise the active user stored in the database.</summary>
+    public string? UserId { get; init; }
+
+    public TimeProvider? Clock { get; init; }
+    public int MaxProfileBytes { get; init; } = DefaultMaxProfileBytes;
+    public int MaxAssetBytes { get; init; } = DefaultMaxAssetBytes;
+
+    /// <summary>Folder served as static files. Defaults to <c>wwwroot</c> next to the program.</summary>
+    public string? WebRootPath { get; init; }
+
+    /// <summary>Silences the server logs (tests).</summary>
+    public bool Quiet { get; init; }
+
+    /// <summary>
+    /// Builds the runtime the API talks to. The default is <see cref="Runtime.OfflineDeckRuntime"/>;
+    /// the engine replaces it here. The host disposes the runtime it creates.
+    /// </summary>
+    public Func<HostServices, IDeckRuntime>? RuntimeFactory { get; init; }
+}
+
+/// <summary>Services shared by the endpoints and handed to the runtime factory.</summary>
+public sealed class HostServices
+{
+    public required HostOptions Options { get; init; }
+    public required Ren4Database Database { get; init; }
+    public required UserWorkspace Workspace { get; init; }
+    public required ProfileCatalog Catalog { get; init; }
+    public required AuthService Auth { get; init; }
+    public required TimeProvider Clock { get; init; }
+
+    /// <summary>Set once Kestrel is listening (the real port when 0 was requested).</summary>
+    public int Port { get; internal set; }
+
+    public IDeckRuntime Runtime { get; internal set; } = null!;
+}

@@ -1,0 +1,179 @@
+using System.Net;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.Extensions.Logging;
+using ReN4.Core.Runtime;
+using ReN4.Host.Api;
+using ReN4.Host.Profiles;
+using ReN4.Host.Runtime;
+using ReN4.Host.Security;
+using ReN4.Storage;
+
+namespace ReN4.Host;
+
+/// <summary>The local server, listening on 127.0.0.1 only. Dispose it to stop it and remove <c>run/host.json</c>.</summary>
+public sealed class RunningHost : IAsyncDisposable
+{
+    private readonly WebApplication _app;
+    private bool _disposed;
+
+    private RunningHost(WebApplication app, HostServices services)
+    {
+        _app = app;
+        Services = services;
+    }
+
+    public HostServices Services { get; }
+
+    public int Port => Services.Port;
+
+    public string Secret => Services.Auth.Secret;
+
+    public Uri BaseUri => new($"http://127.0.0.1:{Port}/");
+
+    public static async Task<StorageResult<RunningHost>> StartAsync(HostOptions options, CancellationToken cancellationToken = default)
+    {
+        var clock = options.Clock ?? TimeProvider.System;
+        var opened = Ren4Database.Open(options.Paths, clock);
+        if (!opened.IsSuccess)
+        {
+            return StorageResult<RunningHost>.Fail(opened.Error!);
+        }
+
+        var db = opened.Value!;
+        db.Users.EnsureOwner(Environment.UserName);
+
+        if (RunFile.Read(options.Paths) is { } existing && RunFile.IsProcessAlive(existing.Pid))
+        {
+            return StorageResult<RunningHost>.Fail(
+                $"Ya hay un ren4 en ejecución (PID {existing.Pid}, puerto {existing.Port}). Usa \"ren4 open\" para abrir el editor.");
+        }
+
+        var workspace = UserWorkspace.Create(db, options.UserId);
+        if (!workspace.IsSuccess)
+        {
+            return StorageResult<RunningHost>.Fail(workspace.Error!);
+        }
+
+        if (options.UserId is { Length: > 0 } explicitUser)
+        {
+            db.AppState.SetActiveUserId(explicitUser);
+            db.Users.MarkUsed(explicitUser);
+        }
+
+        var services = new HostServices
+        {
+            Options = options,
+            Database = db,
+            Workspace = workspace.Value!,
+            Catalog = new ProfileCatalog(db, workspace.Value!),
+            Auth = new AuthService(clock),
+            Clock = clock,
+        };
+
+        if (options.RuntimeFactory is { } factory)
+        {
+            services.Runtime = factory(services);
+        }
+        else
+        {
+            var offline = new OfflineDeckRuntime(db, workspace.Value!, services.Catalog, clock);
+            await offline.InitializeAsync(cancellationToken).ConfigureAwait(false);
+            services.Runtime = offline;
+        }
+
+        var app = BuildApp(options, services);
+        try
+        {
+            await app.StartAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException)
+        {
+            await app.DisposeAsync().ConfigureAwait(false);
+            await DisposeRuntimeAsync(services.Runtime).ConfigureAwait(false);
+            return StorageResult<RunningHost>.Fail($"El puerto {options.Port} está en uso. Elige otro con --port.");
+        }
+
+        var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
+        services.Port = new Uri(address).Port;
+
+        RunFile.Write(options.Paths, new RunInfo(services.Port, Environment.ProcessId, services.Auth.Secret, clock.GetUtcNow()));
+        return StorageResult<RunningHost>.Ok(new RunningHost(app, services));
+    }
+
+    public Task WaitForShutdownAsync(CancellationToken cancellationToken = default) =>
+        _app.WaitForShutdownAsync(cancellationToken);
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        RunFile.Delete(Services.Options.Paths, Secret);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        try
+        {
+            await _app.StopAsync(timeout.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+
+        await _app.DisposeAsync().ConfigureAwait(false);
+        await DisposeRuntimeAsync(Services.Runtime).ConfigureAwait(false);
+    }
+
+    private static async ValueTask DisposeRuntimeAsync(IDeckRuntime runtime)
+    {
+        switch (runtime)
+        {
+            case IAsyncDisposable asyncDisposable:
+                await asyncDisposable.DisposeAsync().ConfigureAwait(false);
+                break;
+            case IDisposable disposable:
+                disposable.Dispose();
+                break;
+        }
+    }
+
+    private static WebApplication BuildApp(HostOptions options, HostServices services)
+    {
+        var webRoot = options.WebRootPath ?? Path.Combine(AppContext.BaseDirectory, "wwwroot");
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
+        {
+            ContentRootPath = AppContext.BaseDirectory,
+            WebRootPath = webRoot,
+        });
+
+        builder.WebHost.ConfigureKestrel(kestrel =>
+        {
+            kestrel.AddServerHeader = false;
+            // Loopback only. There is no network access in v1 (docs/plan.md section 8).
+            kestrel.Listen(IPAddress.Loopback, options.Port);
+        });
+
+        if (options.Quiet)
+        {
+            builder.Logging.ClearProviders();
+        }
+        else
+        {
+            builder.Logging.SetMinimumLevel(LogLevel.Warning);
+        }
+
+        var app = builder.Build();
+        SecurityMiddleware.Use(app, services);
+        app.UseWebSockets();
+        app.UseDefaultFiles();
+        app.UseStaticFiles();
+
+        AuthEndpoints.Map(app, services);
+        ProfileEndpoints.Map(app, services);
+        RuntimeEndpoints.Map(app, services, app.Lifetime);
+        app.MapFallbackToFile("index.html");
+        return app;
+    }
+}
