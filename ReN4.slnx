@@ -8,6 +8,7 @@
     <Project Path="src/ReN4.Platform.MacOS/ReN4.Platform.MacOS.csproj" />
     <Project Path="src/ReN4.Rendering/ReN4.Rendering.csproj" />
     <Project Path="src/ReN4.Storage/ReN4.Storage.csproj" />
+    <Project Path="src/ReN4.Web/ReN4.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/ReN4.Core.Tests/ReN4.Core.Tests.csproj" />
@@ -18,6 +19,7 @@
     <Project Path="tests/ReN4.Platform.MacOS.Tests/ReN4.Platform.MacOS.Tests.csproj" />
     <Project Path="tests/ReN4.Rendering.Tests/ReN4.Rendering.Tests.csproj" />
     <Project Path="tests/ReN4.Storage.Tests/ReN4.Storage.Tests.csproj" />
+    <Project Path="tests/ReN4.Web.Tests/ReN4.Web.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/ReN4.Probe/ReN4.Probe.csproj" />

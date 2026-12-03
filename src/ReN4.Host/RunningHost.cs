@@ -146,7 +146,14 @@ public sealed class RunningHost : IAsyncDisposable
         {
             ContentRootPath = AppContext.BaseDirectory,
             WebRootPath = webRoot,
+            // Fixed so the editor's static web assets manifest (ren4.staticwebassets.runtime.json) is found
+            // even when the host runs inside another process (tests).
+            ApplicationName = typeof(RunningHost).Assembly.GetName().Name,
         });
+
+        // The editor (ReN4.Web) reaches this project as static web assets: from the manifest next to the dll
+        // while developing and, once published, from wwwroot.
+        builder.WebHost.UseStaticWebAssets();
 
         builder.WebHost.ConfigureKestrel(kestrel =>
         {
@@ -167,6 +174,7 @@ public sealed class RunningHost : IAsyncDisposable
         var app = builder.Build();
         SecurityMiddleware.Use(app, services);
         app.UseWebSockets();
+        app.UseBlazorFrameworkFiles();
         app.UseDefaultFiles();
         app.UseStaticFiles();
 
