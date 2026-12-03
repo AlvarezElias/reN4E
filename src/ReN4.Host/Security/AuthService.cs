@@ -105,6 +105,15 @@ public sealed class AuthService(TimeProvider clock)
         }
     }
 
+    /// <summary>Ends a session (logout). Returns false when it was not there.</summary>
+    public bool EndSession(string id)
+    {
+        lock (_gate)
+        {
+            return _sessions.Remove(id);
+        }
+    }
+
     public static bool CsrfMatches(Session session, string? candidate) =>
         candidate is not null
         && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(candidate), Encoding.UTF8.GetBytes(session.CsrfToken));

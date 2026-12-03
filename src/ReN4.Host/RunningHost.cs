@@ -153,14 +153,21 @@ public sealed class RunningHost : IAsyncDisposable
         {
         }
 
-        await _app.DisposeAsync().ConfigureAwait(false);
-        if (_eventLog is not null)
+        try
         {
-            Services.Runtime.EventRaised -= _eventLog;
-        }
+            await _app.DisposeAsync().ConfigureAwait(false);
+            if (_eventLog is not null)
+            {
+                Services.Runtime.EventRaised -= _eventLog;
+            }
 
-        await DisposeRuntimeAsync(Services.Runtime).ConfigureAwait(false);
-        _fileLog?.Dispose();
+            await DisposeRuntimeAsync(Services.Runtime).ConfigureAwait(false);
+        }
+        finally
+        {
+            // The log is closed last and even when something above failed: that failure is what it most needs to keep.
+            _fileLog?.Dispose();
+        }
     }
 
     private static async ValueTask DisposeRuntimeAsync(IDeckRuntime runtime)

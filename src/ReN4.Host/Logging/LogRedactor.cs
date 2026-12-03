@@ -39,6 +39,8 @@ public sealed partial class LogRedactor
         return Sensitive().Replace(text, m => m.Groups[1].Value + Mask);
     }
 
-    [GeneratedRegex("""((?:[?&]code=|ren4_session=|x-ren4-csrf[:=]\s*|csrf(?:Token)?[:=]\s*|"secret"\s*:\s*")+)[^&\s;,"]+""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // A key (plain, quoted as JSON, or URL-encoded), a separator (":", "=" or "%3D") and the value after it.
+    // "code" only counts in a query string or as a JSON key, so ordinary text like "error code: 5" stays readable.
+    [GeneratedRegex("""((?:(?:[?&"]|%3F|%26)code|\b(?:csrf(?:token)?|secret|x-ren4-csrf|ren4_session))["']?\s*(?:[:=]|%3D)\s*["']?)[^\s&;,"'}%]+""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Sensitive();
 }

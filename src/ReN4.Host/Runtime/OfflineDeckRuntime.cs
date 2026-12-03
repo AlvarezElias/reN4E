@@ -21,6 +21,7 @@ public sealed class OfflineDeckRuntime(
     private IReadOnlyList<ProfileSummary> _profiles = [];
     private IProfileChangeSource? _watcher;
     private Timer? _timer;
+    private readonly SemaphoreSlim _reloadGate = new(1, 1);
     private bool _disposed;
 
     public event Action<RuntimeEvent>? EventRaised;
@@ -47,6 +48,12 @@ public sealed class OfflineDeckRuntime(
 
         watcher?.Dispose();
         timer?.Dispose();
+
+        // Let a reload in progress finish (it drops its result, as _disposed is set), but never hang on it.
+        if (_reloadGate.Wait(TimeSpan.FromSeconds(2)))
+        {
+            _reloadGate.Release();
+        }
     }
 
     public RuntimeStatus GetStatus()
@@ -86,7 +93,11 @@ public sealed class OfflineDeckRuntime(
 
     public async Task<RuntimeCommandResult> ReloadProfileAsync(string profileId, CancellationToken cancellationToken = default)
     {
-        await RefreshAsync(cancellationToken).ConfigureAwait(false);
+        if (!(await RefreshAsync(cancellationToken).ConfigureAwait(false)).Applied)
+        {
+            return RuntimeCommandResult.Success;
+        }
+
         var summary = GetStatus().Profiles.FirstOrDefault(p => p.Id == profileId);
         Raise(new ProfileReloadedEvent { At = clock.GetUtcNow(), ProfileId = profileId, Revision = summary?.Revision });
         return RuntimeCommandResult.Success;
@@ -156,12 +167,10 @@ public sealed class OfflineDeckRuntime(
         try
         {
             string[] ids;
-            IReadOnlyList<ProfileSummary> before;
             lock (_gate)
             {
                 ids = [.. _dirty];
                 _dirty.Clear();
-                before = _profiles;
             }
 
             if (ids.Length == 0)
@@ -169,7 +178,12 @@ public sealed class OfflineDeckRuntime(
                 return;
             }
 
-            await RefreshAsync(CancellationToken.None).ConfigureAwait(false);
+            var (applied, before) = await RefreshAsync(CancellationToken.None).ConfigureAwait(false);
+            if (!applied)
+            {
+                return;
+            }
+
             var after = GetStatus().Profiles;
             // An empty id means the watcher lost track: compare everything.
             var targets = ids.Contains("") ? before.Select(p => p.Id).Concat(after.Select(p => p.Id)) : ids;
@@ -190,12 +204,39 @@ public sealed class OfflineDeckRuntime(
         }
     }
 
-    private async Task RefreshAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Reads the profiles, one reload at a time. The result is dropped (Applied false) when the user changed or the
+    /// runtime was disposed meanwhile, so a slow read of the old user's folder never overwrites the new user's list.
+    /// <c>Before</c> is the list that was current when this reload got its turn.
+    /// </summary>
+    private async Task<(bool Applied, IReadOnlyList<ProfileSummary> Before)> RefreshAsync(CancellationToken cancellationToken)
     {
-        var profiles = await catalog.SummarizeAsync(cancellationToken).ConfigureAwait(false);
-        lock (_gate)
+        await _reloadGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
-            _profiles = profiles;
+            var userId = workspace.Current.UserId;
+            IReadOnlyList<ProfileSummary> before;
+            lock (_gate)
+            {
+                before = _profiles;
+            }
+
+            var profiles = await catalog.SummarizeAsync(cancellationToken).ConfigureAwait(false);
+            lock (_gate)
+            {
+                if (_disposed || workspace.Current.UserId != userId)
+                {
+                    return (false, before);
+                }
+
+                _profiles = profiles;
+            }
+
+            return (true, before);
+        }
+        finally
+        {
+            _reloadGate.Release();
         }
     }
 

@@ -299,7 +299,7 @@ internal static class CliCommands
         HostClient? client = null;
         if (RunFile.Read(paths) is { } info && RunFile.IsProcessAlive(info.Pid))
         {
-            var (connected, connectError) = await HostClient.ConnectAsync(info, context.Shutdown).ConfigureAwait(false);
+            var (connected, connectError) = await HostClient.ConnectAsync(info, RunFile.FilePath(paths), context.Shutdown).ConfigureAwait(false);
             if (connected is null)
             {
                 context.Error.WriteLine(connectError);
@@ -308,7 +308,7 @@ internal static class CliCommands
 
             if (args.Value("user") is { } wanted && wanted != connected.UserId)
             {
-                connected.Dispose();
+                await connected.DisposeAsync().ConfigureAwait(false);
             }
             else
             {
@@ -316,7 +316,7 @@ internal static class CliCommands
             }
         }
 
-        using var _ = client;
+        await using var _ = client;
         IApprovalBackend backend;
         if (client is not null)
         {
@@ -431,11 +431,21 @@ internal static class CliCommands
     {
         public string UserId => client.UserId;
 
+        private static ServiceResult<T>? CheckId<T>(string profileId) =>
+            ProfileValidator.IsValidId(profileId)
+                ? null
+                : ServiceResult<T>.Fail(ServiceStatus.NotFound, $"No existe el perfil \"{profileId}\".");
+
         public Task<ServiceResult<IReadOnlyList<ApprovalItem>>> ListAsync(string profileId, CancellationToken ct) =>
-            client.GetAsync($"/api/profiles/{Uri.EscapeDataString(profileId)}/approvals", HostJsonContext.Default.IReadOnlyListApprovalItem, ct);
+            CheckId<IReadOnlyList<ApprovalItem>>(profileId) is { } invalid ? Task.FromResult(invalid) : client.GetAsync($"/api/profiles/{Uri.EscapeDataString(profileId)}/approvals", HostJsonContext.Default.IReadOnlyListApprovalItem, ct);
 
         public async Task<ServiceResult<bool>> SetAsync(string profileId, string path, CancellationToken ct)
         {
+            if (CheckId<bool>(profileId) is { } invalid)
+            {
+                return invalid;
+            }
+
             var body = JsonSerializer.SerializeToUtf8Bytes(new ApprovalRequest(profileId, path), HostJsonContext.Default.ApprovalRequest);
             var result = await client.PostAsync("/api/approvals", body, HostJsonContext.Default.ApprovalChangeResponse, ct).ConfigureAwait(false);
             return result.IsOk
@@ -452,13 +462,19 @@ internal static class CliCommands
             }
 
             IReadOnlyList<ApprovalItem> pending = list.Value!.Where(i => !i.Approved && i.Approvable).ToList();
+            var done = new List<string>();
             foreach (var item in pending)
             {
                 var set = await SetAsync(profileId, item.Path, ct).ConfigureAwait(false);
                 if (!set.IsOk)
                 {
-                    return ServiceResult<IReadOnlyList<ApprovalItem>>.Fail(set.Status, set.Message!, set.Issues);
+                    var progress = done.Count == 0
+                        ? " No se aprobó ninguna acción."
+                        : $" Quedaron aprobadas antes del fallo ({done.Count} de {pending.Count}): {string.Join(", ", done)}.";
+                    return ServiceResult<IReadOnlyList<ApprovalItem>>.Fail(set.Status, set.Message + progress, set.Issues);
                 }
+
+                done.Add(item.Path);
             }
 
             return ServiceResult<IReadOnlyList<ApprovalItem>>.Ok(pending);
@@ -488,7 +504,7 @@ internal static class CliCommands
             var (issued, error) = await HostClient.RequestCodeAsync(http, info.Secret, context.Shutdown).ConfigureAwait(false);
             if (issued is null)
             {
-                context.Error.WriteLine(error);
+                context.Error.WriteLine(error + HostClient.StaleHint(info, RunFile.FilePath(paths)));
                 return CliApp.ProblemsFound;
             }
 
@@ -496,7 +512,7 @@ internal static class CliCommands
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
         {
-            context.Error.WriteLine($"No se pudo contactar con ren4 en el puerto {info.Port}. ¿Sigue en ejecución?");
+            context.Error.WriteLine($"No se pudo contactar con ren4 en el puerto {info.Port}. ¿Sigue en ejecución?" + HostClient.StaleHint(info, RunFile.FilePath(paths)));
             return CliApp.ProblemsFound;
         }
 

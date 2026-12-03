@@ -59,8 +59,11 @@ public sealed class FileLoggerProvider : ILoggerProvider
 
         _disposed = true;
         _queue.CompleteAdding();
-        _writer.Join();
-        _queue.Dispose();
+        // A stuck disk must not hang the shutdown; the thread is a background one and ends with the process.
+        if (_writer.Join(TimeSpan.FromSeconds(2)))
+        {
+            _queue.Dispose();
+        }
     }
 
     private void Enqueue(LogLevel level, string category, string message, Exception? exception)

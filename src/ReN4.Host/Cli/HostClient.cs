@@ -12,7 +12,7 @@ namespace ReN4.Host.Cli;
 /// login code, the code becomes a cookie, and <c>/api/session</c> hands over the CSRF token.
 /// The CLI talks to 127.0.0.1 only and never through a proxy.
 /// </summary>
-internal sealed class HostClient : IDisposable
+internal sealed class HostClient : IAsyncDisposable
 {
     private readonly HttpClient _http;
     private readonly string _origin;
@@ -57,7 +57,7 @@ internal sealed class HostClient : IDisposable
             Timeout = TimeSpan.FromSeconds(10),
         };
 
-    public static async Task<(HostClient? Client, string? Error)> ConnectAsync(RunInfo info, CancellationToken ct)
+    public static async Task<(HostClient? Client, string? Error)> ConnectAsync(RunInfo info, string runFile, CancellationToken ct)
     {
         var http = CreateHttp(info.Port, new CookieContainer());
         try
@@ -66,7 +66,7 @@ internal sealed class HostClient : IDisposable
             if (code is null)
             {
                 http.Dispose();
-                return (null, error);
+                return (null, error + StaleHint(info, runFile));
             }
 
             using (var login = await http.GetAsync("/auth?code=" + Uri.EscapeDataString(code), ct).ConfigureAwait(false))
@@ -74,7 +74,7 @@ internal sealed class HostClient : IDisposable
                 if (login.StatusCode != HttpStatusCode.Redirect)
                 {
                     http.Dispose();
-                    return (null, $"ren4 no abrió la sesión (HTTP {(int)login.StatusCode}). Reinicia con \"ren4 run\".");
+                    return (null, $"ren4 no abrió la sesión (HTTP {(int)login.StatusCode}). Reinicia con \"ren4 run\"." + StaleHint(info, runFile));
                 }
             }
 
@@ -83,7 +83,7 @@ internal sealed class HostClient : IDisposable
                 || JsonSerializer.Deserialize(await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false), HostJsonContext.Default.SessionResponse) is not { } session)
             {
                 http.Dispose();
-                return (null, $"ren4 no entregó los datos de la sesión (HTTP {(int)response.StatusCode}).");
+                return (null, $"ren4 no entregó los datos de la sesión (HTTP {(int)response.StatusCode})." + StaleHint(info, runFile));
             }
 
             return (new HostClient(http, $"http://127.0.0.1:{info.Port}", session.CsrfToken, session.UserId), null);
@@ -91,7 +91,7 @@ internal sealed class HostClient : IDisposable
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
         {
             http.Dispose();
-            return (null, $"No se pudo contactar con ren4 en el puerto {info.Port}. ¿Sigue en ejecución?");
+            return (null, $"No se pudo contactar con ren4 en el puerto {info.Port}. ¿Sigue en ejecución?" + StaleHint(info, runFile));
         }
     }
 
@@ -107,7 +107,27 @@ internal sealed class HostClient : IDisposable
         return SendAsync(request, typeInfo, ct);
     }
 
-    public void Dispose() => _http.Dispose();
+    /// <summary>Closes the session at the host (so CLI sessions never pile up) and the connection. A failure here is not an error.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            using var request = new HttpRequestMessage(HttpMethod.Delete, "/api/session");
+            request.Headers.TryAddWithoutValidation("Origin", _origin);
+            request.Headers.TryAddWithoutValidation(Security.SecurityMiddleware.CsrfHeader, _csrf);
+            using var response = await _http.SendAsync(request, timeout.Token).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
+        {
+        }
+
+        _http.Dispose();
+    }
+
+    /// <summary>What to try when the host.json points at a process that does not answer as ren4.</summary>
+    public static string StaleHint(RunInfo info, string runFile) =>
+        $" Si \"ren4 run\" ya no está en marcha (el PID {info.Pid} puede ser de otro programa), ciérralo o borra {runFile}.";
 
     private async Task<ServiceResult<T>> SendAsync<T>(HttpRequestMessage request, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> typeInfo, CancellationToken ct)
     {

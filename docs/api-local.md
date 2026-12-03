@@ -98,6 +98,7 @@ Todos los errores de la API tienen la misma forma, con el mensaje en español:
 | `POST /auth/code` | Cuerpo `{ "secret" }`. Devuelve un código de un solo uso. Sin cookie ni `Origin`. |
 | `GET /auth?code=...` | Canjea el código, pone la cookie y redirige (302) a `/`. Con un código malo, 403. |
 | `GET /api/session` | `{ userId, displayName, csrfToken, port, version }` |
+| `DELETE /api/session` | Cierra la sesión actual (cookie, `Origin` y token CSRF como cualquier escritura). Responde 204 y borra la cookie; la sesión deja de valer. La CLI lo llama al terminar cada comando que abrió sesión (`ren4 approve`), para que no se acumulen: el host guarda como máximo 64 sesiones y, al llenarse, descarta la que vence antes. Si la llamada falla, la CLI no lo trata como error. |
 
 ### Estado y eventos
 
@@ -191,7 +192,7 @@ ren4 users [list | add <id> <nombre>]
 
 Si `ren4 run` está en marcha (`run/host.json` existe y su PID vive), `ren4 approve` **no escribe en la base**: abre una sesión con el host igual que el editor (el secreto de `host.json` compra un código en `POST /auth/code`, `/auth?code=…` entrega la cookie y `GET /api/session` el token CSRF) y usa `GET /api/profiles/{id}/approvals` y `POST /api/approvals`. Así el host llama a `ReloadProfileAsync` y el motor recarga el perfil en el momento. `--all` aprueba una por una las acciones pendientes.
 
-Sin el host en marcha escribe directo en la base, y el motor lee las aprobaciones cuando arranque. `--list`, `--all` y `--path` dan los mismos mensajes y códigos de salida por los dos caminos. Si indicas con `--user` a un usuario distinto del que sirve el host, también se escribe directo en la base: no afecta al perfil que está en pantalla. Si el host no responde o rechaza el secreto, sale con 2 sin tocar la base.
+Sin el host en marcha escribe directo en la base, y el motor lee las aprobaciones cuando arranque. `--list`, `--all` y `--path` dan los mismos mensajes y códigos de salida por los dos caminos. Si indicas con `--user` a un usuario distinto del que sirve el host, también se escribe directo en la base: no afecta al perfil que está en pantalla. Al terminar cierra su sesión con `DELETE /api/session`. Si el host no responde o rechaza el secreto, sale con 2 sin tocar la base y sugiere cerrar `ren4 run` o borrar `run/host.json` (por ejemplo, si ese archivo es viejo y su PID lo reutilizó otro programa). Un `host.json` con un puerto fuera de 1–65535 se trata como si no hubiera host. Si `--all` falla a mitad de camino, el mensaje lista las acciones que sí quedaron aprobadas.
 
 ### `ren4 import`
 

@@ -65,6 +65,16 @@ internal static class AuthEndpoints
                 new SessionResponse(user.Id, user.DisplayName, session.CsrfToken, services.Port, Version),
                 HostJsonContext.Default.SessionResponse).ConfigureAwait(false);
         });
+
+        // The CLI opens a session per command and closes it here, so short-lived sessions never push the editor's out.
+        app.MapDelete("/api/session", (HttpContext context) =>
+        {
+            var session = (Session)context.Items[SecurityMiddleware.SessionItem]!;
+            auth.EndSession(session.Id);
+            context.Response.Cookies.Delete(SecurityMiddleware.SessionCookie, new CookieOptions { Path = "/" });
+            context.Response.StatusCode = StatusCodes.Status204NoContent;
+            return Task.CompletedTask;
+        });
     }
 
     public static string Version { get; } = typeof(AuthEndpoints).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";

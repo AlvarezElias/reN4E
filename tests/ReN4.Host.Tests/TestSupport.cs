@@ -21,6 +21,9 @@ internal sealed class FakeRuntime : IDeckRuntime
 {
     public List<string> Calls { get; } = [];
 
+    /// <summary>Runs after each command is recorded (lets a test change things mid-way).</summary>
+    public Action<string>? OnCall { get; set; }
+
     public RuntimeStatus Status { get; set; } = new()
     {
         UserId = "owner",
@@ -58,6 +61,8 @@ internal sealed class FakeRuntime : IDeckRuntime
         {
             Calls.Add(call);
         }
+
+        OnCall?.Invoke(call);
 
         return Task.FromResult(Result);
     }
