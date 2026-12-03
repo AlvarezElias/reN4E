@@ -178,7 +178,9 @@ Ejemplo del formato propuesto:
       },
       "knobs": {
         "1": {
-          "onRotate": { "type": "audio.volume", "step": 2 },
+          "title": "Volumen",
+          "onRotateLeft": { "type": "audio.volume", "step": -2 },
+          "onRotateRight": { "type": "audio.volume", "step": 2 },
           "onPress": { "type": "audio.mute", "mode": "toggle" }
         }
       },
@@ -192,6 +194,8 @@ Ejemplo del formato propuesto:
 ```
 
 - Las teclas usan `fila,columna` y empiezan en `1,1`. **Es distinto del formato oficial**, que según FreeDock usa `columna,fila` desde cero. El importador hace la conversión.
+- Cada perilla tiene `onRotateLeft`, `onRotateRight` y `onPress`. Las zonas de la franja usan `onTap`, porque el equipo solo avisa al soltar.
+- El esquema completo está en [schemas/profile.v1.json](../schemas/profile.v1.json) y hay perfiles de ejemplo en [examples/profiles](../examples/profiles).
 - Las rutas a imágenes son relativas y no pueden salir del perfil.
 - `schemaVersion` permite migrar con copia previa. Una versión más nueva se rechaza sin modificarla.
 - Si cambias un archivo mientras lo editas en el navegador, el editor **muestra el conflicto** en vez de sobrescribirlo.
