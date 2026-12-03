@@ -1,3 +1,4 @@
+using ReN4.Core.Runtime;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
@@ -112,4 +113,10 @@ public sealed class CliContext
 
     /// <summary>Lets the caller adjust the host that <c>ren4 run</c> starts (for example the runtime factory).</summary>
     public Func<HostOptions, HostOptions>? ConfigureHost { get; init; }
+
+    /// <summary>
+    /// Creates the runtime that drives the real N4E for <c>ren4 run</c>. Only <c>Program</c> sets it;
+    /// without it (tests, <c>--offline</c>) the host runs without the device.
+    /// </summary>
+    public Func<HostServices, IDeckRuntime>? DeviceRuntime { get; init; }
 }

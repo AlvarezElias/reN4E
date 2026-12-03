@@ -5,6 +5,7 @@ using ReN4.Core.Storage;
 using ReN4.Core.Validation;
 using ReN4.Host.Api;
 using ReN4.Host.Profiles;
+using ReN4.Host.Runtime;
 using ReN4.Storage;
 
 namespace ReN4.Host.Cli;
@@ -39,6 +40,11 @@ internal static class CliCommands
         }
 
         var options = new HostOptions { Paths = paths, Port = port, UserId = args.Value("user"), Clock = context.Clock };
+        if (context.DeviceRuntime is { } deviceRuntime && !args.Flag("offline"))
+        {
+            options = options with { RuntimeFactory = deviceRuntime };
+        }
+
         options = context.ConfigureHost?.Invoke(options) ?? options;
 
         var started = await RunningHost.StartAsync(options, context.Shutdown).ConfigureAwait(false);
@@ -49,6 +55,15 @@ internal static class CliCommands
         }
 
         await using var host = started.Value!;
+        if (host.Services.Runtime is EngineRuntime engine)
+        {
+            var engineStarted = await engine.StartAsync(context.Shutdown).ConfigureAwait(false);
+            if (!engineStarted.Ok)
+            {
+                context.Error.WriteLine($"El motor del equipo no arrancó: {engineStarted.Message}");
+            }
+        }
+
         context.Out.WriteLine($"ren4 está escuchando en {host.BaseUri} (usuario \"{host.Services.Workspace.Current.UserId}\"). Pulsa Ctrl+C para salir.");
         if (args.Flag("no-browser"))
         {

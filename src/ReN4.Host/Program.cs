@@ -21,4 +21,5 @@ return await CliApp.RunAsync(args, new CliContext
     Out = Console.Out,
     Error = Console.Error,
     Shutdown = shutdown.Token,
+    DeviceRuntime = services => ReN4.Host.Runtime.EngineRuntime.Create(services, Console.Out),
 }).ConfigureAwait(false);

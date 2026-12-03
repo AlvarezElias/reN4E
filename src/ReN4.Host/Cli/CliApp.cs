@@ -16,10 +16,11 @@ public static class CliApp
     private static readonly Command[] Commands =
     [
         new("run", "Inicia el servidor local y el motor del equipo.",
-            "ren4 run [--user <id>] [--port <n>] [--no-browser]\n\n" +
+            "ren4 run [--user <id>] [--port <n>] [--no-browser] [--offline]\n\n" +
             "  --port <n>     Puerto del servidor (por defecto 47821, solo en 127.0.0.1).\n" +
-            "  --no-browser   No abre el editor en el navegador.",
-            ["user", "port"], ["no-browser"], CliCommands.RunAsync),
+            "  --no-browser   No abre el editor en el navegador.\n" +
+            "  --offline      No usa el equipo: solo el servidor y los perfiles.",
+            ["user", "port"], ["no-browser", "offline"], CliCommands.RunAsync),
         new("validate", "Valida un perfil sin ejecutarlo.",
             "ren4 validate <carpeta|profile.json>\n\n" +
             "  Acepta la carpeta de un perfil, un profile.json o una carpeta que contiene varios perfiles.",

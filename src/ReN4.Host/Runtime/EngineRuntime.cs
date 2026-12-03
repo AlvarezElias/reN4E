@@ -1,0 +1,65 @@
+using ReN4.Core.Runtime;
+using ReN4.Engine;
+using ReN4.Platform.MacOS;
+
+namespace ReN4.Host.Runtime;
+
+/// <summary>
+/// The real device runtime for <c>ren4 run</c>: the engine plus the front-app watcher it uses,
+/// which the engine does not own. Tests never create it, so they never touch the N4E.
+/// </summary>
+internal sealed class EngineRuntime : IDeckRuntime, IAsyncDisposable
+{
+    private readonly FrontmostApp _frontmost;
+    private readonly DeckEngine _engine;
+
+    private EngineRuntime(FrontmostApp frontmost, DeckEngine engine)
+    {
+        _frontmost = frontmost;
+        _engine = engine;
+    }
+
+    public static EngineRuntime Create(HostServices services, TextWriter log)
+    {
+        var frontmost = new FrontmostApp();
+        var engine = new DeckEngine(
+            DeckEngineDependencies.CreateDefault(services.Database, frontmost),
+            new DeckEngineOptions
+            {
+                UserId = services.Workspace.Current.UserId,
+                Log = message => log.WriteLine(message),
+            });
+        return new EngineRuntime(frontmost, engine);
+    }
+
+    public Task<RuntimeCommandResult> StartAsync(CancellationToken cancellationToken) => _engine.StartAsync(cancellationToken);
+
+    public event Action<RuntimeEvent>? EventRaised
+    {
+        add => _engine.EventRaised += value;
+        remove => _engine.EventRaised -= value;
+    }
+
+    public RuntimeStatus GetStatus() => _engine.GetStatus();
+
+    public Task<RuntimeCommandResult> SwitchUserAsync(string userId, CancellationToken cancellationToken = default) =>
+        _engine.SwitchUserAsync(userId, cancellationToken);
+
+    public Task<RuntimeCommandResult> ActivateProfileAsync(string profileId, string? pageId = null, CancellationToken cancellationToken = default) =>
+        _engine.ActivateProfileAsync(profileId, pageId, cancellationToken);
+
+    public Task<RuntimeCommandResult> ReloadProfileAsync(string profileId, CancellationToken cancellationToken = default) =>
+        _engine.ReloadProfileAsync(profileId, cancellationToken);
+
+    public Task<RuntimeCommandResult> SetBrightnessAsync(int value, CancellationToken cancellationToken = default) =>
+        _engine.SetBrightnessAsync(value, cancellationToken);
+
+    public Task<RuntimeCommandResult> TestActionAsync(string profileId, string actionPointer, CancellationToken cancellationToken = default) =>
+        _engine.TestActionAsync(profileId, actionPointer, cancellationToken);
+
+    public async ValueTask DisposeAsync()
+    {
+        await _engine.DisposeAsync().ConfigureAwait(false);
+        await _frontmost.DisposeAsync().ConfigureAwait(false);
+    }
+}
