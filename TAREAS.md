@@ -11,10 +11,10 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | ID | Tarea | Agente | Depende de | Estado |
 |---|---|---|---|---|
 | T00 | Fase 0: protocolo verificado, sonda y respaldo | Coordinador (Opus) | — | integrada |
-| T01 | `ReN4.Core`: modelo de perfiles, JSON y validación | Sonnet · medium | — | pendiente |
-| T02 | `ReN4.Storage`: SQLite, usuarios y preferencias | Sonnet · medium | — | pendiente |
-| T03 | `ReN4.Rendering`: imágenes de teclas y GIF | Sonnet · medium | — | pendiente |
-| T04 | `ReN4.Platform.MacOS`: acciones del sistema | Sonnet · **high** | — | pendiente |
+| T01 | `ReN4.Core`: modelo de perfiles, JSON y validación | Sonnet · medium | — | en curso |
+| T02 | `ReN4.Storage`: SQLite, usuarios y preferencias | Sonnet · medium | — | en curso |
+| T03 | `ReN4.Rendering`: imágenes de teclas y GIF | Sonnet · medium | — | en curso |
+| T04 | `ReN4.Platform.MacOS`: acciones del sistema | Sonnet · **high** | — | en curso |
 | T05 | `ReN4.Engine`: motor de ejecución | Sonnet · **high** | T01–T04 | pendiente |
 | T06 | `ReN4.Host`: API local segura y CLI | Sonnet · medium | T01, T02 | pendiente |
 | T07 | Importar y exportar: `.ren4` y StreamDock | Sonnet · medium | T01 | pendiente |
@@ -29,6 +29,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08–T09.
 | Fecha | Evento |
 |---|---|
 | 2026-12-03 | T00 integrada: N4E verificado, 63 cuadros/s y 20 de 20 reconexiones. Paquetes aprobados descargados en la caché. |
+| 2026-12-03 | Ola 1 lanzada: T01–T04 en paralelo, cada agente en su propio worktree. |
 
 ---
 
