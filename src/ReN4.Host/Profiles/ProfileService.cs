@@ -83,8 +83,13 @@ public sealed class ProfileService(HostServices services)
             return ServiceResult<SaveResponse>.Fail(ServiceStatus.Invalid, "El perfil tiene errores.", parsed.Issues);
         }
 
-        if (ProfileValidator.IsValidId(parsed.Profile.Id)
-            && await Current.Files.ExistsAsync(parsed.Profile.Id, ProfileSchema.FileName, ct).ConfigureAwait(false))
+        if (!ProfileValidator.IsValidId(parsed.Profile.Id))
+        {
+            return ServiceResult<SaveResponse>.Fail(ServiceStatus.Invalid, "El perfil tiene errores.",
+                [new(IssueSeverity.Error, "/id", IssueCodes.IdInvalid, "El id del perfil no es válido: usa minúsculas, números, guion y guion bajo (máximo 64).")]);
+        }
+
+        if (await Current.Files.ExistsAsync(parsed.Profile.Id, ProfileSchema.FileName, ct).ConfigureAwait(false))
         {
             return ServiceResult<SaveResponse>.Fail(ServiceStatus.Conflict, $"Ya existe un perfil con el id \"{parsed.Profile.Id}\".");
         }
