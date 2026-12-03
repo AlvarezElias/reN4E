@@ -49,7 +49,7 @@ public sealed class StreamDockImporterTests
     }
 
     [Fact]
-    public async Task Hotkey_UsesNativeCodeAndModifiers()
+    public async Task Hotkey_UsesVKeyCodeAndModifiers()
     {
         // 21 is the virtual key code of "4".
         using var run = await SingleAsync("system.hotkey", $$"""{ "Hotkeys": [ {{Sd.Hotkey(21, cmd: true, shift: true)}} ] }""");
@@ -66,6 +66,141 @@ public sealed class StreamDockImporterTests
 
         var seq = Assert.IsType<SequenceAction>(run.Key("mi-perfil", "1,1").OnPress);
         Assert.Equal(["cmd+c", "cmd+alt+v"], seq.Steps!.Cast<HotkeyAction>().Select(h => h.Keys));
+    }
+
+    [Fact]
+    public async Task Hotkey_EmptySlots_AreSkippedSilently()
+    {
+        using var run = await SingleAsync("system.hotkey", $$"""{ "Hotkeys": [ {{Sd.Hotkey(8, cmd: true)}}, {{Sd.EmptyHotkey()}}, {{Sd.EmptyHotkey()}} ] }""");
+
+        Assert.Equal("cmd+c", Assert.IsType<HotkeyAction>(run.Key("mi-perfil", "1,1").OnPress).Keys);
+        Assert.Equal(ActionStatus.Converted, run.Entry("system.hotkey").Status);
+        Assert.Equal(0, run.Result.Count(ActionStatus.Unsupported));
+    }
+
+    [Fact]
+    public async Task Hotkey_AllSlotsEmpty_IsIgnoredAsEmpty()
+    {
+        using var run = await SingleAsync("system.hotkey", $$"""{ "Hotkeys": [ {{Sd.EmptyHotkey()}}, {{Sd.EmptyHotkey()}}, {{Sd.EmptyHotkey()}} ] }""");
+
+        var entry = run.Entry("system.hotkey");
+        Assert.Equal(ActionStatus.Ignored, entry.Status);
+        Assert.Contains("Atajo vacío", entry.Message);
+        Assert.Null(run.Key("mi-perfil", "1,1").OnPress);
+    }
+
+    [Fact]
+    public async Task Hotkey_NativeCodeIsOnlyAFallbackWhenVKeyCodeIsMinusOne()
+    {
+        using var run = await SingleAsync("system.hotkey", $$"""{ "Hotkeys": [ {{Sd.Hotkey(-1, 0)}}, {{Sd.Hotkey(1, 0)}} ] }""");
+
+        var seq = Assert.IsType<SequenceAction>(run.Key("mi-perfil", "1,1").OnPress);
+        Assert.Equal(["a", "s"], seq.Steps!.Cast<HotkeyAction>().Select(h => h.Keys));
+    }
+
+    [Fact]
+    public async Task Hotkey_AllFourModifiers_AreMappedAndKeyModifiersIsIgnored()
+    {
+        using var run = await SingleAsync("system.hotkey", $$"""{ "Hotkeys": [ {{Sd.Hotkey(0, cmd: true, shift: true, ctrl: true, option: true)}} ] }""");
+
+        Assert.Equal("cmd+ctrl+alt+shift+a", Assert.IsType<HotkeyAction>(run.Key("mi-perfil", "1,1").OnPress).Keys);
+    }
+
+    // ---------- grids of other devices ----------
+
+    private static async Task<SdRun> GridAsync(int columns, int rows, StreamDockImportOptions? options = null)
+    {
+        var run = new SdRun();
+        Sd.Profile(run.Source, "ZK9X-0001", "Mi Perfil", Sd.Grid(columns, rows));
+        await run.ImportAsync(options: options);
+        return run;
+    }
+
+    [Theory]
+    [InlineData(5, 3, 2)]
+    [InlineData(6, 3, 2)]
+    [InlineData(3, 6, 2)]
+    [InlineData(8, 4, 4)]
+    public async Task LargerGrids_AreRelocatedInReadingOrderOnPagesOfTen(int columns, int rows, int expectedPages)
+    {
+        using var run = await GridAsync(columns, rows);
+
+        Assert.True(run.Result.Success, run.Result.ToDetailedText());
+        Assert.Equal(0, run.Result.Count(ActionStatus.Unsupported));
+        var pages = run.Load("mi-perfil").Pages;
+        Assert.Equal(expectedPages, pages.Count);
+        Assert.Equal("Principal", pages[0].Name);
+        Assert.Equal("Principal (2)", pages[1].Name);
+        Assert.Equal(columns * rows, pages.Sum(p => p.Keys!.Count));
+        Assert.All(pages.Take(pages.Count - 1), p => Assert.Equal(10, p.Keys!.Count));
+
+        var expected = Enumerable.Range(0, rows).SelectMany(y => Enumerable.Range(0, columns).Select(x => $"K{x}-{y}")).ToList();
+        var actual = pages.SelectMany(p => p.Keys!.OrderBy(k => k.Key, KeyOrder.Instance).Select(k => k.Value.Title!)).ToList();
+        Assert.Equal(expected, actual);
+        Assert.Equal(expected[0], pages[0].Keys!["1,1"].Title);
+        Assert.Equal(expected[5], pages[0].Keys!["2,1"].Title);
+        Assert.Equal(expected[10], pages[1].Keys!["1,1"].Title);
+    }
+
+    [Fact]
+    public async Task RelocatedPages_ReportOneWarningPerProfile_AndHaveUniqueIds()
+    {
+        using var run = await GridAsync(5, 3);
+
+        var warning = Assert.Single(run.Result.Messages, m => m.Code == "streamdock.reflow");
+        Assert.Equal(MessageSeverity.Warning, warning.Severity);
+        Assert.Contains("5×3", warning.Text);
+        Assert.Contains("15 teclas", warning.Text);
+        Assert.Contains("2 páginas", warning.Text);
+        var ids = run.Load("mi-perfil").Pages.Select(p => p.Id).ToList();
+        Assert.Equal(ids.Count, ids.Distinct().Count());
+    }
+
+    [Fact]
+    public async Task N4eSizedGrid_IsNotRelocated()
+    {
+        using var run = await GridAsync(5, 2);
+
+        Assert.Single(run.Load("mi-perfil").Pages);
+        Assert.DoesNotContain(run.Result.Messages, m => m.Code == "streamdock.reflow");
+        Assert.Equal("K4-1", run.Key("mi-perfil", "2,5").Title);
+    }
+
+    [Fact]
+    public async Task Reflow_Disabled_KeepsTheOldBehaviour()
+    {
+        using var run = await GridAsync(5, 3, new StreamDockImportOptions { Reflow = false });
+
+        Assert.Single(run.Load("mi-perfil").Pages);
+        Assert.Equal(5, run.Result.Count(ActionStatus.Unsupported));
+        Assert.DoesNotContain(run.Result.Messages, m => m.Code == "streamdock.reflow");
+    }
+
+    [Fact]
+    public async Task Reflow_KeepsKnobsAndStripOnTheFirstPage()
+    {
+        using var run = new SdRun();
+        var items = Enumerable.Range(0, 3).SelectMany(y => Enumerable.Range(0, 5)
+            .Select(x => ($"{x},{y}", Sd.Act("page.change")))).ToList();
+        items.Add(("0,0", Sd.Act("page.change", controller: "Knob")));
+        items.RemoveAt(0);
+        items.Add(("-1,-1", Sd.Act("system.website", """{ "path": "https://example.org" }""")));
+        Sd.Profile(run.Source, "ZK9X-0001", "Mi Perfil", Sd.Actions(items.ToArray()));
+        await run.ImportAsync();
+
+        var pages = run.Load("mi-perfil").Pages;
+        Assert.Equal(2, pages.Count);
+        Assert.NotNull(pages[0].Knobs);
+        Assert.NotNull(pages[0].Strip);
+        Assert.Null(pages[1].Knobs);
+        Assert.Null(pages[1].Strip);
+    }
+
+    private sealed class KeyOrder : IComparer<string>
+    {
+        public static readonly KeyOrder Instance = new();
+
+        public int Compare(string? a, string? b) => string.CompareOrdinal(a, b);
     }
 
     [Fact]
@@ -303,10 +438,13 @@ public sealed class StreamDockImporterTests
     [Fact]
     public async Task Coordinates_OutsideThePanel_AreReportedNotDropped()
     {
-        using var run = await RunAsync(Sd.Actions(
+        // Reflow is disabled here: with it on (the default) the key at 7,5 would be relocated instead.
+        using var run = new SdRun();
+        Sd.Profile(run.Source, "ZK9X-0001", "Mi Perfil", Sd.Actions(
             ("0,0", Sd.Act("page.change")),
             ("7,5", Sd.Act("system.website", """{ "path": "https://example.org" }""")),
             ("5,0", Sd.Act("page.change", controller: "Knob"))));
+        await run.ImportAsync(options: new StreamDockImportOptions { Reflow = false });
 
         Assert.Single(run.Load("mi-perfil").Pages[0].Keys!);
         var unmapped = run.Result.Actions.Where(a => a.Status == ActionStatus.Unsupported && a.TargetLocation is null).ToList();
