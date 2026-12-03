@@ -578,7 +578,7 @@ internal static class CliCommands
         foreach (var profile in profiles)
         {
             context.Out.WriteLine(profile.Renamed
-                ? $"  {profile.Id}  {profile.Name}  (renombrado: \"{profile.SourceId}\" ya existía)"
+                ? $"  {profile.Id}  {profile.Name}  (renombrado: el id \"{profile.SourceId}\" ya estaba en uso)"
                 : $"  {profile.Id}  {profile.Name}");
         }
 
