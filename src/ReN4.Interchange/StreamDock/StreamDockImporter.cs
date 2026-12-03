@@ -23,8 +23,10 @@ public static class StreamDockImporter
     public static async Task<StreamDockImportResult> ImportAsync(
         string sourcePath,
         IProfileFileStore store,
+        StreamDockImportOptions? options = null,
         CancellationToken cancellationToken = default)
     {
+        options ??= new StreamDockImportOptions();
         var messages = new List<ReportMessage>();
         var entries = new List<ActionReportEntry>();
         StreamDockImportResult Fail(string code, string text)
@@ -69,13 +71,13 @@ public static class StreamDockImporter
             var id = ids[sourceId];
             var ctx = new ConversionContext { ProfileId = id, ImportedProfiles = ids };
             var assets = new AssetRegistry();
-            var profile = new ProfileBuilder(dir, sourceId, id, ctx, assets).Build(manifest);
+            var profile = new ProfileBuilder(dir, sourceId, id, ctx, assets, options.Reflow).Build(manifest);
             entries.AddRange(ctx.Entries);
             messages.AddRange(ctx.Messages);
 
-            var options = ProfileCommitter.OptionsFor(assets.Files, known);
+            var validation = ProfileCommitter.OptionsFor(assets.Files, known);
             var failed = false;
-            foreach (var issue in ProfileValidator.Validate(profile, options))
+            foreach (var issue in ProfileValidator.Validate(profile, validation))
             {
                 if (issue.Code == IssueCodes.ActionUnknown) continue;
                 var isError = issue.Severity == IssueSeverity.Error && issue.Code != IssueCodes.ProfileNotFound;
@@ -208,7 +210,7 @@ public static class StreamDockImporter
 
     private sealed record PageSource(string Label, string Dir, JsonObject Manifest, string Id, string Name);
 
-    private sealed class ProfileBuilder(string rootDir, string sourceId, string profileId, ConversionContext ctx, AssetRegistry assets)
+    private sealed class ProfileBuilder(string rootDir, string sourceId, string profileId, ConversionContext ctx, AssetRegistry assets, bool reflow)
     {
         private readonly StreamDockActionConverter _converter = new(ctx);
 
@@ -233,9 +235,15 @@ public static class StreamDockImporter
 
             var pages = new List<Page>();
             var sources = CollectPages(manifest);
-            for (var i = 0; i < sources.Count; i++)
+            foreach (var source in sources)
             {
-                pages.Add(BuildPage(sources[i], i, grid));
+                pages.AddRange(BuildPages(source, pages.Count, grid));
+            }
+
+            if (_reflowedKeys > 0)
+            {
+                Warn("streamdock.reflow",
+                    $"El perfil parece de un equipo de {_widestColumns}×{_widestRows} teclas: {_reflowedKeys} teclas se repartieron en {_reflowedPages} páginas de hasta {PageSize} teclas, en orden de lectura.");
             }
 
             return new Profile
@@ -335,12 +343,67 @@ public static class StreamDockImporter
         private static bool IsSafeName(string name) =>
             name.Length > 0 && !name.Contains('/') && !name.Contains('\\') && name != ".." && name != ".";
 
-        private Page BuildPage(PageSource source, int index, DeviceGrid grid)
+        private const int PageSize = 10;
+
+        private int _reflowedKeys;
+        private int _reflowedPages;
+        private int _widestColumns;
+        private int _widestRows;
+
+        /// <summary>
+        /// Maps each key of the page, in reading order, to (page chunk, N4E key) when the page was made for a
+        /// larger grid than the panel. Null when the page fits or reflow is disabled.
+        /// </summary>
+        private Dictionary<string, (int Chunk, string Key)>? PlanReflow(PageSource source, DeviceGrid grid)
         {
-            var keys = new Dictionary<string, KeySpec>();
-            var knobs = new Dictionary<string, KnobSpec>();
-            var zones = new Dictionary<string, ZoneSpec>();
-            var pagePath = $"/pages/{index}";
+            if (!reflow) return null;
+
+            var cells = new List<(string Coordinate, int X, int Y)>();
+            foreach (var (coordinate, node) in source.Manifest["Actions"] as JsonObject ?? [])
+            {
+                if (node is not JsonObject action || coordinate == "touchbar" || !TryCoordinate(coordinate, out var x, out var y)) continue;
+                if (x < 0 || y < 0 || string.Equals(J.Str(action["Controller"]), "Knob", StringComparison.OrdinalIgnoreCase)) continue;
+                if (StreamDockActionConverter.TypeOf(action).EndsWith(".touchbar", StringComparison.Ordinal) || StreamDockActionConverter.IsIndicator(action)) continue;
+                cells.Add((coordinate, x, y));
+            }
+
+            if (cells.Count == 0) return null;
+
+            var columns = cells.Max(c => c.X) + 1;
+            var rows = cells.Max(c => c.Y) + 1;
+            if (columns <= grid.KeyColumns && rows <= grid.KeyRows) return null;
+
+            var plan = new Dictionary<string, (int, string)>(StringComparer.Ordinal);
+            var index = 0;
+            foreach (var cell in cells.OrderBy(c => c.Y).ThenBy(c => c.X))
+            {
+                var slot = index % PageSize;
+                plan[cell.Coordinate] = (index / PageSize, $"{slot / grid.KeyColumns + 1},{slot % grid.KeyColumns + 1}");
+                index++;
+            }
+
+            _reflowedKeys += cells.Count;
+            _reflowedPages += (cells.Count + PageSize - 1) / PageSize;
+            if (columns * rows > _widestColumns * _widestRows)
+            {
+                _widestColumns = columns;
+                _widestRows = rows;
+            }
+
+            return plan;
+        }
+
+        private IEnumerable<Page> BuildPages(PageSource source, int firstIndex, DeviceGrid grid)
+        {
+            var plan = PlanReflow(source, grid);
+            var chunks = new List<(Dictionary<string, KeySpec> Keys, Dictionary<string, KnobSpec> Knobs, Dictionary<string, ZoneSpec> Zones)>();
+            (Dictionary<string, KeySpec> Keys, Dictionary<string, KnobSpec> Knobs, Dictionary<string, ZoneSpec> Zones) Chunk(int n)
+            {
+                while (chunks.Count <= n) chunks.Add(([], [], []));
+                return chunks[n];
+            }
+
+            Chunk(0);
             _nextZone = 0;
 
             foreach (var (coordinate, node) in source.Manifest["Actions"] as JsonObject ?? [])
@@ -356,7 +419,19 @@ public static class StreamDockImporter
                     continue;
                 }
 
-                if (MapAction(grid, controller, x, y, isTouchbar) is not { } slot)
+                var chunk = 0;
+                MappedSlot? mapped;
+                if (plan is not null && plan.TryGetValue(coordinate, out var moved))
+                {
+                    chunk = moved.Chunk;
+                    mapped = new MappedSlot(TargetKind.Key, moved.Key);
+                }
+                else
+                {
+                    mapped = MapAction(grid, controller, x, y, isTouchbar);
+                }
+
+                if (mapped is not { } slot)
                 {
                     _converter.ReportUnmapped(action, location, $"La coordenada \"{coordinate}\" ({(controller.Length == 0 ? "sin controlador" : controller)}) no existe en el panel del N4E y no se importó.");
                     continue;
@@ -368,6 +443,8 @@ public static class StreamDockImporter
                     continue;
                 }
 
+                var (keys, knobs, zones) = Chunk(chunk);
+                var pagePath = $"/pages/{firstIndex + chunk}";
                 switch (slot.Kind)
                 {
                     case TargetKind.Key:
@@ -382,14 +459,18 @@ public static class StreamDockImporter
                 }
             }
 
-            return new Page
+            for (var i = 0; i < chunks.Count; i++)
             {
-                Id = source.Id,
-                Name = source.Name,
-                Keys = keys.Count == 0 ? null : keys,
-                Knobs = knobs.Count == 0 ? null : knobs,
-                Strip = zones.Count == 0 ? null : new StripSpec { Zones = zones },
-            };
+                var (keys, knobs, zones) = chunks[i];
+                yield return new Page
+                {
+                    Id = i == 0 ? source.Id : $"{source.Id}-{i + 1}",
+                    Name = i == 0 ? source.Name : $"{source.Name} ({i + 1})",
+                    Keys = keys.Count == 0 ? null : keys,
+                    Knobs = knobs.Count == 0 ? null : knobs,
+                    Strip = zones.Count == 0 ? null : new StripSpec { Zones = zones },
+                };
+            }
         }
 
         private static MappedSlot? MapAction(DeviceGrid grid, string controller, int x, int y, bool isTouchbar) =>

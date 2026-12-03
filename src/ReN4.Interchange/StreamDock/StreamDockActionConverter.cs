@@ -175,15 +175,18 @@ internal sealed class StreamDockActionConverter(ConversionContext ctx)
 
     private static Conversion Hotkeys(JsonObject source, JsonObject settings)
     {
-        if (settings["Hotkeys"] is not JsonArray list || list.Count == 0) return Unknown(source, "El atajo no tiene teclas.");
-
         var steps = new List<ProfileAction>();
-        foreach (var item in list.OfType<JsonObject>())
+        foreach (var item in (settings["Hotkeys"] as JsonArray)?.OfType<JsonObject>() ?? [])
         {
-            var code = J.Int(item["NativeCode"]);
-            if (code is null || !StreamDockMapping.VirtualKeys.TryGetValue(code.Value, out var key))
+            // VKeyCode is the macOS virtual key code; NativeCode is only a fallback. -1 (or missing) means "unused".
+            var vk = J.Int(item["VKeyCode"]) ?? -1;
+            var native = J.Int(item["NativeCode"]) ?? -1;
+            var code = vk != -1 ? vk : native;
+            if (code == -1) continue;
+
+            if (!StreamDockMapping.VirtualKeys.TryGetValue(code, out var key))
             {
-                return Unknown(source, $"El código de tecla {(code?.ToString(CultureInfo.InvariantCulture) ?? "(falta)")} no tiene equivalente.");
+                return Unknown(source, $"El código de tecla {code.ToString(CultureInfo.InvariantCulture)} no tiene equivalente.");
             }
 
             var parts = new List<string>();
@@ -195,7 +198,7 @@ internal sealed class StreamDockActionConverter(ConversionContext ctx)
             steps.Add(new HotkeyAction { Keys = string.Join('+', parts) });
         }
 
-        if (steps.Count == 0) return Unknown(source, "El atajo no tiene teclas.");
+        if (steps.Count == 0) return new Conversion(null, ActionStatus.Ignored, "Atajo vacío.");
         return steps.Count == 1
             ? new Conversion(steps[0], ActionStatus.Converted, "Convertida a hotkey (sensible).")
             : new Conversion(new SequenceAction { Steps = steps, OnError = "stop" }, ActionStatus.Converted, "Varios atajos convertidos a una secuencia (sensible).");

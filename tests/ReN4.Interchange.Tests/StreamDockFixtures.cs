@@ -58,7 +58,17 @@ internal static class Sd
         File.WriteAllBytes(Path.Combine(dir, "Images", name), bytes ?? Samples.Png);
 
     public static string Hotkey(int code, bool cmd = false, bool shift = false, bool ctrl = false, bool option = false) =>
-        $$"""{ "KeyCmd": {{cmd.ToString().ToLowerInvariant()}}, "KeyCtrl": {{ctrl.ToString().ToLowerInvariant()}}, "KeyOption": {{option.ToString().ToLowerInvariant()}}, "KeyShift": {{shift.ToString().ToLowerInvariant()}}, "NativeCode": {{code}}, "VKeyCode": 0, "QTKeyCode": 0 }""";
+        $$"""{ "KeyCmd": {{cmd.ToString().ToLowerInvariant()}}, "KeyCtrl": {{ctrl.ToString().ToLowerInvariant()}}, "KeyOption": {{option.ToString().ToLowerInvariant()}}, "KeyShift": {{shift.ToString().ToLowerInvariant()}}, "NativeCode": -1, "VKeyCode": {{code}}, "QTKeyCode": -1, "KeyModifiers": 65536 }""";
+
+    public static string Hotkey(int vkey, int native) =>
+        $$"""{ "KeyCmd": false, "KeyCtrl": false, "KeyOption": false, "KeyShift": false, "NativeCode": {{native}}, "VKeyCode": {{vkey}}, "QTKeyCode": -1, "KeyModifiers": 65536 }""";
+
+    public static string EmptyHotkey() => Hotkey(-1, -1);
+
+    /// <summary>One key action per coordinate, each with a distinct title so tests can tell where it went.</summary>
+    public static string Grid(int columns, int rows) =>
+        Actions(Enumerable.Range(0, rows).SelectMany(y => Enumerable.Range(0, columns)
+            .Select(x => ($"{x},{y}", Act("system.website", """{ "path": "https://example.org" }""", title: $"K{x}-{y}")))).ToArray());
 }
 
 internal sealed class SdRun : IDisposable
@@ -71,9 +81,9 @@ internal sealed class SdRun : IDisposable
     public DiskProfileFileStore Store => new(_target.Path);
     public StreamDockImportResult Result { get; private set; } = null!;
 
-    public async Task<StreamDockImportResult> ImportAsync(string? path = null)
+    public async Task<StreamDockImportResult> ImportAsync(string? path = null, StreamDockImportOptions? options = null)
     {
-        Result = await StreamDockImporter.ImportAsync(path ?? Source, Store);
+        Result = await StreamDockImporter.ImportAsync(path ?? Source, Store, options);
         return Result;
     }
 
