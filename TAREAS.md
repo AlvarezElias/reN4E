@@ -16,7 +16,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T03 | `ReN4.Rendering`: imágenes de teclas y GIF | Sonnet · medium | — | integrada |
 | T04 | `ReN4.Platform.MacOS`: acciones del sistema | Sonnet · **high** | — | integrada |
 | T05 | `ReN4.Engine`: motor de ejecución | Sonnet · **high** | T01–T04 | en curso |
-| T06 | `ReN4.Host`: API local segura y CLI | Sonnet · medium | T01, T02 | en curso |
+| T06 | `ReN4.Host`: API local segura y CLI | Sonnet · medium | T01, T02 | integrada |
 | T07 | Importar y exportar: `.ren4` y StreamDock | Sonnet · medium | T01 | integrada |
 | T07b | Importador de StreamDock: atajos y rejillas de otros equipos | Sonnet · medium | T07 | integrada |
 | T08 | `ReN4.Web`: editor Blazor | Sonnet · medium | T01, T06 | pendiente |
@@ -41,6 +41,10 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08–T09.
   - Acciones: 849 convertidas (antes 244), 48 con aviso, 450 no soportadas y 48 ignoradas. Los 63 perfiles cargan sin errores.
   - Lo que queda son sobre todo complementos y acciones del sistema sin equivalente.
   - `profile.rotate`: 65 de 94 no tienen `ProfileUUID` (¿"siguiente perfil"? reN4 no tiene esa acción) y 29 apuntan a perfiles que no están en el respaldo. Para T10. |
+| 2026-12-03 | T06 integrada (`266701b`): 177 tests. En total, 870 tests pasan. Prueba manual del coordinador: `validate` responde; `run` escucha solo en 127.0.0.1; responde 421, 401 y 403 donde corresponde; crea `host.json` con permisos `0600` y lo borra al salir. Para conectar el motor: `HostOptions.RuntimeFactory`. Pendientes menores:
+  - `ren4 approve` escribe directo en SQLite: si `run` está activo, el motor no se entera hasta recargar. Debería pasar por la API.
+  - El JSON escapa tildes (`\u00F3`). Es válido, pero conviene un codificador más relajado para el editor.
+  - `style-src 'unsafe-inline'`: revisar en T08. |
 
 ---
 
