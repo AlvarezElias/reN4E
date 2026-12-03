@@ -1,6 +1,8 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.Http.Features;
+using ReN4.Core.Json;
 using ReN4.Core.Validation;
 
 namespace ReN4.Host.Api;
@@ -13,7 +15,24 @@ internal static class ApiHelpers
     {
         context.Response.StatusCode = status;
         context.Response.ContentType = "application/json; charset=utf-8";
-        return context.Response.Body.WriteAsync(JsonSerializer.SerializeToUtf8Bytes(value, typeInfo), context.RequestAborted).AsTask();
+        return context.Response.Body.WriteAsync(Serialize(value, typeInfo), context.RequestAborted).AsTask();
+    }
+
+    private static readonly JsonWriterOptions ReadableWriter = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    /// <summary>
+    /// Accents and emoji go out as written, not as \u escapes. Safe because the API always answers
+    /// <c>application/json</c> with <c>nosniff</c>: a browser never treats it as HTML.
+    /// </summary>
+    public static byte[] Serialize<T>(T value, JsonTypeInfo<T> typeInfo)
+    {
+        using var buffer = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(buffer, ReadableWriter))
+        {
+            JsonSerializer.Serialize(writer, value, typeInfo);
+        }
+
+        return ReadableJson.RestoreEmoji(buffer.GetBuffer().AsSpan(0, (int)buffer.Length));
     }
 
     public static Task ErrorAsync(HttpContext context, int status, string message, IReadOnlyList<ValidationIssue>? issues = null) =>
