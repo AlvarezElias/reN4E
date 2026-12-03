@@ -32,7 +32,12 @@ internal sealed class EngineRuntime : IDeckRuntime, IAsyncDisposable
         return new EngineRuntime(frontmost, engine);
     }
 
-    public Task<RuntimeCommandResult> StartAsync(CancellationToken cancellationToken) => _engine.StartAsync(cancellationToken);
+    public async Task<RuntimeCommandResult> StartAsync(CancellationToken cancellationToken)
+    {
+        // The engine reads the current app when it starts, so polling must already be running.
+        await _frontmost.StartAsync(cancellationToken).ConfigureAwait(false);
+        return await _engine.StartAsync(cancellationToken).ConfigureAwait(false);
+    }
 
     public event Action<RuntimeEvent>? EventRaised
     {
