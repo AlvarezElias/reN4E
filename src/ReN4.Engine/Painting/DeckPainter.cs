@@ -140,10 +140,22 @@ internal sealed class DeckPainter
             return;
         }
 
+        ShowOverlay(surface, framed, duration);
+    }
+
+    /// <summary>Shows <paramref name="jpeg"/> on a surface for a while, then restores what it showed. Showing another
+    /// overlay before that restarts the wait, so a turning knob keeps its level on screen.</summary>
+    public void ShowOverlay(Surface surface, byte[] jpeg, TimeSpan duration)
+    {
+        if (!_shown.ContainsKey(surface))
+        {
+            return;
+        }
+
         ClearOverlay(surface);
         _gifs.Pause(surface);
         _overlays[surface] = _time.CreateTimer(_ => _onOverlayElapsed(surface), null, duration, Timeout.InfiniteTimeSpan);
-        Send([new DeckImage(surface.Kind, surface.Index, framed)]);
+        Send([new DeckImage(surface.Kind, surface.Index, jpeg)]);
     }
 
     /// <summary>Removes the frame and draws the surface as it was.</summary>

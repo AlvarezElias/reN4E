@@ -26,6 +26,7 @@ internal sealed class ArtBuilder(DeckGeometry geometry, IProfileFileStore files)
     private const int MaxCachedArts = 160;
     private const int DefaultMaxFps = 15;
     private static readonly RgbColor WarningBackground = new(0x7F, 0x1D, 0x1D);
+    private static readonly RgbColor LevelBackground = new(0x1E, 0x3A, 0x5F);
 
     private readonly Dictionary<string, SurfaceArt> _arts = [];
     private readonly Dictionary<(string Profile, string Path), byte[]?> _assets = [];
@@ -51,7 +52,8 @@ internal sealed class ArtBuilder(DeckGeometry geometry, IProfileFileStore files)
     public Task<SurfaceArt> BuildKeyAsync(ActiveView? view, KeySpec? spec, CancellationToken ct) =>
         BuildAsync(DeckSurfaceKind.Key, view, spec?.Title, spec?.Icon, spec?.Style, ct);
 
-    /// <summary>A strip zone shows the title and icon of the knob below it: zones themselves only carry a tap action.</summary>
+    /// <summary>A strip zone shows the title and icon of the knob below it: zones themselves only carry a tap action,
+    /// and a zone without one does what pressing that knob does.</summary>
     public Task<SurfaceArt> BuildZoneAsync(ActiveView? view, KnobSpec? knob, CancellationToken ct) =>
         BuildAsync(DeckSurfaceKind.Zone, view, knob?.Title, knob?.Icon, null, ct);
 
@@ -218,6 +220,19 @@ internal sealed class ArtBuilder(DeckGeometry geometry, IProfileFileStore files)
         return rendered.IsSuccess
             ? new StaticArt(key, rendered.Value!.Jpeg)
             : Warning(key, request, "Icono no válido");
+    }
+
+    /// <summary>A plain screen such as "Volumen 42 %", shown for a moment while a knob turns.</summary>
+    public byte[]? BuildLevel(DeckSurfaceKind kind, string label, int? percent, bool muted)
+    {
+        var value = muted ? "Silencio" : percent is { } p ? $"{p} %" : "—";
+        var request = MakeRequest(kind, null, null) with
+        {
+            Background = RenderBackground.Solid(LevelBackground),
+            Title = new TitleSpec { Text = label + "\n" + value, Color = RgbColor.White, Size = 22, Position = TitlePosition.Middle },
+        };
+        var rendered = KeyRenderer.Render(request);
+        return rendered.IsSuccess ? rendered.Value!.Jpeg : null;
     }
 
     /// <summary>A dark red key that says what is wrong, so a bad icon is noticed without opening the editor.</summary>

@@ -52,6 +52,15 @@ internal interface IEngineOps
 
     Task<RuntimeCommandResult> SwitchProfileAsync(string profileId, CancellationToken cancellationToken);
 
+    /// <summary>Activates the profile <paramref name="delta"/> places away, in id order, wrapping around.</summary>
+    Task<RuntimeCommandResult> CycleProfileAsync(int delta, CancellationToken cancellationToken);
+
+    /// <summary>The deck brightness (0-100) after the last change.</summary>
+    int Brightness { get; }
+
+    /// <summary>Shows a level (volume or brightness) on the screen of <paramref name="control"/> for a moment.</summary>
+    void ShowLevel(string control, string label, int? percent, bool muted);
+
     Task<RuntimeCommandResult> ChangeBrightnessAsync(int? step, int? value, CancellationToken cancellationToken);
 
     void Flash(string control, FlashKind kind);

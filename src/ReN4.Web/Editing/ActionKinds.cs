@@ -32,6 +32,8 @@ public static class ActionKinds
         new(ActionTypes.PageNext, "Página siguiente", Navigation, "Avanza una página, y vuelve a la primera después de la última.", () => new PageNextAction()),
         new(ActionTypes.PagePrevious, "Página anterior", Navigation, "Retrocede una página.", () => new PagePreviousAction()),
         new(ActionTypes.ProfileSwitch, "Cambiar de perfil", Navigation, "Activa otro perfil en el equipo.", () => new ProfileSwitchAction()),
+        new(ActionTypes.ProfileNext, "Perfil siguiente", Navigation, "Activa el perfil siguiente y, después del último, vuelve al primero.", () => new ProfileNextAction()),
+        new(ActionTypes.ProfilePrevious, "Perfil anterior", Navigation, "Activa el perfil anterior y, antes del primero, salta al último.", () => new ProfilePreviousAction()),
         new(ActionTypes.Sequence, "Secuencia (multiacción)", Flows, "Ejecuta varias acciones una detrás de otra.", () => new SequenceAction { Steps = [] }),
         new(ActionTypes.Delay, "Espera", Flows, "Pausa antes del siguiente paso de una secuencia.", () => new DelayAction { Milliseconds = 500 }),
         new(ActionTypes.ShortcutRun, "Atajo de Apple", Automation, "Ejecuta un atajo de la app Atajos de macOS.", () => new ShortcutRunAction()),

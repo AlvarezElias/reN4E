@@ -30,6 +30,9 @@ public sealed record DeckEngineOptions
 
     public TimeSpan FrameDuration { get; init; } = TimeSpan.FromSeconds(1);
 
+    /// <summary>How long a volume or brightness level stays on screen after the last change.</summary>
+    public TimeSpan LevelDuration { get; init; } = TimeSpan.FromSeconds(1.5);
+
     public int MaxParallelActions { get; init; } = 4;
 
     /// <summary>Most times an action is repeated for merged knob clicks (volume and brightness scale instead).</summary>

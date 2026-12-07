@@ -357,20 +357,31 @@ internal sealed class InputRouter : IDisposable
         var id = (index + 1).ToString();
         var control = "strip/zones/" + id;
         _emit(new ControlInputEvent { At = _time.GetUtcNow(), Control = control, Input = ControlInput.Tap });
-        if (view?.Page.Strip?.Zones?.GetValueOrDefault(id)?.OnTap is { } tap)
+        if (view is null)
         {
-            _submit(new ActionRequest
-            {
-                BusyKey = control,
-                Control = control,
-                UserId = view.UserId,
-                ProfileId = view.ProfileId,
-                Pointer = $"/pages/{view.PageIndex}/strip/zones/{id}/onTap",
-                Trigger = "tap",
-                Action = tap,
-                Variables = view.Variables,
-            });
+            return;
         }
+
+        // The zone shows the knob below it, so a zone without its own action does what pressing that knob does.
+        var (action, pointer) = view.Page.Strip?.Zones?.GetValueOrDefault(id)?.OnTap is { } tap
+            ? (tap, $"/pages/{view.PageIndex}/strip/zones/{id}/onTap")
+            : (view.Page.Knobs?.GetValueOrDefault(id)?.OnPress, $"/pages/{view.PageIndex}/knobs/{id}/onPress");
+        if (action is null)
+        {
+            return;
+        }
+
+        _submit(new ActionRequest
+        {
+            BusyKey = control,
+            Control = control,
+            UserId = view.UserId,
+            ProfileId = view.ProfileId,
+            Pointer = pointer,
+            Trigger = "tap",
+            Action = action,
+            Variables = view.Variables,
+        });
     }
 
     private void HandleSwipe(bool left)

@@ -354,7 +354,7 @@ public static class ProfileValidator
                 case AppleScriptAction s:
                     Required(s.Script, path + "/script");
                     break;
-                case PageNextAction or PagePreviousAction:
+                case PageNextAction or PagePreviousAction or ProfileNextAction or ProfilePreviousAction:
                     break;
             }
         }

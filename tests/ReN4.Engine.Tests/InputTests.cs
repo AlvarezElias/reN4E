@@ -219,6 +219,53 @@ public class InputTests
     }
 
     [Fact]
+    public async Task Strip_zone_without_its_own_action_does_what_the_knob_below_does()
+    {
+        await using var h = await StartWithAsync(J.Simple("dev", J.Key("1,1", J.OnPress(J.Media())),
+            knobs: J.Knob(3, J.OnPress(J.Media("playpause")))));
+
+        h.Deck.Tap(2);
+        await h.IdleAsync();
+
+        Assert.Equal(["media:PlayPause"], h.Calls.Lines);
+        Assert.Contains(h.Runs, r => r.ActionPointer == "/pages/0/knobs/3/onPress");
+    }
+
+    [Fact]
+    public async Task Zone_with_its_own_action_does_not_run_the_knob_press()
+    {
+        await using var h = await StartWithAsync(J.Simple("dev", J.Key("1,1", J.OnPress(J.Media())),
+            knobs: J.Knob(2, J.OnPress(J.Media("playpause"))),
+            strip: "\"zones\": { \"2\": { \"onTap\": " + J.Media("next") + " } }"));
+
+        h.Deck.Tap(1);
+        await h.IdleAsync();
+
+        Assert.Equal(["media:Next"], h.Calls.Lines);
+    }
+
+    [Fact]
+    public async Task Turning_a_volume_knob_shows_the_level_above_it_and_then_restores_the_zone()
+    {
+        await using var h = await StartWithAsync(J.Simple("dev", J.Key("1,1", J.OnPress(J.Media())),
+            knobs: J.Knob(1, "\"title\": \"Volumen\", \"onRotateRight\": " + J.Volume(2))));
+        var before = h.Deck.ZoneImage(0);
+        var draws = h.Deck.ZoneDraws(0);
+
+        h.Deck.RotateRight(0, 1);
+        await h.AdvanceAsync(60);
+        await h.IdleAsync();
+
+        Assert.Equal(draws + 1, h.Deck.ZoneDraws(0));
+        Assert.NotEqual(before, h.Deck.ZoneImage(0));
+
+        await h.AdvanceAsync(1500);
+        await h.IdleAsync();
+
+        Assert.Equal(before, h.Deck.ZoneImage(0));
+    }
+
+    [Fact]
     public async Task Swipes_run_the_strip_actions()
     {
         await using var h = await StartWithAsync(J.Simple("dev", J.Key("1,1", J.OnPress(J.Media())),

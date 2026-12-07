@@ -120,6 +120,32 @@ public class NavigationTests
     }
 
     [Fact]
+    public async Task Next_and_previous_profile_cycle_through_profiles_in_id_order()
+    {
+        await using var h = new EngineHarness();
+        var keys = J.Key("1,1", J.OnPress(J.Act("profile.next"))) + ", " + J.Key("1,2", J.OnPress(J.Act("profile.previous")));
+        h.WriteProfile("a", J.Simple("a", keys));
+        h.WriteProfile("b", J.Simple("b", keys));
+        h.WriteProfile("c", J.Simple("c", keys));
+        await h.StartAsync();
+        Assert.Equal("a", h.Engine.GetStatus().ActiveProfileId);
+
+        h.Deck.Press(0);
+        await h.IdleAsync();
+        Assert.Equal("b", h.Engine.GetStatus().ActiveProfileId);
+
+        h.Deck.Press(1);
+        await h.IdleAsync();
+        h.Deck.Press(1);
+        await h.IdleAsync();
+        Assert.Equal("c", h.Engine.GetStatus().ActiveProfileId);
+
+        h.Deck.Press(0);
+        await h.IdleAsync();
+        Assert.Equal("a", h.Engine.GetStatus().ActiveProfileId);
+    }
+
+    [Fact]
     public async Task Activate_command_picks_profile_and_page_and_rejects_unknown_ones()
     {
         await using var h = new EngineHarness();

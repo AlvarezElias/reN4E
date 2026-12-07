@@ -124,6 +124,12 @@
         case PagePreviousAction:
             <p class="help">Retrocede a la página anterior y, desde la primera, salta a la última.</p>
             break;
+        case ProfileNextAction:
+            <p class="help">Activa el perfil siguiente, en el orden de sus ids. Después del último vuelve al primero.</p>
+            break;
+        case ProfilePreviousAction:
+            <p class="help">Activa el perfil anterior, en el orden de sus ids. Antes del primero salta al último.</p>
+            break;
         case ProfileSwitchAction a:
             <SelectField Label="Perfil" Value="@a.Profile" Path="@P("profile")" Placeholder="Elige un perfil…"
                          Options="@(Ctx.App.Profiles.Select(p => (p.Id, p.Name)).ToList())"

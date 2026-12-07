@@ -21,6 +21,8 @@ public static class ActionTypes
     public const string PageNext = "page.next";
     public const string PagePrevious = "page.previous";
     public const string ProfileSwitch = "profile.switch";
+    public const string ProfileNext = "profile.next";
+    public const string ProfilePrevious = "profile.previous";
     public const string Sequence = "sequence";
     public const string Delay = "delay";
     public const string ShortcutRun = "shortcut.run";
@@ -44,6 +46,8 @@ public static class ActionTypes
         [PageNext] = typeof(PageNextAction),
         [PagePrevious] = typeof(PagePreviousAction),
         [ProfileSwitch] = typeof(ProfileSwitchAction),
+        [ProfileNext] = typeof(ProfileNextAction),
+        [ProfilePrevious] = typeof(ProfilePreviousAction),
         [Sequence] = typeof(SequenceAction),
         [Delay] = typeof(DelayAction),
         [ShortcutRun] = typeof(ShortcutRunAction),
@@ -189,6 +193,17 @@ public sealed record ProfileSwitchAction : ProfileAction
 {
     public override string Type => ActionTypes.ProfileSwitch;
     public string? Profile { get; init; }
+}
+
+/// <summary>Activates the next profile, in the order of their ids, wrapping around after the last.</summary>
+public sealed record ProfileNextAction : ProfileAction
+{
+    public override string Type => ActionTypes.ProfileNext;
+}
+
+public sealed record ProfilePreviousAction : ProfileAction
+{
+    public override string Type => ActionTypes.ProfilePrevious;
 }
 
 public sealed record SequenceAction : ProfileAction

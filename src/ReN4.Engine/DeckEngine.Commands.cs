@@ -153,6 +153,27 @@ public sealed partial class DeckEngine
     Task<RuntimeCommandResult> IEngineOps.SwitchProfileAsync(string profileId, CancellationToken cancellationToken) =>
         CommandAsync(() => ActivateCoreAsync(profileId, null), cancellationToken);
 
+    Task<RuntimeCommandResult> IEngineOps.CycleProfileAsync(int delta, CancellationToken cancellationToken) =>
+        CommandAsync(() =>
+        {
+            var usable = _loaded.Keys.Where(IsUsable).Order(StringComparer.Ordinal).ToList();
+            if (usable.Count == 0)
+            {
+                return Task.FromResult(RuntimeCommandResult.Fail("No hay perfiles que se puedan activar."));
+            }
+
+            var current = Volatile.Read(ref _view)?.ProfileId;
+            var index = current is null ? -1 : usable.IndexOf(current);
+            var next = index < 0
+                ? (delta >= 0 ? 0 : usable.Count - 1)
+                : ((index + delta) % usable.Count + usable.Count) % usable.Count;
+            return usable[next] == current
+                ? Task.FromResult(RuntimeCommandResult.Success)
+                : ActivateCoreAsync(usable[next], null);
+        }, cancellationToken);
+
+    int IEngineOps.Brightness => Volatile.Read(ref _brightness);
+
     Task<RuntimeCommandResult> IEngineOps.ChangeBrightnessAsync(int? step, int? value, CancellationToken cancellationToken) =>
         CommandAsync(() => Task.FromResult(ApplyBrightness(value ?? Math.Clamp(_brightness + (step ?? 0), 0, 100))), cancellationToken);
 

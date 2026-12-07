@@ -241,8 +241,34 @@ public sealed partial class DeckEngine
         });
     }
 
+    void IEngineOps.ShowLevel(string control, string label, int? percent, bool muted)
+    {
+        var geometry = Volatile.Read(ref _geometry);
+        if (geometry is null || SurfaceFor(control, geometry) is not { } surface)
+        {
+            return;
+        }
+
+        SpawnState(() =>
+        {
+            if (_painter is { } painter && painter.Art.BuildLevel(surface.Kind, label, percent, muted) is { } jpeg)
+            {
+                painter.ShowOverlay(surface, jpeg, _options.LevelDuration);
+            }
+
+            return Task.CompletedTask;
+        });
+    }
+
+    /// <summary>The screen that shows a control: a key's own, or for a knob the strip zone above it.</summary>
     private static Surface? SurfaceFor(string control, DeckGeometry geometry)
     {
+        if (control.StartsWith("knobs/", StringComparison.Ordinal)
+            && int.TryParse(control["knobs/".Length..], out var knob) && knob >= 1 && knob <= geometry.Zones)
+        {
+            return new Surface(DeckSurfaceKind.Zone, knob - 1);
+        }
+
         if (control.StartsWith("keys/", StringComparison.Ordinal) && geometry.KeyIndex(control["keys/".Length..]) is { } key)
         {
             return new Surface(DeckSurfaceKind.Key, key);

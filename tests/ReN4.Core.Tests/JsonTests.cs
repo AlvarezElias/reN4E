@@ -25,6 +25,8 @@ public class JsonTests
         """{ "type": "page.next" }""",
         """{ "type": "page.previous" }""",
         """{ "type": "profile.switch", "profile": "otro" }""",
+        """{ "type": "profile.next" }""",
+        """{ "type": "profile.previous" }""",
         """{ "type": "sequence", "onError": "continue", "steps": [ { "type": "delay", "milliseconds": 10 }, { "type": "page.next" } ] }""",
         """{ "type": "delay", "milliseconds": 500 }""",
         """{ "type": "shortcut.run", "name": "Mi atajo" }""",

@@ -31,6 +31,8 @@ namespace ReN4.Core.Json;
 [JsonSerializable(typeof(PageNextAction))]
 [JsonSerializable(typeof(PagePreviousAction))]
 [JsonSerializable(typeof(ProfileSwitchAction))]
+[JsonSerializable(typeof(ProfileNextAction))]
+[JsonSerializable(typeof(ProfilePreviousAction))]
 [JsonSerializable(typeof(SequenceAction))]
 [JsonSerializable(typeof(DelayAction))]
 [JsonSerializable(typeof(ShortcutRunAction))]

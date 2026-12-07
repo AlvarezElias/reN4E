@@ -171,6 +171,8 @@
         { "$ref": "#/$defs/action-page.next" },
         { "$ref": "#/$defs/action-page.previous" },
         { "$ref": "#/$defs/action-profile.switch" },
+        { "$ref": "#/$defs/action-profile.next" },
+        { "$ref": "#/$defs/action-profile.previous" },
         { "$ref": "#/$defs/action-sequence" },
         { "$ref": "#/$defs/action-delay" },
         { "$ref": "#/$defs/action-shortcut.run" },
@@ -330,6 +332,20 @@
         "type": { "const": "profile.switch" },
         "profile": { "$ref": "#/$defs/id", "description": "Id del perfil de destino." }
       },
+      "additionalProperties": false
+    },
+    "action-profile.next": {
+      "type": "object",
+      "description": "Activa el perfil siguiente, en el orden de sus ids; después del último vuelve al primero.",
+      "required": ["type"],
+      "properties": { "type": { "const": "profile.next" } },
+      "additionalProperties": false
+    },
+    "action-profile.previous": {
+      "type": "object",
+      "description": "Activa el perfil anterior, en el orden de sus ids; antes del primero va al último.",
+      "required": ["type"],
+      "properties": { "type": { "const": "profile.previous" } },
       "additionalProperties": false
     },
     "action-sequence": {

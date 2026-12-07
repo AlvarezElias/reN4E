@@ -207,7 +207,8 @@ internal sealed class StreamDockActionConverter(ConversionContext ctx)
     private Conversion ProfileRotate(JsonObject source, JsonObject settings)
     {
         var target = J.Str(settings["ProfileUUID"]);
-        if (target is null) return Unknown(source, "No indica a qué perfil cambiar.");
+        // Without a target, StreamDock's "rotate" steps through the profiles.
+        if (target is null) return new Conversion(new ProfileNextAction(), ActionStatus.Converted, "Convertida a perfil siguiente.");
 
         var key = target.EndsWith(".sdProfile", StringComparison.OrdinalIgnoreCase) ? target[..^".sdProfile".Length] : target;
         return ctx.ImportedProfiles.TryGetValue(key, out var id)
