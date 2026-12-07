@@ -50,6 +50,15 @@ else
                 <span class="save-state @(state.IsDirty ? "dirty" : "clean")" role="status">
                     @(Session.Saving ? "Guardando…" : state.IsDirty ? "Cambios sin guardar" : "Guardado")
                 </span>
+                @if (App.Live.IsShowing(Id, null))
+                {
+                    <span class="badge ok">Activo en el equipo</span>
+                }
+                else
+                {
+                    <button class="btn small" disabled="@(state.Issues.Errors > 0)" @onclick="Activate"
+                            title="@(state.Issues.Errors > 0 ? "Corrige los errores para activarlo" : "Mostrar este perfil en el N4E")">Activar en el equipo</button>
+                }
                 <span class="spacer"></span>
                 <button class="btn" disabled="@(!state.CanUndo)" @onclick="Undo" title="Deshacer (Ctrl/Cmd+Z)">Deshacer</button>
                 <button class="btn" disabled="@(!state.CanRedo)" @onclick="Redo" title="Rehacer (Ctrl/Cmd+Mayús+Z)">Rehacer</button>
@@ -89,10 +98,6 @@ else
                     <DeckView />
                     <p class="help center">
                         Presiona una tecla del equipo y se resaltará aquí. @(App.Live.IsShowing(Id, null) ? "Este perfil está activo en el equipo." : "")
-                        @if (!App.Live.IsShowing(Id, null))
-                        {
-                            <button type="button" class="link" @onclick="Activate">Activarlo en el equipo</button>
-                        }
                     </p>
                 </section>
 
