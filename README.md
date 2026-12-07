@@ -50,6 +50,8 @@ dotnet test ReN4.slnx --no-build
 
 > En la máquina de desarrollo los paquetes se restauran desde la caché local: `dotnet restore ReN4.slnx --source ~/.nuget/packages`.
 
+Ramas: `main` tiene la última versión probada; el trabajo en curso se integra en `develop` y pasa a `main` cuando se verifica.
+
 ## Ejecutar desde el código
 
 Después de compilar, el programa queda en `src/ReN4.Host/bin/Debug/net11.0/ren4.dll`.
