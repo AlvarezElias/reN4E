@@ -125,7 +125,9 @@ public sealed class Keyboard : IKeyboard
     }
 
     internal const string AccessibilityMessage =
-        "Falta el permiso de Accesibilidad. Actívalo en Ajustes del Sistema > Privacidad y seguridad > Accesibilidad para la app que ejecuta ren4.";
+        "Falta el permiso de Accesibilidad de macOS. En Ajustes del Sistema > Privacidad y seguridad > " +
+        "\"Device Control and Data Access\" (\"Accesibilidad\" en macOS anteriores), activa la app desde la que ejecutas ren4 " +
+        "y después vuelve a arrancar ren4.";
 
     private void PressKey(ushort keyCode)
     {

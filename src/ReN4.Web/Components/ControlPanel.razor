@@ -60,7 +60,8 @@
             <p class="help">En una perilla, la acción de girar se repite en cada clic de giro.</p>
             break;
         case ControlKind.Zone:
-            <p class="help">Una zona solo avisa cuando la sueltas. Su título e imagen son los de la <button type="button" class="link" @onclick="() => Ctx.State.Select(ControlRef.Knob(int.Parse(control.Id)))">perilla @control.Id</button>@(knob?.Title is { } t ? $" (\"{t}\")" : "").</p>
+            <p class="help">Una zona solo avisa cuando la sueltas. Su título e imagen son los de la <button type="button" class="link" @onclick="() => Ctx.State.Select(ControlRef.Knob(int.Parse(control.Id)))">perilla @control.Id</button>@(knob?.Title is { } t ? $" (\"{t}\")" : "").
+                Si la zona no tiene acción propia, tocarla hace lo mismo que presionar esa perilla. Al girar una perilla de volumen o brillo, la zona muestra el nivel por un momento.</p>
             <div class="slots">
                 <h3>Acciones</h3>
                 @foreach (var slot in control.Slots)
