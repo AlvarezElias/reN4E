@@ -195,6 +195,9 @@ Ejemplo del formato propuesto:
 
 - Las teclas usan `fila,columna` y empiezan en `1,1`. **Es distinto del formato oficial**, que según FreeDock usa `columna,fila` desde cero. El importador hace la conversión.
 - Cada perilla tiene `onRotateLeft`, `onRotateRight` y `onPress`. Las zonas de la franja usan `onTap`, porque el equipo solo avisa al soltar.
+- Cada zona de la franja **muestra el título y la imagen de la perilla de abajo**. Si la zona no tiene `onTap`, tocarla hace lo mismo que presionar esa perilla, así lo que se ve y lo que se toca coinciden.
+- Al girar una perilla de volumen o brillo (o al silenciar), la zona de arriba muestra el nivel durante 1,5 s y luego vuelve a lo de siempre.
+- `profile.next` y `profile.previous` recorren los perfiles en el orden de sus ids, y dan la vuelta al llegar al final.
 - El esquema completo está en [schemas/profile.v1.json](../schemas/profile.v1.json) y hay perfiles de ejemplo en [examples/profiles](../examples/profiles).
 - Las rutas a imágenes son relativas y no pueden salir del perfil.
 - `schemaVersion` permite migrar con copia previa. Una versión más nueva se rechaza sin modificarla.

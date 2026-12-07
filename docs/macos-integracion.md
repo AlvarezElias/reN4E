@@ -191,6 +191,8 @@ dotnet test tests/ReN4.Platform.MacOS.Tests --filter "FullyQualifiedName~Frontmo
 - **Automatización de Terminal:** no comprobable aquí (Terminal cerrada). La primera vez que se use "comando en Terminal" macOS preguntará.
 - No se intentó conceder ningún permiso ni abrir los ajustes.
 
+**Nombre en Ajustes.** En macOS 27 el permiso de Accesibilidad aparece en **Privacidad y seguridad → Device Control and Data Access**; en versiones anteriores, en **Privacidad y seguridad → Accesibilidad**. No es la sección **Accesibilidad** de la barra lateral (zoom, VoiceOver). Comprobado con el usuario el 2026-12-07: tras activar Terminal hubo que reiniciar `ren4` para que `AXIsProcessTrusted` diera verdadero; hasta entonces los atajos seguían fallando.
+
 Para el empaquetado (T09): el permiso se concede a la app que ejecuta reN4. Con `ren4.app` firmada será esa app; con `dotnet ren4.dll` desde una terminal, la terminal. `PermissionsReport` lo explica en ambos casos.
 
 ## 6. Pruebas

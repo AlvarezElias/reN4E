@@ -80,7 +80,7 @@ El importador usa una **tabla de mapeo por `DeviceModel`** (coordenada y control
 |---|---|---|---|
 | `system.website` | 189 | `path`, `openInBrowser` | `url.open`. 35 de las 189 no empiezan con `http`: esquema propio, así que es sensible |
 | `system.hotkey` | 170 | `Hotkeys[]`: siempre **3 casillas**. Cada una tiene `KeyCmd`, `KeyCtrl`, `KeyOption`, `KeyShift`, `VKeyCode`, `NativeCode`, `QTKeyCode` y `KeyModifiers` | `hotkey` con la tecla de **`VKeyCode`**, que es el código virtual de macOS. `NativeCode` y `QTKeyCode` valen −1 en toda la copia, y `KeyModifiers` siempre vale 65536, así que se ignoran. Una casilla con todos los códigos en −1 está **vacía**: se salta en silencio. Si hay más de una casilla usada, se arma una `sequence`; si no hay ninguna, la acción se ignora |
-| `profile.rotate` | 94 | `ProfileUUID`, `DeviceUUID` | `profile.switch` al perfil importado. Si no se importó, informar |
+| `profile.rotate` | 94 | `ProfileUUID`, `DeviceUUID` | `profile.switch` al perfil importado. Si no se importó, informar. Sin `ProfileUUID`: `profile.next` |
 | `page.change` | 64 | `{}` | `page.next`. En una perilla: `onRotateRight` = `page.next` y `onRotateLeft` = `page.previous` |
 | `multiactions.routine` | 57 | `enablingCycle`; las acciones van en `Actions[]`, con `MultiActionDelays` | `sequence` con `delay` entre pasos |
 | `system.open` | 23 | `path` (14 son `.app`) | `app.open` (con ruta) o `file.open` |

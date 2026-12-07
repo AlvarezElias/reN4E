@@ -39,7 +39,7 @@ Al terminar se muestra el **informe**: cuántos perfiles se crearon (y si se ren
 
 ### Editor de un perfil (`/perfil/{id}`)
 
-Arriba: volver, nombre, estado (**Guardado**, **Cambios sin guardar**, **Guardando…**), **Deshacer**, **Rehacer** y **Guardar**. Debajo, las páginas, la réplica del equipo y el panel de edición.
+Arriba: volver, nombre, estado (**Guardado**, **Cambios sin guardar**, **Guardando…**), **Activar en el equipo** (o la etiqueta **Activo en el equipo** si ya lo está; no se puede activar con errores), **Deshacer**, **Rehacer** y **Guardar**. Debajo, las páginas, la réplica del equipo y el panel de edición.
 
 **Páginas.** Pestañas con las páginas del perfil y `+` para agregar. La página activa se puede renombrar, mover a la izquierda o a la derecha, duplicar y borrar (con confirmación).
 
@@ -57,9 +57,9 @@ Arriba: volver, nombre, estado (**Guardado**, **Cambios sin guardar**, **Guardan
    - Acciones, según el control:
      - tecla: al presionar, al mantener, al soltar;
      - perilla: girar a la izquierda, girar a la derecha, presionar;
-     - zona: tocar;
+     - zona: tocar. La zona muestra el título y la imagen de la perilla de abajo; si no tiene acción propia, tocarla hace lo mismo que presionar esa perilla;
      - franja: deslizar a la izquierda y a la derecha.
-   - Cada acción tiene su propio formulario según el tipo: abrir app, dirección o archivo; ejecutar un programa o un comando en Terminal; atajo de teclado; escribir texto; multimedia; volumen; silencio; brillo del equipo; ir a una página, siguiente o anterior; cambiar de perfil; espera; atajo de Apple; AppleScript.
+   - Cada acción tiene su propio formulario según el tipo: abrir app, dirección o archivo; ejecutar un programa o un comando en Terminal; atajo de teclado; escribir texto; multimedia; volumen; silencio; brillo del equipo; ir a una página, siguiente o anterior; cambiar de perfil, perfil siguiente o anterior; espera; atajo de Apple; AppleScript.
    - **Secuencia**: lista de pasos que se agregan, quitan y reordenan; cada paso es una acción completa.
    - Si la acción es sensible se ve **"Requiere aprobación"**, con **Revisar y aprobar** y, si ya está aprobada, **Revocar**.
    - **Probar** ejecuta la acción en el momento con `test-action`, sin tocar el perfil guardado. Ojo: **de verdad hace lo que dice** (abre la app, escribe el texto). Una acción sensible sin aprobar no se ejecuta.

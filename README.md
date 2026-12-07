@@ -121,11 +121,15 @@ Desde aquí, los ejemplos usan `ren4` a secas.
 
    Si cambias una acción aprobada, vuelve a pedir aprobación.
 
-3. **Dar los permisos de macOS.** En **Ajustes del Sistema → Privacidad y seguridad**:
-   - **Accesibilidad**: atajos de teclado, escribir texto y teclas multimedia (play/pausa, siguiente, anterior). Sin este permiso esas acciones fallan.
-   - **Automatización → Terminal**: la acción "comando en Terminal". macOS lo pregunta la primera vez.
+3. **Dar los permisos de macOS.** Atajos de teclado, escribir texto y teclas multimedia (play/pausa, siguiente, anterior) necesitan que macOS deje a `ren4` controlar el teclado. Sin ese permiso fallan con "Falta el permiso de Accesibilidad".
 
-   macOS da el permiso **a la app desde la que arrancaste `ren4`**, no a `dotnet`. Si lo arrancas desde Terminal, activa Terminal; desde iTerm, iTerm; desde otra app (un editor o Claude), esa app. Después de conceder el permiso, cierra y vuelve a arrancar `ren4`.
+   1. Abre **Ajustes del Sistema → Privacidad y seguridad → Device Control and Data Access**. En macOS anteriores a la 27 esa sección se llama **Accesibilidad**. No es la sección **Accesibilidad** de la barra lateral de Ajustes: esa es para funciones como el zoom o VoiceOver.
+   2. Activa **la app desde la que arrancas `ren4`**, no `dotnet`: Terminal si lo arrancas desde Terminal, iTerm si es iTerm, etc. Si no aparece en la lista, agrégala con **+** (Terminal está en Aplicaciones → Utilidades).
+   3. **Cierra `ren4` con Ctrl+C y vuelve a arrancarlo.** macOS no aplica el permiso a un proceso que ya estaba corriendo.
+
+   Ojo: si arrancas `ren4` desde la terminal integrada de otra app (un editor, la app de Claude), macOS le pide el permiso a esa app.
+
+   La acción "comando en Terminal" necesita además **Automatización → Terminal**. macOS lo pregunta la primera vez.
 
    Por ahora `ren4 doctor` no revisa estos permisos: si una acción falla, el editor muestra el aviso y `logs/ren4.log` lo registra.
 
