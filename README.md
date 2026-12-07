@@ -5,19 +5,205 @@ Software libre para el **MiraBox N4E** en macOS, pensado para reemplazar la app 
 - perfiles en archivos JSON validados;
 - acciones ricas: apps, comandos con parámetros, atajos y multimedia;
 - GIF en las teclas;
-- importación y exportación;
+- importación y exportación (incluidos los perfiles de StreamDock);
 - un editor que se abre en el navegador.
 
-> Estado: **en construcción**. El protocolo del equipo está verificado; los módulos de la app se están construyendo (ver [TAREAS.md](TAREAS.md)).
+> Estado: **en construcción, pero ya se usa**. Con `ren4 run` el equipo funciona y el editor web permite crear, importar y probar perfiles. Falta el empaquetado como app instalable (ver [Instalación](#instalación)) y la verificación completa con el usuario ([TAREAS.md](TAREAS.md), T09 y T10).
+
+## Cómo funciona
+
+`ren4` es un programa local que hace dos cosas a la vez:
+
+1. **Maneja el N4E**: dibuja las teclas, escucha teclas, perillas y franja, y ejecuta las acciones.
+2. **Sirve el editor web** en `http://127.0.0.1:47821`. El editor se usa desde el navegador **del mismo Mac**: por seguridad, `ren4` solo escucha en `127.0.0.1` y pide una sesión que abre `ren4 open`. No se puede abrir desde otra computadora.
+
+Los perfiles se guardan en `~/Library/Application Support/reN4`.
+
+## Requisitos
+
+- Mac con Apple Silicon (probado en macOS 27).
+- [.NET SDK 11](https://dotnet.microsoft.com/download). Con Homebrew queda en `/opt/homebrew/bin/dotnet`.
+- MiraBox N4E (`6603:1007`). Sin el equipo se puede usar el editor con `--offline`.
+- **StreamDock cerrado**: el equipo lo puede usar un solo programa a la vez.
+
+## Compilar
+
+```bash
+git clone https://github.com/AlvarezElias/reN4E.git
+```
+
+```bash
+cd reN4E
+```
+
+```bash
+dotnet restore ReN4.slnx
+```
+
+```bash
+dotnet build ReN4.slnx --no-restore
+```
+
+```bash
+dotnet test ReN4.slnx --no-build
+```
+
+> En la máquina de desarrollo los paquetes se restauran desde la caché local: `dotnet restore ReN4.slnx --source ~/.nuget/packages`.
+
+## Ejecutar desde el código
+
+Después de compilar, el programa queda en `src/ReN4.Host/bin/Debug/net11.0/ren4.dll`.
+
+**Ejecútalo siempre con `dotnet ren4.dll`.** El ejecutable `ren4` que genera la compilación busca otra instalación de .NET y no arranca.
+
+### 1. Arrancar
+
+Cierra StreamDock y, desde la carpeta del repositorio:
+
+```bash
+dotnet src/ReN4.Host/bin/Debug/net11.0/ren4.dll run
+```
+
+Esto:
+
+- conecta el N4E y activa el último perfil usado;
+- levanta el editor en `http://127.0.0.1:47821`;
+- abre el navegador con una sesión ya iniciada.
+
+Deja esa terminal abierta: `ren4` corre mientras ella esté abierta. **Ctrl+C** lo cierra y devuelve el equipo.
+
+Opciones de `run`:
+
+| Opción | Para qué |
+|---|---|
+| `--offline` | Sin el equipo: solo el editor y los perfiles. Útil para configurar con el N4E desconectado. |
+| `--no-browser` | No abre el navegador al arrancar. |
+| `--port <n>` | Otro puerto (por defecto 47821). |
+| `--user <id>` | Otro usuario local (ver `ren4 users`). |
+
+### 2. Abrir el editor
+
+Si cerraste la pestaña, o el editor dice **"Ejecuta `ren4 open`"**, abre otra terminal y ejecuta:
+
+```bash
+dotnet src/ReN4.Host/bin/Debug/net11.0/ren4.dll open
+```
+
+Copiar `http://127.0.0.1:47821` a mano no alcanza: la sesión la entrega `ren4 open` con un código de un solo uso. Cada vez que reinicias `ren4` hay que volver a abrirla.
+
+### 3. Atajo opcional
+
+Para no escribir la ruta entera, agrega a `~/.zshrc` (cambia la ruta por la de tu copia):
+
+```bash
+alias ren4='dotnet ~/ruta/a/reN4E/src/ReN4.Host/bin/Debug/net11.0/ren4.dll'
+```
+
+Desde aquí, los ejemplos usan `ren4` a secas.
+
+## Primeros pasos
+
+1. **Importar tus perfiles de StreamDock**: en el editor, **Importar… → StreamDock**, con la carpeta de perfiles de StreamDock. También desde la terminal:
+
+   ```bash
+   ren4 import streamdock ~/Library/Application\ Support/HotSpot/StreamDock/profiles --dry-run
+   ```
+
+   `--dry-run` muestra el informe sin escribir nada; quítalo para importar. Los originales nunca se modifican.
+
+2. **Aprobar las acciones sensibles.** Comandos, Terminal, atajos de teclado, escribir texto, Atajos de Apple y AppleScript **no se ejecutan hasta que los apruebas**: el editor muestra un candado y el registro dice "Acción bloqueada". Apruébalas en el editor o con:
+
+   ```bash
+   ren4 approve <perfil> --all
+   ```
+
+   Si cambias una acción aprobada, vuelve a pedir aprobación.
+
+3. **Dar los permisos de macOS.** En **Ajustes del Sistema → Privacidad y seguridad**:
+   - **Accesibilidad**: atajos de teclado, escribir texto y teclas multimedia (play/pausa, siguiente, anterior). Sin este permiso esas acciones fallan.
+   - **Automatización → Terminal**: la acción "comando en Terminal". macOS lo pregunta la primera vez.
+
+   macOS da el permiso **a la app desde la que arrancaste `ren4`**, no a `dotnet`. Si lo arrancas desde Terminal, activa Terminal; desde iTerm, iTerm; desde otra app (un editor o Claude), esa app. Después de conceder el permiso, cierra y vuelve a arrancar `ren4`.
+
+   Por ahora `ren4 doctor` no revisa estos permisos: si una acción falla, el editor muestra el aviso y `logs/ren4.log` lo registra.
+
+## Comandos
+
+| Comando | Para qué |
+|---|---|
+| `ren4 run` | Arranca el equipo y el editor. |
+| `ren4 open` | Abre el editor con una sesión (con `run` en marcha). |
+| `ren4 doctor` | Revisa carpeta de datos, base, registro, puerto, equipo y si StreamDock está abierto. |
+| `ren4 validate <carpeta>` | Valida un perfil sin ejecutarlo. |
+| `ren4 approve <perfil>` | Lista (`--list`) o aprueba (`--all`, `--path`) acciones sensibles. |
+| `ren4 import streamdock <carpeta>` | Importa perfiles de StreamDock. |
+| `ren4 import ren4 <archivo.ren4>` | Importa un paquete exportado por reN4. |
+| `ren4 users` | Lista o crea usuarios locales. |
+
+`ren4 --help` y `ren4 <comando> --help` muestran todas las opciones.
+
+## Datos
+
+| Qué | Dónde |
+|---|---|
+| Perfiles | `~/Library/Application Support/reN4/users/<usuario>/profiles/<perfil>/profile.json` |
+| Base (aprobaciones, preferencias, historial) | `~/Library/Application Support/reN4/ren4.db` |
+| Registro | `~/Library/Application Support/reN4/logs/ren4.log` |
+| Perfiles borrados | `~/Library/Application Support/reN4/backups/` |
+
+Para probar sin tocar tus datos, apunta `REN4_HOME` a otra carpeta:
+
+```bash
+REN4_HOME=/tmp/ren4-prueba ren4 run --offline
+```
+
+Más detalles en [docs/datos-y-usuarios.md](docs/datos-y-usuarios.md).
+
+## Instalación
+
+**Pendiente.** Todavía no hay instalador: es la tarea **T09** de [TAREAS.md](TAREAS.md). La idea es instalar reN4 como una app independiente, sin .NET aparte, que arranca sola con la sesión y se configura desde el navegador:
+
+| Parte | Qué agrega | Estado |
+|---|---|---|
+| T09a | `ren4.app` autocontenida para Apple Silicon, con su propio .NET y las bibliotecas nativas, y un script de armado. | pendiente |
+| T09b | Inicio con la sesión (LaunchAgent) con `ren4 service install`, `uninstall` y `status`, y firma local para que los permisos de macOS no se pierdan al actualizar. | pendiente |
+| T09c | Icono en la barra de menús: abrir el editor, perfil activo y salir. | pendiente |
+| T09d | Guía de uso. | pendiente |
+
+### Mientras tanto: instalación manual
+
+Una copia compilada en Release, fuera de la carpeta del código. Sigue necesitando .NET SDK 11 y no arranca sola.
+
+```bash
+dotnet publish src/ReN4.Host/ReN4.Host.csproj -c Release -o ~/Applications/reN4
+```
+
+```bash
+alias ren4='dotnet ~/Applications/reN4/ren4.dll'
+```
+
+Guarda el `alias` en `~/.zshrc` y arranca con `ren4 run`. Para actualizar, trae los cambios con `git pull` y repite el `publish`. Tus perfiles no se tocan: viven en `~/Library/Application Support/reN4`.
+
+## Sonda de hardware
+
+Herramienta de diagnóstico del protocolo. Cierra StreamDock y `ren4` primero.
+
+```bash
+dotnet tools/ReN4.Probe/bin/Debug/net11.0/ren4-probe.dll list
+```
 
 ## Documentación
 
 | Documento | Contenido |
 |---|---|
 | [docs/plan.md](docs/plan.md) | Objetivo, decisiones, arquitectura, formato, acciones, seguridad y fases |
-| [docs/investigacion.md](docs/investigacion.md) | Proyectos existentes, licencias y por qué construimos el nuestro |
-| [docs/protocolo-n4e.md](docs/protocolo-n4e.md) | Protocolo USB verificado en el equipo real |
+| [docs/editor.md](docs/editor.md) | El editor web, pantalla por pantalla |
+| [docs/api-local.md](docs/api-local.md) | API local, sesión, seguridad y CLI |
+| [docs/macos-integracion.md](docs/macos-integracion.md) | Cómo se ejecuta cada acción y qué permiso de macOS necesita |
 | [docs/datos-y-usuarios.md](docs/datos-y-usuarios.md) | SQLite, carpetas y usuarios locales |
+| [docs/protocolo-n4e.md](docs/protocolo-n4e.md) | Protocolo USB verificado en el equipo real |
+| [docs/formato-streamdock.md](docs/formato-streamdock.md) | Formato de los perfiles de StreamDock |
+| [docs/investigacion.md](docs/investigacion.md) | Proyectos existentes, licencias y por qué construimos el nuestro |
 | [TAREAS.md](TAREAS.md) | Tablero de tareas y estado |
 | [CLAUDE.md](CLAUDE.md) | Reglas para los agentes que programan |
 
@@ -30,27 +216,15 @@ src/
   ReN4.Storage/         SQLite: usuarios, preferencias, aprobaciones e historial
   ReN4.Rendering/       imágenes de teclas y GIF (SkiaSharp)
   ReN4.Platform.MacOS/  acciones del sistema: apps, comandos, teclado y multimedia
+  ReN4.Engine/          motor: perfiles activos, entradas del equipo y acciones
+  ReN4.Interchange/     importar y exportar: .ren4 y StreamDock
+  ReN4.Host/            programa ren4: CLI, API local y servidor del editor
+  ReN4.Web/             editor Blazor WebAssembly
 tests/                  un proyecto de tests por módulo
-tools/ReN4.Probe/       sonda de hardware (fase 0) y capturas de eventos
+tools/ReN4.Probe/       sonda de hardware y capturas de eventos
+examples/               perfiles de ejemplo
+schemas/                JSON Schema del formato de perfiles
 docs/                   documentación
-```
-
-## Compilar
-
-Requiere .NET SDK 11.
-
-```bash
-dotnet restore ReN4.slnx --source ~/.nuget/packages
-```
-
-```bash
-dotnet build ReN4.slnx --no-restore && dotnet test ReN4.slnx --no-build
-```
-
-Sonda de hardware: cierra StreamDock primero.
-
-```bash
-dotnet tools/ReN4.Probe/bin/Debug/net11.0/ren4-probe.dll list
 ```
 
 ## Licencias
