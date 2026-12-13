@@ -32,14 +32,31 @@ public sealed class RuntimeEventLog(ILogger logger)
                 break;
 
             case ActionRunEvent { Outcome: ActionOutcome.Blocked } run:
-                logger.LogWarning("Acción bloqueada: {Type} en {Profile}{Pointer}.", run.ActionType, run.ProfileId, run.ActionPointer);
+                logger.LogWarning("Acción bloqueada: {Type} en {Profile}{Pointer}.{Reason}", run.ActionType, run.ProfileId, run.ActionPointer, Reason(run.Message));
                 break;
 
             case ActionRunEvent { Outcome: ActionOutcome.Failed or ActionOutcome.TimedOut } run:
-                logger.LogWarning("Acción {Outcome}: {Type} en {Profile}{Pointer}.",
-                    run.Outcome == ActionOutcome.TimedOut ? "sin respuesta a tiempo" : "fallida", run.ActionType, run.ProfileId, run.ActionPointer);
+                logger.LogWarning("Acción {Outcome}: {Type} en {Profile}{Pointer}.{Reason}",
+                    run.Outcome == ActionOutcome.TimedOut ? "sin respuesta a tiempo" : "fallida", run.ActionType, run.ProfileId, run.ActionPointer, Reason(run.Message));
                 break;
         }
+    }
+
+    private const int MaxReasonLength = 300;
+
+    /// <summary>
+    /// The engine's own Spanish message (why it failed). It never carries command output or typed text; the length cap
+    /// is a second guard, and the file logger redacts secrets and flattens line breaks.
+    /// </summary>
+    private static string Reason(string? message)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            return "";
+        }
+
+        var text = message.Trim();
+        return " Motivo: " + (text.Length > MaxReasonLength ? text[..MaxReasonLength] + "…" : text);
     }
 
     private void Status(RuntimeStatus status)

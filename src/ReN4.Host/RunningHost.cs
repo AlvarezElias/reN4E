@@ -76,6 +76,24 @@ public sealed class RunningHost : IAsyncDisposable
             Clock = clock,
         };
 
+        // The log opens before the runtime so the engine can write to it from its first message.
+        FileLoggerProvider? fileLog = null;
+        if (options.FileLog)
+        {
+            try
+            {
+                fileLog = new FileLoggerProvider(options.Paths.LogsDirectory, clock);
+                fileLog.Redactor.AddSecret(services.Auth.Secret);
+                var engineLogger = fileLog.CreateLogger("Motor");
+                services.Log = message => engineLogger.LogInformation("{Message}", message);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // No log file is no reason to refuse to start.
+                fileLog = null;
+            }
+        }
+
         if (options.RuntimeFactory is { } factory)
         {
             services.Runtime = factory(services);
@@ -87,22 +105,11 @@ public sealed class RunningHost : IAsyncDisposable
             services.Runtime = offline;
         }
 
-        FileLoggerProvider? fileLog = null;
         Action<RuntimeEvent>? eventLog = null;
-        if (options.FileLog)
+        if (fileLog is not null)
         {
-            try
-            {
-                fileLog = new FileLoggerProvider(options.Paths.LogsDirectory, clock);
-                fileLog.Redactor.AddSecret(services.Auth.Secret);
-                eventLog = new RuntimeEventLog(fileLog.CreateLogger("ReN4")).Handle;
-                services.Runtime.EventRaised += eventLog;
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                // No log file is no reason to refuse to start.
-                fileLog = null;
-            }
+            eventLog = new RuntimeEventLog(fileLog.CreateLogger("ReN4")).Handle;
+            services.Runtime.EventRaised += eventLog;
         }
 
         var app = BuildApp(options, services, fileLog);
