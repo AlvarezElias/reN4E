@@ -96,6 +96,7 @@ public class CommandTests
         await h.StartAsync();
 
         var result = await h.Engine.TestActionAsync("dev", Press);
+        await h.IdleAsync();
 
         Assert.True(result.Ok, result.Message);
         Assert.Equal(["media:PlayPause"], h.Calls.Lines);
@@ -173,6 +174,7 @@ public class CommandTests
         await h.StartAsync();
 
         var result = await h.Engine.TestActionAsync("dev", Press);
+        await h.IdleAsync();
 
         Assert.False(result.Ok);
         Assert.Equal(ActionOutcome.Failed, Assert.Single(h.Runs).Outcome);
