@@ -460,13 +460,19 @@ La hace el coordinador junto al usuario, con el N4E y `ren4 run` desde Terminal.
   - la perilla de páginas lleva a la página 2 pero no vuelve, porque la página 2 del perfil de prueba no tiene perillas: los controles son por página (T14);
   - macOS no muestra su indicador de volumen (T15).
 
+**Verificado después de T12 (2026-12-13):**
+
+- Cerrar la pestaña de Terminal con `ren4` en marcha: el equipo queda en negro, `run/` queda vacío y el registro dice "ren4 se está cerrando".
+- `ren4 doctor` muestra todo en orden, con Accesibilidad y Automatización de Terminal concedidas y las cuatro herramientas presentes.
+- Cambio de app activa: según el registro, el perfil "textedit" se activa al pasar a TextEdit y "verificacion" vuelve al salir.
+- La tecla de TextEdit trae al frente la ventana que ya estaba abierta, sin abrir otra instancia. Es la mitad de T17.
+
 **Falta:**
 
-1. Suspensión: dormir el Mac y despertarlo; el equipo vuelve a dibujar y responde. El usuario no puede suspender el Mac por ahora.
-2. Cambio de app activa: el perfil "TextEdit" se activa al pasar a TextEdit y se deja al salir.
-3. Importar la configuración real de StreamDock desde el editor y revisar a la vista tres o cuatro perfiles.
-4. Toque de zona sin acción propia y botón "Activar en el equipo".
-5. Después de T12: cerrar la pestaña de Terminal con `ren4` en marcha (cierre limpio, sin `run/host.json`), `ren4 doctor` con los permisos y el motivo de una acción fallida en `logs/ren4.log`.
+1. Importar la configuración real de StreamDock desde el editor y revisar a la vista tres o cuatro perfiles. No hace falta exportar nada desde StreamDock: reN4 lee su carpeta (`~/Library/Application Support/HotSpot/StreamDock/profiles`) sin modificarla.
+2. Toque de zona sin acción propia y botón "Activar en el equipo".
+3. El motivo de una acción fallida en `logs/ren4.log`.
+4. Suspensión: dormir el Mac y despertarlo; el equipo vuelve a dibujar y responde. El usuario la deja para más adelante.
 
 ---
 
@@ -513,9 +519,12 @@ Salen de la prueba con el equipo. La idea es ir sumándolas de a una; cada una s
 - **T14 · Perillas y franja comunes a todas las páginas.** Hoy cada página define sus perillas y zonas, así que una página sin perillas deja al usuario sin forma de volver. Controles definidos en el perfil que valen para todas las páginas, y cada página puede reemplazar los que quiera. Que el importador de StreamDock y el editor lo usen. Opcional: que página siguiente dé la vuelta al llegar a la última.
 - **T15 · Indicador de macOS para volumen y brillo.** Al girar la perilla, macOS no muestra su indicador porque el volumen se cambia con AppleScript. Usar las teclas de sistema (subir, bajar y silenciar) para que aparezca, como opción de la acción. Usa el permiso "Device Control and Data Access", que ya está dado. Ojo: con las teclas, el paso lo decide macOS.
 - **T16 · Brillo de la pantalla del Mac.** Hoy solo existe el brillo del N4E. Nueva acción para el brillo de la pantalla del Mac, al menos la integrada (teclas de brillo o la API del sistema). Los monitores externos (DDC) quedan para después. Sumarla a una página de controles básicos en la pantalla táctil.
-- **T17 · Traer al frente una app ya abierta.** En StreamDock, una tecla con una app abría otra instancia de la app. `app.open` de reN4 usa `open -a` u `open -b`, que activan la instancia que ya corre: falta comprobarlo con el usuario. Sumar un modo "alternar": si la app ya está al frente, ocultarla o pasar a su siguiente ventana. Revisar que el importador de StreamDock use este comportamiento.
+- **T17 · Traer al frente una app ya abierta.** En StreamDock, una tecla con una app abría otra instancia de la app. `app.open` de reN4 usa `open -a` u `open -b`, que activan la instancia que ya corre: verificado con TextEdit el 2026-12-13. Sumar un modo "alternar": si la app ya está al frente, ocultarla o pasar a su siguiente ventana. Revisar que el importador de StreamDock use este comportamiento.
 - **T18 · GIF en teclas y zonas.** El render (T03) y el editor ya aceptan GIF. Falta verlo animado en el equipo, el límite de cuadros por segundo, el consumo de CPU, la pausa al suspender y los GIF en las zonas de la franja.
 - **T19 · Paquete inicial de perfiles.** Varios perfiles listos para usar, por ejemplo general, multimedia, desarrollo y reuniones, con teclas, perillas y franja. Se instalan desde el editor con algo como "Agregar perfiles de ejemplo". Depende de T14 y T16.
 - **T20 · Pasada de UI/UX del editor** con un agente experto en diseño e interfaz: crítica de cada pantalla, accesibilidad y consistencia. Entrega un informe con cambios priorizados, que se convierten en tareas.
 
-Orden propuesto: cerrar T10 → T13 y T14 (arreglos chicos que se notan en el uso diario) → T15 y T16 → T17 → T20 → T18 → T19. T09 (empaquetado) puede ir antes o después: lo decide el usuario.
+- **T21 · Sonidos de Discord (investigar).** Teclas que reproducen sonidos de la soundboard de Discord, o una integración configurable parecida. Primero investigar qué permite Discord: soundboard, atajos de teclado propios, API para bots o RPC local, y los límites de sus términos. Después, proponer cómo configurarlo desde el editor. Solo investigación hasta que el usuario elija un camino.
+- **T22 · Capas por app: cambio parcial al abrir una app.** Hoy un perfil ligado a una app reemplaza todo. La idea es una capa que cambia solo algunas teclas y deja fijo el resto, por ejemplo la pantalla táctil y las perillas. Ejemplo con VS Code: búsqueda general, buscar archivo, nueva terminal y abrir Claude Code. Evaluar el modelo: un perfil base más capas por app que heredan lo que no definen. Se apoya en T14, que trae los controles comunes a nivel de perfil. Primero un diseño corto para acordar con el usuario.
+
+Orden propuesto: cerrar T10 → T13 y T14 (arreglos chicos que se notan en el uso diario) → T15 y T16 → T17 → T20 → T18 → T19 → T22. T21 cuando haya tiempo para investigar. T09 (empaquetado) puede ir antes o después: lo decide el usuario.
