@@ -24,8 +24,9 @@ public static class ShutdownSignals
 
     internal static void Handle(PosixSignalContext context, CancellationTokenSource shutdown)
     {
-        // Without this the runtime would end the process before the host finishes closing.
-        context.Cancel = true;
+        // The first signal asks for a clean close (Cancel stops the runtime from ending the process meanwhile). A second
+        // one means the close is stuck, so it is left to end the process.
+        context.Cancel = !shutdown.IsCancellationRequested;
         try
         {
             shutdown.Cancel();

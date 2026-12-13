@@ -191,6 +191,19 @@ public sealed class ImportCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task El_simulacro_sin_base_con_otro_usuario_sale_con_1_como_la_importacion_real()
+    {
+        StreamDockProfile("a1", "Perfil Uno");
+        var dry = await _home.RunAsync("import", "streamdock", _source, "--dry-run", "--user", "ana");
+        Assert.False(Directory.Exists(_home.Root));
+        var real = await _home.RunAsync("import", "streamdock", _source, "--user", "ana");
+
+        Assert.Equal(1, dry.Exit);
+        Assert.Equal(real.Exit, dry.Exit);
+        Assert.Contains("No existe el usuario \"ana\"", dry.Error);
+    }
+
+    [Fact]
     public async Task El_simulacro_con_un_usuario_invalido_sale_con_1_sin_crear_nada()
     {
         StreamDockProfile("a1", "Perfil Uno");

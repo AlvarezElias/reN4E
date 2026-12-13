@@ -175,6 +175,51 @@ public sealed class ShutdownAndLogTests : IDisposable
         ShutdownSignals.Handle(new PosixSignalContext(PosixSignal.SIGHUP), shutdown);
     }
 
+    [Fact]
+    public void Una_segunda_senal_con_el_cierre_ya_pedido_deja_que_el_proceso_termine()
+    {
+        using var shutdown = new CancellationTokenSource();
+        var first = new PosixSignalContext(PosixSignal.SIGHUP);
+        var second = new PosixSignalContext(PosixSignal.SIGHUP);
+
+        ShutdownSignals.Handle(first, shutdown);
+        ShutdownSignals.Handle(second, shutdown);
+
+        Assert.True(first.Cancel);
+        Assert.False(second.Cancel);
+    }
+
+    [Fact]
+    public async Task Si_la_fabrica_del_runtime_falla_el_arranque_libera_el_registro_y_propaga()
+    {
+        var root = Path.Combine(_folder, "home");
+        var options = new HostOptions
+        {
+            Paths = DataPaths.FromRoot(root), Port = 0, Quiet = true, FileLog = true, Clock = new FakeClock(),
+            WebRootPath = Path.Combine(TestHost.RepoRoot, "src", "ReN4.Host", "wwwroot"),
+            RuntimeFactory = _ => throw new InvalidOperationException("falla de prueba"),
+        };
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => RunningHost.StartAsync(options));
+        Assert.False(File.Exists(RunFile.FilePath(options.Paths)));
+    }
+
+    [Fact]
+    public async Task Run_con_el_cierre_ya_pedido_sale_con_0_sin_traza()
+    {
+        using var home = new CliHome();
+        using var cancel = new CancellationTokenSource();
+        await cancel.CancelAsync();
+        var (context, output, error) = home.Context(cancel.Token);
+
+        var exit = await CliApp.RunAsync(["run", "--port", "0"], context).WaitAsync(TimeSpan.FromSeconds(15));
+
+        Assert.Equal(0, exit);
+        Assert.Empty(home.Browser.Urls);
+        Assert.Equal("", error.ToString());
+        Assert.False(File.Exists(Path.Combine(home.Root, "run", "host.json")));
+    }
+
     private sealed class ClosedTerminal : TextWriter
     {
         public override System.Text.Encoding Encoding => System.Text.Encoding.UTF8;

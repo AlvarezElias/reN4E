@@ -199,7 +199,7 @@ Sin el host en marcha escribe directo en la base, y el motor lee las aprobacione
 - `ren4 import streamdock <carpeta>` convierte los perfiles `.sdProfile` de esa carpeta con el mismo importador que `POST /api/import/streamdock`. Muestra el informe resumido (perfiles, conteos de acciones, acciones no soportadas por tipo y avisos). El origen nunca se modifica.
 - `ren4 import ren4 <archivo.ren4>` importa un paquete exportado por reN4 (mismo importador que `POST /api/import/ren4`).
 - Importa en la carpeta de perfiles del usuario (`--user` para otro). Si un id ya existe se usa otro (`id-2`…): nunca se reemplaza nada. Las acciones sensibles llegan sin aprobar; `ren4 approve` las revisa.
-- `--dry-run` hace todo el trabajo y muestra el mismo informe, pero no escribe nada en `REN4_HOME`: si todavía no existe `ren4.db` no lo crea ni abre, y una carpeta de perfiles que no existe cuenta como vacía (el usuario es `--user` o `owner`).
+- `--dry-run` hace todo el trabajo y muestra el mismo informe, pero no escribe nada en `REN4_HOME` cuando todavía no existe `ren4.db`: entonces no lo crea ni abre, y una carpeta de perfiles que no existe cuenta como vacía (solo existe `owner`; otro `--user` sale con 1, igual que la importación real). Con una base existente puede abrirla.
 - Código de salida **0** si todo se convirtió; **1** por uso incorrecto o usuario desconocido; **2** si el origen no existe o no es válido, o si hubo errores o acciones no soportadas (en ese caso los perfiles igualmente se importan, salvo con `--dry-run`).
 
 ### `ren4 doctor`

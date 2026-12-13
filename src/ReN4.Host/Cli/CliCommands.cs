@@ -50,10 +50,20 @@ internal static class CliCommands
 
         options = context.ConfigureHost?.Invoke(options) ?? options;
 
-        var started = await RunningHost.StartAsync(options, context.Shutdown).ConfigureAwait(false);
+        StorageResult<RunningHost> started;
+        try
+        {
+            started = await RunningHost.StartAsync(options, context.Shutdown).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Closed while starting: nothing is left running, so there is nothing to report.
+            return CliApp.Ok;
+        }
+
         if (!started.IsSuccess)
         {
-            context.Error.WriteLine(started.Error);
+            Say(context.Error, started.Error);
             return CliApp.ProblemsFound;
         }
 
@@ -65,13 +75,20 @@ internal static class CliCommands
                 var engineStarted = await engine.StartAsync(context.Shutdown).ConfigureAwait(false);
                 if (!engineStarted.Ok)
                 {
-                    context.Error.WriteLine($"El motor del equipo no arrancó: {engineStarted.Message}");
+                    Say(context.Error, $"El motor del equipo no arrancó: {engineStarted.Message}");
                 }
             }
             catch (OperationCanceledException)
             {
-                // Closed while the engine was still starting: go straight to the shutdown below.
+                // Closed while the engine was still starting.
             }
+        }
+
+        if (context.Shutdown.IsCancellationRequested)
+        {
+            // Nobody is left to read the address, and opening the browser now would only show a dead page.
+            Say(context, "ren4 se detuvo.");
+            return CliApp.Ok;
         }
 
         Say(context, $"ren4 está escuchando en {host.BaseUri} (usuario \"{host.Services.Workspace.Current.UserId}\"). Pulsa Ctrl+C para salir.");
@@ -97,11 +114,13 @@ internal static class CliCommands
     }
 
     /// <summary>Writes to the console unless it is gone: a closed terminal tab must not break the shutdown.</summary>
-    private static void Say(CliContext context, string text)
+    private static void Say(CliContext context, string? text) => Say(context.Out, text);
+
+    private static void Say(TextWriter writer, string? text)
     {
         try
         {
-            context.Out.WriteLine(text);
+            writer.WriteLine(text);
         }
         catch (Exception e) when (e is IOException or ObjectDisposedException or UnauthorizedAccessException)
         {
@@ -632,6 +651,13 @@ internal static class CliCommands
             if (!UserId.IsValid(userId))
             {
                 context.Error.WriteLine($"El id de usuario \"{userId}\" no es válido.");
+                return CliApp.UsageError;
+            }
+
+            if (userId != UserId.Owner)
+            {
+                // Without a database only the owner could exist, which is what the real import would say too.
+                context.Error.WriteLine($"No existe el usuario \"{userId}\".");
                 return CliApp.UsageError;
             }
 

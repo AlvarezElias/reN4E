@@ -94,15 +94,29 @@ public sealed class RunningHost : IAsyncDisposable
             }
         }
 
-        if (options.RuntimeFactory is { } factory)
+        try
         {
-            services.Runtime = factory(services);
+            if (options.RuntimeFactory is { } factory)
+            {
+                services.Runtime = factory(services);
+            }
+            else
+            {
+                var offline = new OfflineDeckRuntime(db, workspace.Value!, services.Catalog, clock);
+                services.Runtime = offline;
+                await offline.InitializeAsync(cancellationToken).ConfigureAwait(false);
+            }
         }
-        else
+        catch
         {
-            var offline = new OfflineDeckRuntime(db, workspace.Value!, services.Catalog, clock);
-            await offline.InitializeAsync(cancellationToken).ConfigureAwait(false);
-            services.Runtime = offline;
+            // Cancelled or failed while starting: the log file must not stay open.
+            if (services.Runtime is { } partial)
+            {
+                await DisposeRuntimeAsync(partial).ConfigureAwait(false);
+            }
+
+            fileLog?.Dispose();
+            throw;
         }
 
         Action<RuntimeEvent>? eventLog = null;
