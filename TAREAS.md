@@ -23,7 +23,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T09 | App de macOS, inicio con sesión y documentación de uso | Sonnet · low | T05, T06, T08 | pendiente |
 | T10 | Verificar con el usuario: deslizamiento, suspensión, regreso a StreamDock, cambio de app activa, permisos de macOS e importación de StreamDock | Coordinador + usuario | T00 | en curso |
 | T11 | Pendientes antes de verificar: aprobar vía API, JSON legible, eventos sin equipo, registros, importar desde la CLI y captura en tests | ren4-dev (Sonnet · medium) | T05–T08 | integrada |
-| T12 | Errores de la prueba con el equipo: motivo en el registro, registro del motor, cierre con SIGHUP, permisos en `doctor`, `import --dry-run` y lista de perfiles sin equipo | ren4-dev (Sonnet · medium) | T11 | en curso |
+| T12 | Errores de la prueba con el equipo: motivo en el registro, registro del motor, cierre con SIGHUP, permisos en `doctor`, `import --dry-run` y lista de perfiles sin equipo | ren4-dev (Sonnet · medium) | T11 | integrada |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -72,6 +72,12 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
   - documentación (`c02a217`).
   - Errores encontrados que pasan a T12: `ren4 doctor` no revisa permisos, el registro no dice por qué falló una acción, y al cerrar la pestaña de Terminal `ren4` muere sin cerrar bien (no maneja SIGHUP). |
 | 2026-12-13 | Estado de `develop` (`c02a217`): 1 430 tests, 1 420 pasan y 10 manuales omitidos. T12 especificada para correr en paralelo con lo que falta de T10. |
+| 2026-12-13 | Coordinador: los dos tests de "Probar acción" en `CommandTests` fallaban de vez en cuando porque leían el evento antes de que el motor lo emitiera (`2f506c8`). |
+| 2026-12-13 | T12 integrada en `develop` (`ce6e857`): 1 460 tests, 1 450 pasan y 10 manuales omitidos. La revisión con Opus encontró un bloqueante: el motivo de una URL que no se pudo abrir repetía la salida de `open`, que puede traer la URL con su token, y ahora llegaba al registro. Se corrigió junto con 5 menores del cierre y del simulacro. El coordinador corrigió además una carrera: el runtime sin equipo cerraba sin esperar la recarga en curso (`17a2150`), y con eso un test de `OfflineWatchTests` fallaba 3 de cada 12 corridas. Pendientes:
+  - `RunFile.IsProcessAlive` solo mira si el PID existe: si otro proceso lo reutiliza tras un cierre brusco, `ren4 run` no arranca;
+  - con una base ya existente, `import --dry-run` la abre y puede migrarla;
+  - para T10: cerrar la pestaña de Terminal con `ren4` en marcha y `ren4 doctor` con los permisos. |
+| 2026-12-13 | T10, segunda vuelta con el usuario (detalle en la sección T10). El usuario pidió un plan de mejoras: T13 a T20 en "Próximas". |
 
 ---
 
@@ -443,15 +449,24 @@ La hace el coordinador junto al usuario, con el N4E y `ren4 run` desde Terminal.
 - Aprobar acciones sensibles desde el editor.
 - Permisos de macOS: "Device Control and Data Access" para Terminal y Automatización de Terminal.
 
+**Verificado el 2026-12-13:**
+
+- Escribir funciona una vez aprobada. Antes avisaba que faltaba el permiso: era la aprobación de reN4, no macOS (ver T13).
+- Desconectar y reconectar el cable con `ren4` en marcha.
+- Regreso a StreamDock y vuelta: StreamDock funciona con su configuración, y al volver `ren4` arranca y abre el editor.
+- Nivel de volumen en la franja al girar la perilla.
+- Perfil siguiente y anterior con la perilla 4, al girar y al presionar.
+- Encontrado:
+  - la perilla de páginas lleva a la página 2 pero no vuelve, porque la página 2 del perfil de prueba no tiene perillas: los controles son por página (T14);
+  - macOS no muestra su indicador de volumen (T15).
+
 **Falta:**
 
-1. Lo corregido el 7, en el equipo: nivel de volumen en la franja, toque de zona sin acción propia, perfil siguiente y anterior con la perilla 4, botón "Activar en el equipo".
-2. Cambio de app activa: un perfil ligado a una app se activa al pasar a ella y se deja al salir.
-3. Suspensión: dormir el Mac y despertarlo; el equipo vuelve a dibujar y responde.
-4. Desconectar y reconectar el cable con `ren4` en marcha.
-5. Importar la configuración real de StreamDock desde el editor y revisar a la vista tres o cuatro perfiles.
-6. Regreso a StreamDock: cerrar `ren4`, abrir StreamDock y comprobar que el equipo funciona con su configuración.
-7. Después de T12: cerrar la pestaña de Terminal con `ren4` en marcha (cierre limpio, sin `run/host.json`), `ren4 doctor` con los permisos y el motivo de una acción fallida en `logs/ren4.log`.
+1. Suspensión: dormir el Mac y despertarlo; el equipo vuelve a dibujar y responde. El usuario no puede suspender el Mac por ahora.
+2. Cambio de app activa: el perfil "TextEdit" se activa al pasar a TextEdit y se deja al salir.
+3. Importar la configuración real de StreamDock desde el editor y revisar a la vista tres o cuatro perfiles.
+4. Toque de zona sin acción propia y botón "Activar en el equipo".
+5. Después de T12: cerrar la pestaña de Terminal con `ren4` en marcha (cierre limpio, sin `run/host.json`), `ren4 doctor` con los permisos y el motivo de una acción fallida en `logs/ren4.log`.
 
 ---
 
@@ -489,3 +504,18 @@ La hace el coordinador junto al usuario, con el N4E y `ren4 run` desde Terminal.
   - **T09b:** LaunchAgent dentro de la sesión, `ren4 service install | uninstall | status`, y firma local con identidad estable (revisor con Opus);
   - **T09c:** icono en la barra de menús (abrir editor, perfil activo, salir);
   - **T09d:** guía de uso.
+
+### Plan de mejoras (pedido del usuario, 2026-12-13)
+
+Salen de la prueba con el equipo. La idea es ir sumándolas de a una; cada una se especifica (alcance, entregables y aceptación) antes de lanzarla.
+
+- **T13 · Aprobar al guardar desde el editor.** Lo dice [docs/plan.md](docs/plan.md) §8 ("Los del editor autenticado se aprueban al guardar"), pero no está hecho: hoy el usuario aprueba aparte una acción que él mismo acaba de crear, como escribir un emoji o un comando. Al guardar desde el editor quedan aprobadas las acciones sensibles nuevas o cambiadas. Las importadas y las editadas a mano en el archivo siguen pidiendo aprobación. Toca seguridad: revisor con Opus.
+- **T14 · Perillas y franja comunes a todas las páginas.** Hoy cada página define sus perillas y zonas, así que una página sin perillas deja al usuario sin forma de volver. Controles definidos en el perfil que valen para todas las páginas, y cada página puede reemplazar los que quiera. Que el importador de StreamDock y el editor lo usen. Opcional: que página siguiente dé la vuelta al llegar a la última.
+- **T15 · Indicador de macOS para volumen y brillo.** Al girar la perilla, macOS no muestra su indicador porque el volumen se cambia con AppleScript. Usar las teclas de sistema (subir, bajar y silenciar) para que aparezca, como opción de la acción. Usa el permiso "Device Control and Data Access", que ya está dado. Ojo: con las teclas, el paso lo decide macOS.
+- **T16 · Brillo de la pantalla del Mac.** Hoy solo existe el brillo del N4E. Nueva acción para el brillo de la pantalla del Mac, al menos la integrada (teclas de brillo o la API del sistema). Los monitores externos (DDC) quedan para después. Sumarla a una página de controles básicos en la pantalla táctil.
+- **T17 · Traer al frente una app ya abierta.** En StreamDock, una tecla con una app abría otra instancia de la app. `app.open` de reN4 usa `open -a` u `open -b`, que activan la instancia que ya corre: falta comprobarlo con el usuario. Sumar un modo "alternar": si la app ya está al frente, ocultarla o pasar a su siguiente ventana. Revisar que el importador de StreamDock use este comportamiento.
+- **T18 · GIF en teclas y zonas.** El render (T03) y el editor ya aceptan GIF. Falta verlo animado en el equipo, el límite de cuadros por segundo, el consumo de CPU, la pausa al suspender y los GIF en las zonas de la franja.
+- **T19 · Paquete inicial de perfiles.** Varios perfiles listos para usar, por ejemplo general, multimedia, desarrollo y reuniones, con teclas, perillas y franja. Se instalan desde el editor con algo como "Agregar perfiles de ejemplo". Depende de T14 y T16.
+- **T20 · Pasada de UI/UX del editor** con un agente experto en diseño e interfaz: crítica de cada pantalla, accesibilidad y consistencia. Entrega un informe con cambios priorizados, que se convierten en tareas.
+
+Orden propuesto: cerrar T10 → T13 y T14 (arreglos chicos que se notan en el uso diario) → T15 y T16 → T17 → T20 → T18 → T19. T09 (empaquetado) puede ir antes o después: lo decide el usuario.
