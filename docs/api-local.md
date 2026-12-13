@@ -171,7 +171,7 @@ Los comandos de equipo responden 200 si el runtime los acepta, y **409** con el 
 
 ## Runtime
 
-El host no depende del motor: recibe un `IDeckRuntime` en `HostOptions.RuntimeFactory`. Sin fábrica usa `OfflineDeckRuntime`, que informa el equipo como no conectado, lee los perfiles del disco y responde los comandos de equipo con un mensaje claro. También observa la carpeta de perfiles del usuario (con 300 ms de espera): si un `profile.json` cambia fuera del editor, emite `ProfileReloadedEvent` con la revisión nueva, así que el editor avisa de "archivo cambiado" también con `--offline`. Lo que guarda el propio editor no se anuncia dos veces. Para conectar el motor, basta con pasar `RuntimeFactory = services => new DeckEngine(...)`; el host libera el runtime al cerrar.
+El host no depende del motor: recibe un `IDeckRuntime` en `HostOptions.RuntimeFactory`. Sin fábrica usa `OfflineDeckRuntime`, que informa el equipo como no conectado, lee los perfiles del disco y responde los comandos de equipo con un mensaje claro. También observa la carpeta de perfiles del usuario (con 300 ms de espera): si un `profile.json` cambia fuera del editor, emite `ProfileReloadedEvent` con la revisión nueva, así que el editor avisa de "archivo cambiado" también con `--offline`. Si aparece o desaparece una carpeta de perfil, emite además `StatusChangedEvent` con la lista nueva, para que el editor la actualice sin recargar. Lo que guarda el propio editor no se anuncia dos veces. Para conectar el motor, basta con pasar `RuntimeFactory = services => new DeckEngine(...)`; el host libera el runtime al cerrar.
 
 ## Línea de comandos
 
@@ -199,8 +199,16 @@ Sin el host en marcha escribe directo en la base, y el motor lee las aprobacione
 - `ren4 import streamdock <carpeta>` convierte los perfiles `.sdProfile` de esa carpeta con el mismo importador que `POST /api/import/streamdock`. Muestra el informe resumido (perfiles, conteos de acciones, acciones no soportadas por tipo y avisos). El origen nunca se modifica.
 - `ren4 import ren4 <archivo.ren4>` importa un paquete exportado por reN4 (mismo importador que `POST /api/import/ren4`).
 - Importa en la carpeta de perfiles del usuario (`--user` para otro). Si un id ya existe se usa otro (`id-2`…): nunca se reemplaza nada. Las acciones sensibles llegan sin aprobar; `ren4 approve` las revisa.
-- `--dry-run` hace todo el trabajo y muestra el mismo informe, pero no escribe nada en la carpeta de perfiles.
+- `--dry-run` hace todo el trabajo y muestra el mismo informe, pero no escribe nada en `REN4_HOME`: si todavía no existe `ren4.db` no lo crea ni abre, y una carpeta de perfiles que no existe cuenta como vacía (el usuario es `--user` o `owner`).
 - Código de salida **0** si todo se convirtió; **1** por uso incorrecto o usuario desconocido; **2** si el origen no existe o no es válido, o si hubo errores o acciones no soportadas (en ese caso los perfiles igualmente se importan, salvo con `--dry-run`).
+
+### `ren4 doctor`
+
+Además de la carpeta de datos, la base, el registro, el puerto, el equipo y StreamDock, muestra los permisos de macOS y las herramientas del sistema que usan las acciones (`PermissionsReport`): `[OK]` si están y `[AVISO]` con el texto de cómo darlos si no. Solo lee su estado: nunca pide un permiso ni abre avisos de macOS. El permiso pertenece a la app desde la que se ejecuta `ren4` (por ejemplo Terminal), y hay que reiniciar `ren4` después de darlo. Fuera de macOS avisa que no se puede comprobar. Los permisos que faltan son avisos: no cambian el código de salida.
+
+### Cierre de `ren4 run`
+
+Ctrl+C (SIGINT) y las señales SIGTERM, SIGHUP (se cierra la pestaña de Terminal) y SIGQUIT cierran igual: devuelven el equipo, borran `run/host.json` y registran "ren4 se está cerrando". Si la terminal ya no existe, los errores al escribir en ella se ignoran y el cierre sigue. Al arrancar, un `run/host.json` de un proceso que ya no existe se reemplaza sin error.
 
 ### Registro (`ren4 run`)
 
@@ -208,6 +216,6 @@ Sin el host en marcha escribe directo en la base, y el motor lee las aprobacione
 
 - Rota a los 5 MB y conserva como máximo 5 archivos: `ren4.log`, `ren4.1.log` … `ren4.4.log` (el más nuevo es `ren4.log`).
 - Escribir no bloquea a quien registra: las líneas pasan por una cola y las escribe otro hilo. Si la cola se llena, se descartan.
-- Registra: arranque y cierre, equipo conectado y desconectado, perfil activado, recargas con problemas y acciones fallidas, sin respuesta a tiempo o bloqueadas (tipo de acción y ruta, no argumentos ni mensajes).
+- Registra: arranque y cierre, equipo conectado y desconectado, perfil activado, recargas con problemas y acciones fallidas, sin respuesta a tiempo o bloqueadas (tipo de acción, ruta y el motivo en español que da el motor, `Motivo: ...`, de hasta 300 caracteres; no argumentos) y los mensajes del propio motor (categoría `Motor`), que además siguen yendo a la consola.
 - **Nunca** registra el secreto de `host.json`, códigos de sesión, cookies, tokens CSRF, el texto de `text.type` ni la salida de comandos. Además, un filtro final reemplaza por `[oculto]` el secreto del host y los valores que siguen a `code=`, `ren4_session=`, `X-ReN4-CSRF` y `"secret":`.
 - Cada línea es un solo evento: los saltos de línea de un mensaje se reemplazan por espacios.
