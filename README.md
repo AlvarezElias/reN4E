@@ -72,7 +72,7 @@ Esto:
 - levanta el editor en `http://127.0.0.1:47821`;
 - abre el navegador con una sesión ya iniciada.
 
-Deja esa terminal abierta: `ren4` corre mientras ella esté abierta. **Ctrl+C** lo cierra y devuelve el equipo.
+Deja esa terminal abierta: `ren4` corre mientras ella esté abierta. **Ctrl+C** lo cierra y devuelve el equipo. Cerrar la pestaña de Terminal también lo cierra bien (recibe SIGHUP: devuelve el equipo y borra `run/host.json`).
 
 Opciones de `run`:
 
@@ -131,7 +131,7 @@ Desde aquí, los ejemplos usan `ren4` a secas.
 
    La acción "comando en Terminal" necesita además **Automatización → Terminal**. macOS lo pregunta la primera vez.
 
-   Por ahora `ren4 doctor` no revisa estos permisos: si una acción falla, el editor muestra el aviso y `logs/ren4.log` lo registra.
+   `ren4 doctor` revisa estos permisos y las herramientas del sistema que usa ren4 (`OK` o `AVISO` con cómo darlos). Solo los lee: nunca los pide. El permiso es de la app desde la que ejecutas `ren4` (por ejemplo Terminal). Si una acción falla, el editor muestra el aviso y `logs/ren4.log` registra el motivo.
 
 ## Comandos
 
@@ -139,7 +139,7 @@ Desde aquí, los ejemplos usan `ren4` a secas.
 |---|---|
 | `ren4 run` | Arranca el equipo y el editor. |
 | `ren4 open` | Abre el editor con una sesión (con `run` en marcha). |
-| `ren4 doctor` | Revisa carpeta de datos, base, registro, puerto, equipo y si StreamDock está abierto. |
+| `ren4 doctor` | Revisa carpeta de datos, base, registro, puerto, equipo, si StreamDock está abierto y los permisos de macOS. |
 | `ren4 validate <carpeta>` | Valida un perfil sin ejecutarlo. |
 | `ren4 approve <perfil>` | Lista (`--list`) o aprueba (`--all`, `--path`) acciones sensibles. |
 | `ren4 import streamdock <carpeta>` | Importa perfiles de StreamDock. |

@@ -164,6 +164,55 @@ public sealed class ImportCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task El_simulacro_sin_datos_previos_no_crea_nada_en_REN4_HOME()
+    {
+        StreamDockProfile("a1", "Perfil Uno");
+        Assert.False(Directory.Exists(_home.Root));
+
+        var result = await _home.RunAsync("import", "streamdock", _source, "--dry-run");
+
+        Assert.Equal(0, result.Exit);
+        Assert.Contains("Simulacro: no se escribió nada", result.Out);
+        Assert.Contains("Perfiles importados: 1", result.Out);
+        Assert.False(Directory.Exists(_home.Root));
+    }
+
+    [Fact]
+    public async Task El_simulacro_de_un_paquete_ren4_sin_datos_previos_tampoco_crea_nada()
+    {
+        var package = await PackageAsync(ReN4.Host.Tests.Profiles.Plain());
+        Assert.False(Directory.Exists(_home.Root));
+
+        var result = await _home.RunAsync("import", "ren4", package, "--dry-run");
+
+        Assert.Equal(0, result.Exit);
+        Assert.Contains("Simulacro", result.Out);
+        Assert.False(Directory.Exists(_home.Root));
+    }
+
+    [Fact]
+    public async Task El_simulacro_sin_base_con_otro_usuario_sale_con_1_como_la_importacion_real()
+    {
+        StreamDockProfile("a1", "Perfil Uno");
+        var dry = await _home.RunAsync("import", "streamdock", _source, "--dry-run", "--user", "ana");
+        Assert.False(Directory.Exists(_home.Root));
+        var real = await _home.RunAsync("import", "streamdock", _source, "--user", "ana");
+
+        Assert.Equal(1, dry.Exit);
+        Assert.Equal(real.Exit, dry.Exit);
+        Assert.Contains("No existe el usuario \"ana\"", dry.Error);
+    }
+
+    [Fact]
+    public async Task El_simulacro_con_un_usuario_invalido_sale_con_1_sin_crear_nada()
+    {
+        StreamDockProfile("a1", "Perfil Uno");
+        var result = await _home.RunAsync("import", "streamdock", _source, "--dry-run", "--user", "../mal");
+        Assert.Equal(1, result.Exit);
+        Assert.False(Directory.Exists(_home.Root));
+    }
+
+    [Fact]
     public async Task El_simulacro_da_el_mismo_codigo_de_salida_y_el_mismo_informe_que_la_importacion()
     {
         StreamDockProfile("a1", "Perfil Uno", withUnsupported: true);

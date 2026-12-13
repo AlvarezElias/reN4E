@@ -6,6 +6,7 @@ using ReN4.Core.Validation;
 using ReN4.Host.Api;
 using ReN4.Interchange;
 using ReN4.Interchange.StreamDock;
+using ReN4.Platform.MacOS;
 using ReN4.Host.Profiles;
 using ReN4.Host.Runtime;
 using ReN4.Storage;
@@ -49,31 +50,55 @@ internal static class CliCommands
 
         options = context.ConfigureHost?.Invoke(options) ?? options;
 
-        var started = await RunningHost.StartAsync(options, context.Shutdown).ConfigureAwait(false);
+        StorageResult<RunningHost> started;
+        try
+        {
+            started = await RunningHost.StartAsync(options, context.Shutdown).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Closed while starting: nothing is left running, so there is nothing to report.
+            return CliApp.Ok;
+        }
+
         if (!started.IsSuccess)
         {
-            context.Error.WriteLine(started.Error);
+            Say(context.Error, started.Error);
             return CliApp.ProblemsFound;
         }
 
         await using var host = started.Value!;
         if (host.Services.Runtime is EngineRuntime engine)
         {
-            var engineStarted = await engine.StartAsync(context.Shutdown).ConfigureAwait(false);
-            if (!engineStarted.Ok)
+            try
             {
-                context.Error.WriteLine($"El motor del equipo no arrancó: {engineStarted.Message}");
+                var engineStarted = await engine.StartAsync(context.Shutdown).ConfigureAwait(false);
+                if (!engineStarted.Ok)
+                {
+                    Say(context.Error, $"El motor del equipo no arrancó: {engineStarted.Message}");
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Closed while the engine was still starting.
             }
         }
 
-        context.Out.WriteLine($"ren4 está escuchando en {host.BaseUri} (usuario \"{host.Services.Workspace.Current.UserId}\"). Pulsa Ctrl+C para salir.");
+        if (context.Shutdown.IsCancellationRequested)
+        {
+            // Nobody is left to read the address, and opening the browser now would only show a dead page.
+            Say(context, "ren4 se detuvo.");
+            return CliApp.Ok;
+        }
+
+        Say(context, $"ren4 está escuchando en {host.BaseUri} (usuario \"{host.Services.Workspace.Current.UserId}\"). Pulsa Ctrl+C para salir.");
         if (args.Flag("no-browser"))
         {
-            context.Out.WriteLine("Para abrir el editor: ren4 open");
+            Say(context, "Para abrir el editor: ren4 open");
         }
         else if (host.Services.Auth.IssueCode() is { } code && !context.Browser.TryOpen(LoginUrl(host.Port, code)))
         {
-            context.Out.WriteLine("No se pudo abrir el navegador. Ejecuta \"ren4 open\".");
+            Say(context, "No se pudo abrir el navegador. Ejecuta \"ren4 open\".");
         }
 
         try
@@ -84,8 +109,22 @@ internal static class CliCommands
         {
         }
 
-        context.Out.WriteLine("ren4 se detuvo.");
+        Say(context, "ren4 se detuvo.");
         return CliApp.Ok;
+    }
+
+    /// <summary>Writes to the console unless it is gone: a closed terminal tab must not break the shutdown.</summary>
+    private static void Say(CliContext context, string? text) => Say(context.Out, text);
+
+    private static void Say(TextWriter writer, string? text)
+    {
+        try
+        {
+            writer.WriteLine(text);
+        }
+        catch (Exception e) when (e is IOException or ObjectDisposedException or UnauthorizedAccessException)
+        {
+        }
     }
 
     // ---- validate -----------------------------------------------------------------------------
@@ -272,8 +311,60 @@ internal static class CliCommands
             Report("OK", "StreamDock", "no está en ejecución.");
         }
 
+        ReportPermissions(context, Report);
+
         context.Out.WriteLine(failures == 0 ? "Todo en orden." : $"Se encontraron {failures} problema(s).");
         return Task.FromResult(failures == 0 ? CliApp.Ok : CliApp.ProblemsFound);
+    }
+
+    private static void ReportPermissions(CliContext context, Action<string, string, string> report)
+    {
+        context.Out.WriteLine("Permisos de macOS (son de la app desde la que ejecutas ren4, por ejemplo Terminal; doctor solo los lee, nunca los pide):");
+        PermissionsReportResult? result;
+        try
+        {
+            result = context.Doctor.CheckPermissions();
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            report("AVISO", "Permisos", $"no se pudieron comprobar: {e.Message}");
+            return;
+        }
+
+        if (result is null)
+        {
+            report("AVISO", "Permisos", "no se pueden comprobar fuera de macOS.");
+            return;
+        }
+
+        foreach (var permission in result.Permissions)
+        {
+            if (permission.Status == PermissionStatus.Granted)
+            {
+                report("OK", permission.Name, "concedido.");
+                continue;
+            }
+
+            var state = permission.Status switch
+            {
+                PermissionStatus.Denied => "falta.",
+                PermissionStatus.NotDetermined => "macOS lo pedirá la primera vez que se use.",
+                _ => "no se puede comprobar ahora.",
+            };
+            report("AVISO", permission.Name, $"{state} {permission.Explanation}" + (permission.Remedy is null ? "" : $" Qué hacer: {permission.Remedy}"));
+        }
+
+        foreach (var tool in result.Tools)
+        {
+            if (tool.Exists)
+            {
+                report("OK", $"Herramienta {tool.Path}", $"está ({tool.UsedFor}).");
+            }
+            else
+            {
+                report("AVISO", $"Herramienta {tool.Path}", $"no está; hace falta para {tool.UsedFor}.");
+            }
+        }
     }
 
     // ---- approve ------------------------------------------------------------------------------
@@ -550,14 +641,41 @@ internal static class CliCommands
             return CliApp.ProblemsFound;
         }
 
-        var (data, exit) = OpenData(args, context);
-        if (data is null)
+        string profilesDirectory;
+        var importPaths = DataPaths.Resolve(context.GetEnvironmentVariable);
+        if (dryRun && !File.Exists(importPaths.DatabaseFile))
         {
-            return exit;
+            // A simulation must leave REN4_HOME as it found it: with no database yet there is nothing to open, and a
+            // missing profiles folder counts as empty.
+            var userId = args.Value("user") ?? UserId.Owner;
+            if (!UserId.IsValid(userId))
+            {
+                context.Error.WriteLine($"El id de usuario \"{userId}\" no es válido.");
+                return CliApp.UsageError;
+            }
+
+            if (userId != UserId.Owner)
+            {
+                // Without a database only the owner could exist, which is what the real import would say too.
+                context.Error.WriteLine($"No existe el usuario \"{userId}\".");
+                return CliApp.UsageError;
+            }
+
+            profilesDirectory = importPaths.ProfilesDirectory(userId);
+        }
+        else
+        {
+            var (data, exit) = OpenData(args, context);
+            if (data is null)
+            {
+                return exit;
+            }
+
+            profilesDirectory = data.User.ProfilesDirectory;
         }
 
         // A dry run reads the real folder (so ids that would collide are reported) but keeps what it "writes" in memory.
-        IProfileFileStore real = new DiskProfileFileStore(data.User.ProfilesDirectory);
+        IProfileFileStore real = new DiskProfileFileStore(profilesDirectory);
         IProfileFileStore store = dryRun ? new DryRunFileStore(real) : real;
 
         bool success;

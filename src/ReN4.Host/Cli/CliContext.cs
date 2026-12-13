@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using ReN4.Device.Platform.MacOS;
+using ReN4.Platform.MacOS;
 
 namespace ReN4.Host.Cli;
 
@@ -22,6 +23,12 @@ public interface IDoctorEnvironment
 
     /// <summary>Names of running processes that look like the official StreamDock software.</summary>
     IReadOnlyList<string> FindStreamDockProcesses();
+
+    /// <summary>
+    /// Reads the macOS permissions and tools ren4 needs. Only reads: it never asks for a permission or shows a macOS prompt.
+    /// Null when it cannot be checked (not macOS).
+    /// </summary>
+    PermissionsReportResult? CheckPermissions();
 }
 
 public sealed class SystemBrowserLauncher : IBrowserLauncher
@@ -78,6 +85,9 @@ public sealed class SystemDoctorEnvironment : IDoctorEnvironment
             .Select(i => $"{i.Product ?? "MiraBox N4E"} (página de uso 0x{i.UsagePage:X4})")
             .ToList();
     }
+
+    public PermissionsReportResult? CheckPermissions() =>
+        OperatingSystem.IsMacOS() ? new PermissionsReport().Create() : null;
 
     public IReadOnlyList<string> FindStreamDockProcesses()
     {

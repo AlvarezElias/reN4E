@@ -56,5 +56,11 @@ public sealed class HostServices
     /// <summary>Set once Kestrel is listening (the real port when 0 was requested).</summary>
     public int Port { get; internal set; }
 
+    /// <summary>
+    /// Writes a line to <c>logs/ren4.log</c> (does nothing without <see cref="HostOptions.FileLog"/>). For the runtime's own
+    /// messages: the log redacts secrets, but callers must still keep typed text and command output out of what they send.
+    /// </summary>
+    public Action<string> Log { get; internal set; } = static _ => { };
+
     public IDeckRuntime Runtime { get; internal set; } = null!;
 }
