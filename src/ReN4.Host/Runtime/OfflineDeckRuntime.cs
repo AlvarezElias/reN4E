@@ -185,6 +185,8 @@ public sealed class OfflineDeckRuntime(
             }
 
             var after = GetStatus().Profiles;
+            // A profile that appeared or vanished changes the list the editor shows, so it gets the new status too.
+            var listChanged = !before.Select(p => p.Id).Order(StringComparer.Ordinal).SequenceEqual(after.Select(p => p.Id).Order(StringComparer.Ordinal));
             // An empty id means the watcher lost track: compare everything.
             var targets = ids.Contains("") ? before.Select(p => p.Id).Concat(after.Select(p => p.Id)) : ids;
             foreach (var id in targets.Distinct())
@@ -196,6 +198,11 @@ public sealed class OfflineDeckRuntime(
                 {
                     Raise(new ProfileReloadedEvent { At = clock.GetUtcNow(), ProfileId = id, Revision = current?.Revision });
                 }
+            }
+
+            if (listChanged)
+            {
+                Raise(new StatusChangedEvent { At = clock.GetUtcNow(), Status = GetStatus() });
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ObjectDisposedException)
