@@ -21,10 +21,11 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T07b | Importador de StreamDock: atajos y rejillas de otros equipos | Sonnet · medium | T07 | integrada |
 | T08 | `ReN4.Web`: editor Blazor | Sonnet · medium | T01, T06 | integrada |
 | T09 | App de macOS, inicio con sesión y documentación de uso | Sonnet · low | T05, T06, T08 | pendiente |
-| T10 | Verificar con el usuario: deslizamiento, suspensión, regreso a StreamDock, cambio de app activa, permisos de macOS e importación de StreamDock | Coordinador + usuario | T00 | pendiente |
+| T10 | Verificar con el usuario: deslizamiento, suspensión, regreso a StreamDock, cambio de app activa, permisos de macOS e importación de StreamDock | Coordinador + usuario | T00 | en curso |
 | T11 | Pendientes antes de verificar: aprobar vía API, JSON legible, eventos sin equipo, registros, importar desde la CLI y captura en tests | ren4-dev (Sonnet · medium) | T05–T08 | integrada |
+| T12 | Errores de la prueba con el equipo: motivo en el registro, registro del motor, cierre con SIGHUP, permisos en `doctor`, `import --dry-run` y lista de perfiles sin equipo | ren4-dev (Sonnet · medium) | T11 | en curso |
 
-Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 → T09**.
+Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
 ## Registro
 
@@ -63,6 +64,14 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
   - `ren4 import --dry-run` crea `ren4.db` y las carpetas del usuario si no existen;
   - el registro del motor (`EngineRuntime` → `Console.Out`) todavía no va al archivo;
   - con `--offline`, `StatusChangedEvent` no se emite cuando cambia la lista de perfiles. |
+| 2026-12-07 | Repositorio en GitHub: `AlvarezElias/reN4E`, con `main` y `develop` (SHA-1). README con cómo ejecutar `ren4`, primeros pasos e instalación pendiente (`639abdd`, `02b2194`). |
+| 2026-12-07 | **T10, primera vuelta con el usuario** (perfil "verificacion", `ren4 run` desde Terminal.app). Detalle en la sección T10. Corregido en `develop` a partir de lo que encontró:
+  - botón "Activar en el equipo" arriba en el editor (`7ab572f`);
+  - el permiso se llama "Device Control and Data Access" en macOS 27, y hay que reiniciar `ren4` después de darlo (`5bc4100`);
+  - perfil siguiente y anterior, toque de zona igual a presionar la perilla y nivel de volumen o brillo en la franja (`f1d0eed`); el importador de StreamDock usa perfil siguiente para los `profile.rotate` sin `ProfileUUID`;
+  - documentación (`c02a217`).
+  - Errores encontrados que pasan a T12: `ren4 doctor` no revisa permisos, el registro no dice por qué falló una acción, y al cerrar la pestaña de Terminal `ren4` muere sin cerrar bien (no maneja SIGHUP). |
+| 2026-12-13 | Estado de `develop` (`c02a217`): 1 430 tests, 1 420 pasan y 10 manuales omitidos. T12 especificada para correr en paralelo con lo que falta de T10. |
 
 ---
 
@@ -419,6 +428,57 @@ Las APIs que consume están documentadas en [docs/api-local.md](docs/api-local.m
 - Build sin warnings y todos los tests en verde; al menos 25 tests nuevos.
 - Ningún test escribe fuera de carpetas temporales ni abre el N4E.
 - `docs/api-local.md` actualizado (aprobaciones con el host en marcha, registros e `import`).
+
+---
+
+## T10 · Verificar con el usuario
+
+La hace el coordinador junto al usuario, con el N4E y `ren4 run` desde Terminal.app (no desde el panel de Claude: macOS da el permiso a la app que arranca `ren4`). Datos en `~/Library/Application Support/reN4`; copia de los perfiles de prueba en `backups/perfiles-prueba-2026-12-07`.
+
+**Verificado el 2026-12-07:**
+
+- Teclas: Play/Pausa, Silencio, comando en Terminal, URL con toque corto y largo, Spotlight (atajo) y Escribir (texto con tildes).
+- Perilla de volumen al girar.
+- Deslizar en la franja cambia de página.
+- Aprobar acciones sensibles desde el editor.
+- Permisos de macOS: "Device Control and Data Access" para Terminal y Automatización de Terminal.
+
+**Falta:**
+
+1. Lo corregido el 7, en el equipo: nivel de volumen en la franja, toque de zona sin acción propia, perfil siguiente y anterior con la perilla 4, botón "Activar en el equipo".
+2. Cambio de app activa: un perfil ligado a una app se activa al pasar a ella y se deja al salir.
+3. Suspensión: dormir el Mac y despertarlo; el equipo vuelve a dibujar y responde.
+4. Desconectar y reconectar el cable con `ren4` en marcha.
+5. Importar la configuración real de StreamDock desde el editor y revisar a la vista tres o cuatro perfiles.
+6. Regreso a StreamDock: cerrar `ren4`, abrir StreamDock y comprobar que el equipo funciona con su configuración.
+7. Después de T12: cerrar la pestaña de Terminal con `ren4` en marcha (cierre limpio, sin `run/host.json`), `ren4 doctor` con los permisos y el motivo de una acción fallida en `logs/ren4.log`.
+
+---
+
+## T12 · Errores de la prueba con el equipo
+
+**Alcance:** `src/ReN4.Host/` (`Program.cs`, `Cli/`, `Logging/`, `Runtime/`), `tests/ReN4.Host.Tests/`, `docs/api-local.md` y la nota sobre `doctor` de `README.md`. Toca `src/ReN4.Engine/` o `src/ReN4.Platform.MacOS/` solo si no hay otra forma, y explícalo en el informe. Lee primero el Registro de T11 y del 2026-12-07.
+
+1. **Motivo en el registro.** `RuntimeEventLog` incluye `ActionRunEvent.Message` en las líneas de acción fallida, sin respuesta a tiempo y bloqueada. Ese mensaje ya excluye salida de comandos y texto escrito; si encuentras un camino en que no lo haga, corrígelo o descártalo y anótalo. Test: una acción fallida con mensaje deja el mensaje en el registro.
+2. **Registro del motor al archivo.** Hoy `Program.cs` pasa `Console.Out` a `EngineRuntime.Create`, así que los mensajes del motor no llegan a `logs/ren4.log`. Que vayan al mismo registro que el resto del host (y a la consola, como hoy), con las mismas reglas de qué nunca se registra. Test con un registro en carpeta temporal.
+3. **Cierre limpio al cerrar la terminal.** `Program.cs` maneja Ctrl+C y SIGTERM, pero no SIGHUP, que es lo que llega al cerrar la pestaña.
+   - SIGHUP (y SIGQUIT) cierran igual que SIGTERM: devolver el equipo, borrar `run/host.json` y registrar el cierre.
+   - Escribir en la consola cuando la terminal ya no existe no debe romper el cierre.
+   - Al arrancar, un `host.json` de un proceso que ya no existe se reemplaza sin error (comprueba si ya pasa).
+   - Prueba lo que se pueda sin enviar señales al proceso de los tests; la prueba real queda para T10.
+4. **Permisos en `ren4 doctor`.** `PermissionsReport` (`ReN4.Platform.MacOS`) ya existe pero `doctor` no lo usa.
+   - Agrégalo a `IDoctorEnvironment` para que los tests lo reemplacen, y muestra cada permiso y cada herramienta: `OK` si está, `AVISO` con el texto de cómo darlo si no.
+   - Nunca pide el permiso ni abre avisos de macOS: solo lee el estado.
+   - Aclara en la salida que el permiso es de la app desde la que se ejecuta `ren4` (por ejemplo Terminal).
+   - Actualiza la línea de `README.md` que dice que `doctor` no revisa permisos, y la tabla de comandos.
+5. **`ren4 import --dry-run` no crea nada.** Hoy crea `ren4.db` y las carpetas del usuario si no existen. Con `--dry-run` no se escribe nada en `REN4_HOME`; si la carpeta de perfiles no existe, se toma como vacía. Test: después del simulacro, la carpeta temporal sigue vacía.
+6. **Lista de perfiles sin equipo.** Con `--offline`, agregar o borrar una carpeta de perfil emite `StatusChangedEvent` con la lista nueva, para que el editor la actualice sin recargar. Test con tiempo límite.
+
+**Aceptación:**
+
+- Build sin warnings y todos los tests en verde; al menos 12 tests nuevos.
+- Ningún test escribe fuera de carpetas temporales, abre el N4E, consulta permisos reales ni envía señales.
+- `docs/api-local.md` y `README.md` actualizados (`doctor`, registro y cierre).
 
 ---
 
