@@ -241,19 +241,19 @@ public sealed class LoggingTests : IDisposable
     }
 
     [Fact]
-    public void Registra_acciones_fallidas_y_bloqueadas_con_tipo_y_ruta_sin_mensajes_ni_argumentos()
+    public void Registra_acciones_fallidas_y_bloqueadas_con_tipo_ruta_y_motivo()
     {
         var text = Relay(log =>
         {
             log.Handle(new ActionRunEvent
             {
                 At = Now, ProfileId = "demo", ActionPointer = "/pages/0/keys/1,1/onPress", ActionType = "terminal.run",
-                Outcome = ActionOutcome.Failed, Message = "salida del comando: contraseña-en-la-salida",
+                Outcome = ActionOutcome.Failed, Message = "El comando terminó con código 2.",
             });
             log.Handle(new ActionRunEvent
             {
                 At = Now, ProfileId = "demo", ActionPointer = "/pages/0/keys/1,2/onPress", ActionType = "text.type",
-                Outcome = ActionOutcome.Blocked, Message = "texto escrito: contraseña-escrita",
+                Outcome = ActionOutcome.Blocked, Message = "Falta el permiso de Accesibilidad.",
             });
             log.Handle(new ActionRunEvent
             {
@@ -264,8 +264,9 @@ public sealed class LoggingTests : IDisposable
 
         Assert.Contains("Acción fallida: terminal.run en demo/pages/0/keys/1,1/onPress", text);
         Assert.Contains("Acción bloqueada: text.type en demo/pages/0/keys/1,2/onPress", text);
+        Assert.Contains("Motivo: El comando terminó con código 2.", text);
+        Assert.Contains("Motivo: Falta el permiso de Accesibilidad.", text);
         Assert.DoesNotContain("media", text);
-        Assert.DoesNotContain("contraseña", text);
     }
 
     [Fact]
