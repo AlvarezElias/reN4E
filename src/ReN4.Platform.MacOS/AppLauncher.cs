@@ -129,16 +129,8 @@ public sealed partial class AppLauncher : IAppLauncher
         if (result.Success)
             return PlatformResult.Ok();
 
-        var detail = FirstLine(result.StandardError);
-        return PlatformResult.Fail(detail is null
-            ? $"No se pudo abrir {what}. {result.Describe()}"
-            : $"No se pudo abrir {what}: {detail}");
-    }
-
-    private static string? FirstLine(string text)
-    {
-        var line = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
-        return line is { Length: > 200 } ? line[..200] : line;
+        // open's own output can echo the full URL (and any token in it), and this message reaches the log: keep it out.
+        return PlatformResult.Fail($"No se pudo abrir {what}. {result.Describe()}");
     }
 
     private static string ExpandHome(string path) =>
