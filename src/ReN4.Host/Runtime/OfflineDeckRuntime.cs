@@ -22,6 +22,8 @@ public sealed class OfflineDeckRuntime(
     private IProfileChangeSource? _watcher;
     private Timer? _timer;
     private readonly SemaphoreSlim _reloadGate = new(1, 1);
+    // Covers a whole pass of ReloadDirtyAsync, which still reads the database after RefreshAsync releases _reloadGate.
+    private readonly SemaphoreSlim _passGate = new(1, 1);
     private bool _disposed;
 
     public event Action<RuntimeEvent>? EventRaised;
@@ -50,6 +52,11 @@ public sealed class OfflineDeckRuntime(
         timer?.Dispose();
 
         // Let a reload in progress finish (it drops its result, as _disposed is set), but never hang on it.
+        if (_passGate.Wait(TimeSpan.FromSeconds(2)))
+        {
+            _passGate.Release();
+        }
+
         if (_reloadGate.Wait(TimeSpan.FromSeconds(2)))
         {
             _reloadGate.Release();
@@ -164,6 +171,7 @@ public sealed class OfflineDeckRuntime(
 
     private async Task ReloadDirtyAsync()
     {
+        await _passGate.WaitAsync().ConfigureAwait(false);
         try
         {
             string[] ids;
@@ -184,7 +192,16 @@ public sealed class OfflineDeckRuntime(
                 return;
             }
 
-            var after = GetStatus().Profiles;
+            lock (_gate)
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+            }
+
+            var status = GetStatus();
+            var after = status.Profiles;
             // A profile that appeared or vanished changes the list the editor shows, so it gets the new status too.
             var listChanged = !before.Select(p => p.Id).Order(StringComparer.Ordinal).SequenceEqual(after.Select(p => p.Id).Order(StringComparer.Ordinal));
             // An empty id means the watcher lost track: compare everything.
@@ -202,12 +219,16 @@ public sealed class OfflineDeckRuntime(
 
             if (listChanged)
             {
-                Raise(new StatusChangedEvent { At = clock.GetUtcNow(), Status = GetStatus() });
+                Raise(new StatusChangedEvent { At = clock.GetUtcNow(), Status = status });
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ObjectDisposedException)
         {
             // A folder that disappears mid-read is not worth failing for; the next change tries again.
+        }
+        finally
+        {
+            _passGate.Release();
         }
     }
 
