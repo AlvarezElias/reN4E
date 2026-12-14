@@ -33,13 +33,13 @@ public sealed record ApprovalChange(string ProfileId, string Path, bool Approved
 
 public sealed record UserItem(string Id, string DisplayName, bool Active, DateTimeOffset CreatedAt, DateTimeOffset? LastUsedAt);
 
-public sealed record ImportedProfileInfo(string SourceId, string Id, string Name, bool Renamed);
+public sealed record ImportedProfileInfo(string SourceId, string Id, string Name, bool Renamed, bool Replaced = false, ActionCounts? Actions = null);
 
 /// <param name="Severity"><c>info</c>, <c>warning</c> or <c>error</c>.</param>
 public sealed record ReportLine(string Severity, string Code, string Text, string? Location);
 
 /// <param name="Status"><c>converted</c>, <c>convertedWithWarning</c>, <c>unsupported</c> or <c>ignored</c>.</param>
-public sealed record ActionLine(string Status, string SourceType, string SourceLocation, string? TargetLocation, string Message);
+public sealed record ActionLine(string Status, string SourceType, string SourceLocation, string? TargetLocation, string Message, string? Group = null);
 
 public sealed record ActionCounts(int Converted, int ConvertedWithWarning, int Unsupported, int Ignored);
 
@@ -50,7 +50,23 @@ public sealed record ImportReport(
     IReadOnlyList<ReportLine> Messages,
     ActionCounts? Actions,
     IReadOnlyList<ActionLine>? ActionDetails,
-    string Summary);
+    string Summary,
+    string? Backup = null);
+
+/// <summary>A profile found in a StreamDock folder (mirror of the host's <c>StreamDockCandidateDto</c>).</summary>
+public sealed record StreamDockCandidate(
+    string SourceId,
+    string Name,
+    string DeviceType,
+    string DeviceName,
+    bool IsN4Family,
+    int Pages,
+    int Keys,
+    int Knobs,
+    IReadOnlyList<string> Apps,
+    bool AssignedToN4E);
+
+public sealed record StreamDockAnalysis(bool Success, IReadOnlyList<StreamDockCandidate> Candidates, IReadOnlyList<ReportLine> Messages);
 
 // Request bodies.
 public sealed record ApprovalRequest(string ProfileId, string Path);
@@ -65,7 +81,9 @@ public sealed record TestActionRequest(string Pointer);
 
 public sealed record DuplicateRequest(string Id, string Name);
 
-public sealed record StreamDockImportRequest(string Path, bool Reflow);
+public sealed record StreamDockImportRequest(string Path, bool Reflow, IReadOnlyList<string>? Profiles = null, bool Replace = false);
+
+public sealed record StreamDockAnalyzeRequest(string Path);
 
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
@@ -82,6 +100,8 @@ public sealed record StreamDockImportRequest(string Path, bool Reflow);
 [JsonSerializable(typeof(ApprovalChange))]
 [JsonSerializable(typeof(IReadOnlyList<UserItem>))]
 [JsonSerializable(typeof(ImportReport))]
+[JsonSerializable(typeof(StreamDockAnalysis))]
+[JsonSerializable(typeof(StreamDockAnalyzeRequest))]
 [JsonSerializable(typeof(ApprovalRequest))]
 [JsonSerializable(typeof(SetActiveUserRequest))]
 [JsonSerializable(typeof(ActivateRequest))]

@@ -242,6 +242,38 @@ public class ApiClientTests
     }
 
     [Fact]
+    public async Task Importar_streamdock_envia_los_perfiles_elegidos_y_replace_y_lee_el_respaldo()
+    {
+        var (api, handler) = Make();
+        handler.Json(HttpStatusCode.OK, Session).Json(HttpStatusCode.OK,
+            """{"success":true,"profiles":[{"sourceId":"a1","id":"x","name":"X","renamed":false,"replaced":true,"actions":{"converted":3,"convertedWithWarning":0,"unsupported":1,"ignored":0}}],"sensitiveActions":0,"messages":[],"summary":"ok","backup":"backups/importacion-2026-12-14-101500.ren4"}""");
+
+        var result = await api.ImportStreamDockAsync("/tmp/perfiles", reflow: true, profiles: ["a1", "b2"], replace: true);
+
+        Assert.Contains("\"profiles\":[\"a1\",\"b2\"]", handler.Requests[1].Body);
+        Assert.Contains("\"replace\":true", handler.Requests[1].Body);
+        Assert.True(result.Value!.Profiles[0].Replaced);
+        Assert.Equal(1, result.Value.Profiles[0].Actions!.Unsupported);
+        Assert.Equal("backups/importacion-2026-12-14-101500.ren4", result.Value.Backup);
+    }
+
+    [Fact]
+    public async Task Analizar_streamdock_envia_la_ruta_y_lee_los_candidatos()
+    {
+        var (api, handler) = Make();
+        handler.Json(HttpStatusCode.OK, Session).Json(HttpStatusCode.OK,
+            """{"success":true,"candidates":[{"sourceId":"a1","name":"Mi N4E","deviceType":"MBox-N4E","deviceName":"N4E","isN4Family":true,"pages":2,"keys":10,"knobs":4,"apps":["Safari"],"assignedToN4E":true}],"messages":[]}""");
+
+        var result = await api.AnalyzeStreamDockAsync("~/perfiles");
+
+        Assert.EndsWith("/api/import/streamdock/analyze", handler.Requests[1].Url);
+        Assert.Contains("\"path\":\"~/perfiles\"", handler.Requests[1].Body);
+        var candidate = Assert.Single(result.Value!.Candidates);
+        Assert.True(candidate.AssignedToN4E);
+        Assert.Equal(["Safari"], candidate.Apps);
+    }
+
+    [Fact]
     public async Task Importar_un_paquete_sube_el_zip_como_cuerpo()
     {
         var (api, handler) = Make();
