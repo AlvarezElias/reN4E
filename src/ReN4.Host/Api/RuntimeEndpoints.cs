@@ -142,13 +142,16 @@ internal static class RuntimeEndpoints
 
         using var socket = await context.WebSockets.AcceptWebSocketAsync().ConfigureAwait(false);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, lifetime.ApplicationStopping);
+        // Cancelling a pending SendAsync aborts the socket, so the client's close only stops the wait for the
+        // next event; a send already in flight finishes and the close handshake can still complete.
+        using var clientClosed = CancellationTokenSource.CreateLinkedTokenSource(cancellation.Token);
         Task receiver = Task.CompletedTask;
         runtime.EventRaised += OnEvent;
         try
         {
             queue.Writer.TryWrite(new StatusChangedEvent { At = services.Clock.GetUtcNow(), Status = runtime.GetStatus() });
-            receiver = DrainIncomingAsync(socket, cancellation);
-            await foreach (var e in queue.Reader.ReadAllAsync(cancellation.Token).ConfigureAwait(false))
+            receiver = DrainIncomingAsync(socket, cancellation.Token, clientClosed);
+            await foreach (var e in queue.Reader.ReadAllAsync(clientClosed.Token).ConfigureAwait(false))
             {
                 var json = JsonSerializer.SerializeToUtf8Bytes(e, RuntimeJsonContext.Default.RuntimeEvent);
                 await socket.SendAsync(json, WebSocketMessageType.Text, endOfMessage: true, cancellation.Token).ConfigureAwait(false);
@@ -180,24 +183,22 @@ internal static class RuntimeEndpoints
         }
     }
 
-    /// <summary>Clients send nothing we act on; this only notices when they close, then stops the sender.</summary>
-    private static async Task DrainIncomingAsync(WebSocket socket, CancellationTokenSource cancellation)
+    /// <summary>Clients send nothing we act on; this only notices when they close or vanish, then stops the sender.</summary>
+    private static async Task DrainIncomingAsync(WebSocket socket, CancellationToken cancellationToken, CancellationTokenSource clientClosed)
     {
         var buffer = new byte[256];
         try
         {
-            while (!cancellation.IsCancellationRequested)
+            while (!cancellationToken.IsCancellationRequested)
             {
-                var received = await socket.ReceiveAsync(buffer, cancellation.Token).ConfigureAwait(false);
-                if (received.MessageType == WebSocketMessageType.Close)
-                {
-                    await cancellation.CancelAsync().ConfigureAwait(false);
-                    break;
-                }
+                var received = await socket.ReceiveAsync(buffer, cancellationToken).ConfigureAwait(false);
+                if (received.MessageType == WebSocketMessageType.Close) break;
             }
         }
         catch (Exception e) when (e is OperationCanceledException or WebSocketException)
         {
         }
+
+        await clientClosed.CancelAsync().ConfigureAwait(false);
     }
 }
