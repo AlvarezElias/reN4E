@@ -262,7 +262,7 @@ public class ApiClientTests
     {
         var (api, handler) = Make();
         handler.Json(HttpStatusCode.OK, Session).Json(HttpStatusCode.OK,
-            """{"success":true,"candidates":[{"sourceId":"a1","name":"Mi N4E","deviceType":"MBox-N4E","deviceName":"N4E","isN4Family":true,"pages":2,"keys":10,"knobs":4,"apps":["Safari"],"assignedToN4E":true}],"messages":[]}""");
+            """{"success":true,"candidates":[{"sourceId":"a1","name":"Mi N4E","deviceType":"MBox-N4E","deviceName":"N4E","isN4Family":true,"pages":2,"keys":10,"knobs":4,"apps":["Safari"],"assignedToN4E":true,"connected":false}],"messages":[]}""");
 
         var result = await api.AnalyzeStreamDockAsync("~/perfiles");
 
@@ -270,6 +270,7 @@ public class ApiClientTests
         Assert.Contains("\"path\":\"~/perfiles\"", handler.Requests[1].Body);
         var candidate = Assert.Single(result.Value!.Candidates);
         Assert.True(candidate.AssignedToN4E);
+        Assert.False(candidate.Connected);
         Assert.Equal(["Safari"], candidate.Apps);
     }
 

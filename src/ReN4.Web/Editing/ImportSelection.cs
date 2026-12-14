@@ -11,13 +11,16 @@ public sealed class ImportSelection
     /// <summary>Where StreamDock keeps its profiles on a Mac.</summary>
     public const string DefaultPath = "~/Library/Application Support/HotSpot/StreamDock/profiles";
 
+    /// <summary>For the N4 Pro profiles of the family: not the user's device, but the same grid.</summary>
+    public const string CompatibleNote = "compatible: misma rejilla";
+
     private readonly HashSet<string> _selected;
 
     public ImportSelection(IReadOnlyList<StreamDockCandidate> candidates)
     {
         Candidates = candidates;
-        ForN4E = candidates.Where(c => c.IsN4Family).ToList();
-        OtherGroups = candidates.Where(c => !c.IsN4Family)
+        ForN4E = candidates.Where(c => c.Connected).ToList();
+        OtherGroups = candidates.Where(c => !c.Connected)
             .GroupBy(c => c.DeviceName)
             .OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase)
             .Select(g => new DeviceGroup(g.Key, g.ToList()))
@@ -29,7 +32,7 @@ public sealed class ImportSelection
 
     public IReadOnlyList<StreamDockCandidate> Candidates { get; }
 
-    /// <summary>"Para tu N4E": the profiles of the N4 family.</summary>
+    /// <summary>"Para tu N4E": the profiles of the device the user has connected.</summary>
     public IReadOnlyList<StreamDockCandidate> ForN4E { get; }
 
     /// <summary>"Otros equipos": the rest, by device.</summary>
@@ -75,6 +78,7 @@ public sealed class ImportSelection
             Plural(candidate.Knobs, "perilla", "perillas"),
         };
         if (candidate.Apps.Count > 0) parts.Add("se activa con " + string.Join(", ", candidate.Apps));
+        if (candidate.IsN4Family && !candidate.Connected) parts.Add(CompatibleNote);
         return string.Join(" · ", parts);
     }
 

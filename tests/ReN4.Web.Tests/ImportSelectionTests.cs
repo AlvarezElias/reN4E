@@ -5,8 +5,9 @@ namespace ReN4.Web.Tests;
 
 public class ImportSelectionTests
 {
-    private static StreamDockCandidate C(string id, string name, string device, bool n4, int pages = 1, int keys = 3, int knobs = 0, bool assigned = false, params string[] apps) =>
-        new(id, name, device.ToLowerInvariant(), device, n4, pages, keys, knobs, apps, assigned);
+    // "n4" here means the profile is for the connected device; a profile of the family that is not is built with C(..., n4: false, family: true).
+    private static StreamDockCandidate C(string id, string name, string device, bool n4, int pages = 1, int keys = 3, int knobs = 0, bool assigned = false, string[]? apps = null, bool family = false) =>
+        new(id, name, device.ToLowerInvariant(), device, n4 || family, pages, keys, knobs, apps ?? [], assigned, n4);
 
     private static ImportSelection Sample() => new(
     [
@@ -99,7 +100,27 @@ public class ImportSelectionTests
     public void La_descripcion_muestra_paginas_teclas_perillas_y_apps()
     {
         Assert.Equal("2 páginas · 10 teclas · 4 perillas", ImportSelection.Describe(C("a", "T", "N4E", true, 2, 10, 4)));
-        Assert.Equal("1 página · 1 tecla · 0 perillas · se activa con Safari, Notas", ImportSelection.Describe(C("a", "T", "N4E", true, 1, 1, 0, false, "Safari", "Notas")));
+        Assert.Equal("1 página · 1 tecla · 0 perillas · se activa con Safari, Notas", ImportSelection.Describe(C("a", "T", "N4E", true, 1, 1, 0, false, ["Safari", "Notas"])));
+    }
+
+    [Fact]
+    public void Un_N4_Pro_de_la_familia_que_no_esta_conectado_va_en_otros_equipos_con_la_nota_de_compatible()
+    {
+        var selection = new ImportSelection(
+        [
+            C("a", "Mío", "N4E", true),
+            C("p", "Pro de fábrica", "N4 Pro", false, family: true),
+        ]);
+
+        Assert.Equal(["a"], selection.SelectedIds);
+        Assert.Equal(["a"], selection.ForN4E.Select(c => c.SourceId));
+        var group = Assert.Single(selection.OtherGroups);
+        Assert.Equal("N4 Pro", group.DeviceName);
+        Assert.Contains("compatible: misma rejilla", ImportSelection.Describe(group.Candidates[0]));
+        Assert.DoesNotContain("compatible", ImportSelection.Describe(selection.ForN4E[0]));
+
+        selection.Set("p", true);
+        Assert.Equal(["a", "p"], selection.SelectedIds);
     }
 
     [Fact]

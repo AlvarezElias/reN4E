@@ -26,6 +26,7 @@ public static class ImportReportSummary
         ["streamdock.page-missing"] = "Página de la lista que no se encontró",
         ["streamdock.page-unreadable"] = "Página que no se pudo leer",
         ["streamdock.skipped-folder"] = "Carpeta que no se pudo leer",
+        ["streamdock.profiles-link"] = "Carpeta profiles que es un enlace",
         ["streamdock.profile-skipped"] = "Perfil que no se importó",
         ["streamdock.app-identifier"] = "Perfil que se activa con una app",
         ["streamdock.delays"] = "Pausas entre acciones",

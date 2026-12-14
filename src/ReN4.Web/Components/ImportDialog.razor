@@ -60,7 +60,7 @@
                     {
                         <details class="other-devices">
                             <summary>Otros equipos (perfiles de fábrica): @selection.OtherCount</summary>
-                            <p class="help">StreamDock crea perfiles de fábrica para cada modelo que conoce. No son del N4E y vienen sin marcar.</p>
+                            <p class="help">StreamDock crea perfiles de fábrica para cada modelo que conoce. No son del N4E y vienen sin marcar. Los de la familia N4 (como el N4 Pro) usan la misma rejilla y se importan sin repartir en páginas.</p>
                             <CheckField Label="Repartir en páginas los perfiles de equipos con más teclas" Value="_reflow" ValueChanged="v => _reflow = v"
                                         Help="Se reparten en páginas de 10 teclas, en orden de lectura." />
                             @foreach (var group in selection.OtherGroups)
