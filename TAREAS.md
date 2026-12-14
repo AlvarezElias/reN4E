@@ -24,6 +24,8 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T10 | Verificar con el usuario: deslizamiento, suspensión, regreso a StreamDock, cambio de app activa, permisos de macOS e importación de StreamDock | Coordinador + usuario | T00 | en curso |
 | T11 | Pendientes antes de verificar: aprobar vía API, JSON legible, eventos sin equipo, registros, importar desde la CLI y captura en tests | ren4-dev (Sonnet · medium) | T05–T08 | integrada |
 | T12 | Errores de la prueba con el equipo: motivo en el registro, registro del motor, cierre con SIGHUP, permisos en `doctor`, `import --dry-run` y lista de perfiles sin equipo | ren4-dev (Sonnet · medium) | T11 | integrada |
+| T23 | Importador de StreamDock 2: solo perfiles del N4E, rejilla real, imágenes de StreamDock (`.mbg` y de fábrica), acciones del sistema y elegir qué importar | ren4-dev (Sonnet · **high**) | T07b | en curso |
+| T24 | Packs de iconos: importar los `.sdIconPack` y elegir iconos desde el editor | ren4-dev (Sonnet · medium) | T08 | en curso |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -78,6 +80,14 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
   - con una base ya existente, `import --dry-run` la abre y puede migrarla;
   - para T10: cerrar la pestaña de Terminal con `ren4` en marcha y `ren4 doctor` con los permisos. |
 | 2026-12-13 | T10, segunda vuelta con el usuario (detalle en la sección T10). El usuario pidió un plan de mejoras: T13 a T20 en "Próximas". |
+| 2026-12-14 | **T10: el usuario importó su carpeta real de StreamDock desde el editor.** Se importaron 62 perfiles con decenas de avisos cada uno. El coordinador analizó la carpeta (solo lectura) y encontró:
+  - solo 3 de 63 perfiles son del N4E: `DeviceUUID` es el **tipo de equipo** (`MBox-N4E`, `K1ProUS`, `XL`…), y el resto son perfiles de fábrica que StreamDock crea para 15 modelos;
+  - en el N4E la rejilla es 5×3: la fila `y=0` son las perillas y las filas 1 y 2, las teclas. El importador lo tomaba como un equipo de 15 teclas y lo repartía en 2 páginas;
+  - los `.mbg` son GIF disfrazados y se pueden decodificar (80 de 80);
+  - las imágenes `Images/siri/action` y similares son de los complementos que trae StreamDock.app;
+  - `system.openApps` guarda el catálogo entero de apps instaladas y el índice de la elegida: el importador armaba una secuencia que **abría unas 100 apps** con una sola tecla;
+  - un atajo en una perilla usa sus 3 casillas como girar a la izquierda, girar a la derecha y presionar.
+  Todo esto está en [docs/formato-streamdock.md](docs/formato-streamdock.md). El usuario pidió llegar a la paridad con StreamDock en teclas, perillas y packs de iconos (sin integraciones como OBS por ahora). Se especifican T23 y T24, en paralelo: solo comparten archivos de DTO y del cliente de la API, con cambios que se suman. |
 
 ---
 
@@ -503,6 +513,150 @@ La hace el coordinador junto al usuario, con el N4E y `ren4 run` desde Terminal.
 
 ---
 
+## T23 · Importador de StreamDock 2 · *high*
+
+**Alcance:** `src/ReN4.Interchange/StreamDock/`, `tests/ReN4.Interchange.Tests/`, la importación de StreamDock en `src/ReN4.Host/` (`Api/InterchangeEndpoints.cs`, `Api/Dtos.cs`, el contexto JSON, `Cli/`), sus tests en `tests/ReN4.Host.Tests/`, en `src/ReN4.Web/` el diálogo y el informe de importación (`ImportDialog.razor`, `ImportReportView.razor`, el cliente y los modelos de la API) con sus tests, y `docs/api-local.md`.
+
+Lee primero [docs/formato-streamdock.md](docs/formato-streamdock.md) completo: la sección **"Hallazgos del 2026-12-14"** manda sobre lo anterior. Todo lo que sea una suposición sobre StreamDock sigue en `StreamDockMapping.cs`.
+
+1. **Solo los perfiles del N4E, salvo que se pidan otros.**
+   - `DeviceUUID` del manifiesto raíz es el tipo de equipo. Se compara sin espacios al principio ni al final y sin distinguir mayúsculas. Familia N4: `MBox-N4E`, `MBox-N4`, `N4ProE` y `N4Pro`. El número de serie (`DeviceSerialNumber`) sigue sin importarse ni mostrarse.
+   - Nuevo `StreamDockImporter.AnalyzeAsync(path, options)`, que **no escribe nada** y devuelve los candidatos. Para cada uno: id de origen, nombre, tipo de equipo, si es de la familia N4, cantidad de páginas, teclas y perillas con acción, apps que lo activan y si es el perfil que StreamDock tiene asignado al N4E.
+   - El perfil asignado sale de `config/StreamDockConfig.plist`, junto a la carpeta `profiles` (texto tipo INI, ver el documento). Si no está o no se entiende, no es un error.
+   - `ImportAsync` recibe la lista de ids de origen a importar. Sin lista, importa solo la familia N4.
+   - Los omitidos se informan en **un solo mensaje** agrupado por equipo, por ejemplo: "Se omitieron 60 perfiles de otros equipos (K1 Pro: 7, XL: 5, …)". No van en el detalle por acción.
+   - El reparto en páginas (`Reflow`) se aplica solo a perfiles de otros equipos.
+2. **Rejilla de la familia N4** (verificada en la copia real):
+   - `x` es la columna, de 0 a 4;
+   - `y=0` con `x` de 0 a 3 es la perilla `x+1`, sin importar `Controller`;
+   - `y=1` es la fila 1 de teclas e `y=2` la fila 2. Ponlo en una constante: falta confirmar a la vista cuál fila es la de arriba (T10);
+   - `4,0` no existe en el panel: se informa;
+   - `-1,-1` y `touchbar` (N4 Pro) siguen como hoy;
+   - la imagen de una perilla es la de su zona de la franja: va a `KnobSpec.Icon`, que el motor ya dibuja en la zona;
+   - un perfil de la familia N4 nunca dispara el aviso de reparto.
+3. **Páginas:**
+   - `Pages.Pages` incluye a la propia página raíz. No es una página faltante: hoy da el aviso falso "La página 1 de la lista no se encontró".
+   - Las subcarpetas de `profiles/` que no están en la lista son restos: se omiten con un solo mensaje informativo con su cantidad, sin crear páginas "Carpeta N".
+   - El orden de las páginas es el de la lista.
+4. **Imágenes:**
+   - **`.mbg`:** se decodifica a `.gif` con el algoritmo del documento. Comprueba que el resultado sea un GIF completo (cabecera, bloques y final); si no, se avisa y la tecla queda sin icono.
+   - **Imágenes de complementos.** Rutas como `Images/siri/action`, `Images/actions/record/off` o `static/img/default.jpg` son relativas a la carpeta del complemento de esa acción. Son las de StreamDock.app y las de `plugins/` en la carpeta de datos.
+     - Busca primero en `Images/` de la página y de la raíz, como hoy. Después, en el complemento cuyo `manifest.json` declara ese `UUID` en `Actions[]`.
+     - Prueba el nombre tal cual y luego con `.png`, `.jpg`, `.jpeg` y `.gif`, sin distinguir mayúsculas.
+   - **Sin imagen en el estado:** usa la imagen por defecto de la acción en el manifiesto del complemento (`States[State].Image`, o `States[0]`). Si tampoco hay, y la tecla no tiene título, usa como título el `Name` de la acción.
+   - **Rutas absolutas** (las de `openApps`, por ejemplo): solo si quedan dentro de la carpeta de datos de StreamDock. Si no, se avisa.
+   - **Seguridad:**
+     - toda ruta se normaliza (`Path.GetFullPath`) y debe quedar dentro de su carpeta base;
+     - se rechazan enlaces simbólicos y archivos de más de 32 MB;
+     - SVG no: se avisa.
+   - **Nuevas opciones:**
+     - `AppResourcesPath`, por defecto `/Applications/StreamDock.app/Contents/Resources`;
+     - `DataPath`, por defecto la carpeta que contiene a `profiles`.
+     Los tests usan carpetas falsas temporales: ningún test lee `/Applications` ni `HotSpot`.
+5. **Acciones** (tabla completa en el documento):
+   - **`system.openApps`:** abre **una** app, `applications[appId]` (índice desde 0), con `app.open`. Su icono es la imagen del estado o, si no hay, `applications[appId].image`. Un índice fuera de rango queda como no soportado. Test de regresión: un catálogo de 50 apps produce un solo `app.open`.
+   - **`system.hotkey` en una perilla:** casilla 0 = `onRotateLeft`, 1 = `onRotateRight`, 2 = `onPress`. En una tecla se usa la casilla 0; si hay otras usadas, se avisa (ya no se arma una secuencia).
+   - **Perillas:**
+     - `touchbar.volume` y `system.volume`: giro ±2, y presionar alterna el silencio;
+     - `device.brightness`: giro ±10 del brillo del N4E;
+     - `page.change`: página anterior y siguiente;
+     - `profile.rotate`: perfil anterior y siguiente;
+     - `touchbar.screen.brightness`: sin equivalente hasta T16. Se conserva como desconocida, con su icono, y el mensaje lo dice.
+   - **Acciones del sistema de macOS:**
+     - `touchbar.dispatchcenter` abre Mission Control;
+     - `touchbar.launchpad` abre Apps (macOS 26 o posterior) o Launchpad, según cuál exista (comprobación inyectable para los tests);
+     - `touchbar.siri` abre Siri;
+     - `touchbar.desktopsaver` abre `ScreenSaverEngine`;
+     - `touchbar.screenshot` es `hotkey` `cmd+shift+5`, con aviso;
+     - `touchbar.sleep` y `quickcontrol.sleep` son `applescript` (`tell application "System Events" to sleep`), sensible;
+     - `hotkey.quickcontrol.mute`, `volumeup` y `volumedown` son audio;
+     - `quicktool.calculator`, `mail` y `music` abren su app;
+     - `hotkey.browser.back`, `forward` y `refresh` son `cmd+[`, `cmd+]` y `cmd+r`;
+     - `page.previous` y `page.next` son lo mismo en reN4.
+   - **`system.open` sin ruta:** la tecla se importa con su icono y título, sin acción, como `Ignored` ("sin configurar").
+   - **Integraciones** (`obsstudio.*` y complementos): como hoy, desconocidas, pero ahora con su icono del complemento y el `Name` como título. El mensaje agrupa por integración ("Integración no soportada: OBS").
+6. **Reimportar sin duplicar.** Opción `replace` en la API y en la CLI: si ya existe un perfil con el id que tocaría, se reemplaza.
+   - Antes, el host guarda un `.ren4` de los perfiles que va a reemplazar en `backups/importacion-<fecha y hora>.ren4`, con permisos `0600`.
+   - Si la conversión de un perfil falla, ese perfil existente no se toca.
+   - El informe lista los reemplazados y la ruta del respaldo. Sin `replace` se comporta como hoy (`-2`, `-3`, …).
+7. **API y CLI:**
+   - `POST /api/import/streamdock/analyze` con `{ path }` devuelve los candidatos y los mensajes del análisis.
+   - `POST /api/import/streamdock` acepta además `profiles: [idsDeOrigen]` y `replace`.
+   - CLI: `ren4 import streamdock <carpeta> [--dry-run] [--all] [--replace]`.
+     - Por defecto importa la familia N4; `--all` importa todo.
+     - `--dry-run` muestra los candidatos con su equipo y cuáles se importarían.
+   - Actualiza `docs/api-local.md`.
+8. **Editor: importar en dos pasos.**
+   - La ruta viene prellenada con `~/Library/Application Support/HotSpot/StreamDock/profiles`.
+   - "Analizar" muestra los candidatos. Arriba van los de **"Para tu N4E"**, marcados, con una insignia en el asignado en StreamDock. Debajo, **"Otros equipos (perfiles de fábrica)"**, plegado y sin marcar, agrupado por equipo.
+   - Cada candidato muestra nombre, páginas, teclas, perillas y apps.
+   - La casilla "Reemplazar los perfiles con el mismo nombre (se guarda un respaldo)" está desmarcada por defecto. Después, "Importar N perfiles".
+   - **El informe se agrupa:**
+     - arriba, un resumen por perfil con convertidas, con aviso y no soportadas;
+     - los mensajes repetidos se agrupan por código con su cantidad (por ejemplo, "Imagen no encontrada ×12");
+     - el detalle va plegado.
+     Nada de decenas de líneas iguales como hoy.
+
+**Aceptación:**
+
+- Build sin warnings y todos los tests en verde; al menos 30 tests nuevos.
+- Con una fixture inventada de N4E (perillas en `y=0`, 10 teclas en `y=1` e `y=2`, una página extra listada y dos carpetas sueltas), el resultado tiene:
+  - 4 perillas con su icono;
+  - 10 teclas en una sola página más la página extra;
+  - ningún aviso de reparto ni de página faltante.
+- Un `.mbg` armado en el test con el algoritmo inverso se decodifica igual al GIF original.
+- Imagen de complemento sin extensión, imagen por defecto del manifiesto y ruta que escapa de la carpeta (rechazada), resueltas desde una carpeta de app falsa.
+- Perfiles de otros equipos omitidos por defecto e incluidos con la lista; `openApps` con 50 apps produce un solo `app.open`; atajo de 3 casillas en una perilla.
+- `replace` deja el respaldo y no toca nada si la conversión falla. `analyze` no escribe nada.
+- Las fixtures no contienen imágenes ni textos copiados de StreamDock: se generan en los tests.
+
+## T24 · Packs de iconos
+
+**Alcance:** `src/ReN4.Storage/DataPaths.cs` (solo la carpeta nueva), un archivo nuevo de endpoints en `src/ReN4.Host/Api/` con su registro, sus DTO y su contexto JSON, en `src/ReN4.Web/` `IconEditor.razor` y un componente nuevo para elegir iconos, más el cliente y los modelos de la API, los tests de esos proyectos y `docs/api-local.md`. Formato `.sdIconPack` en [docs/formato-streamdock.md](docs/formato-streamdock.md). T23 corre en paralelo y también toca los DTO y el cliente de la API: limítate a agregar.
+
+1. **Carpeta de packs por usuario:** `users/<id>/iconpacks/<id-del-pack>/`, con permisos `0700`. El id del pack sale del nombre de la carpeta `.sdIconPack`, sin la extensión, saneado a `[a-z0-9.-]`.
+2. **Leer un pack:**
+   - de `manifest.json`: `Name`, `Version`, `Author`, `URL`, `Icon`, `License` e `Images` (carpeta, por defecto `icons`);
+   - de `icons.json`: lista de `{ path, name, tags[] }`;
+   - las etiquetas se recortan (vienen con espacios);
+   - si falta `icons.json`, se listan las imágenes de la carpeta con el nombre del archivo como nombre;
+   - un pack con errores se informa y no rompe la lista.
+3. **Importar packs.** `POST /api/iconpacks/import` con `{ path }`: una carpeta `.sdIconPack` o una carpeta que los contiene (la de StreamDock es `~/Library/Application Support/HotSpot/StreamDock/icons`).
+   - Copia a la carpeta del usuario solo `manifest.json`, `icons.json`, la licencia, el icono y las imágenes (PNG, JPG, GIF, WebP).
+   - Límites:
+     - 10 000 iconos y 300 MB por pack;
+     - 32 MB por imagen;
+     - sin enlaces simbólicos ni rutas que escapen.
+   - Escribe en una carpeta temporal y la mueve al final. Si el pack ya existe, lo reemplaza.
+   - Devuelve un informe: packs importados, cantidad de iconos y omitidos con su motivo.
+4. **Consultar:**
+   - `GET /api/iconpacks`: id, nombre, autor, versión, URL, cantidad de iconos y URL del icono del pack;
+   - `GET /api/iconpacks/{id}/icons?q=&offset=&limit=`: búsqueda por nombre y etiquetas, sin distinguir mayúsculas ni tildes, paginada (`limit` máximo 500);
+   - `GET /api/iconpacks/{id}/files/{*path}`: la imagen, con su tipo, solo si está declarada en el pack o en su carpeta de imágenes;
+   - `GET /api/iconpacks/{id}/license`: el texto de la licencia;
+   - `DELETE /api/iconpacks/{id}`.
+   Todo detrás de la misma autenticación que el resto de la API.
+5. **Editor:**
+   - En `IconEditor`, un botón "Elegir de un pack…" abre un selector con la lista de packs, un buscador y una rejilla de miniaturas, con carga diferida y de a 200.
+   - Al elegir un icono, se copia a los assets del perfil con la API que ya existe y queda como icono de la tecla, perilla o zona.
+   - Sin packs, el selector ofrece "Importar los packs de StreamDock" con la ruta prellenada.
+   - Se muestran el autor y un enlace a la licencia.
+   - Accesible con teclado: la rejilla navega con flechas, y Enter elige.
+6. `docs/api-local.md` con los endpoints nuevos.
+
+**Aceptación:**
+
+- Build sin warnings y todos los tests en verde; al menos 20 tests nuevos.
+- Los tests generan sus packs en carpetas temporales: nada de imágenes reales ni de `HotSpot`.
+- Casos que deben cubrir:
+  - pack con `icons.json`, pack sin él y etiquetas con espacios;
+  - ruta que escapa, enlace simbólico, imagen demasiado grande y formato no permitido, todos rechazados;
+  - búsqueda con y sin tildes, y paginación;
+  - archivo no declarado, que da 404;
+  - aislamiento entre usuarios y reimportar, que reemplaza.
+
+---
+
 ## Próximas (se detallan antes de lanzarlas)
 
 - **T09 · Empaquetado**, en partes que se lanzan de a una:
@@ -527,4 +681,4 @@ Salen de la prueba con el equipo. La idea es ir sumándolas de a una; cada una s
 - **T21 · Sonidos de Discord (investigar).** Teclas que reproducen sonidos de la soundboard de Discord, o una integración configurable parecida. Primero investigar qué permite Discord: soundboard, atajos de teclado propios, API para bots o RPC local, y los límites de sus términos. Después, proponer cómo configurarlo desde el editor. Solo investigación hasta que el usuario elija un camino.
 - **T22 · Capas por app: cambio parcial al abrir una app.** Hoy un perfil ligado a una app reemplaza todo. La idea es una capa que cambia solo algunas teclas y deja fijo el resto, por ejemplo la pantalla táctil y las perillas. Ejemplo con VS Code: búsqueda general, buscar archivo, nueva terminal y abrir Claude Code. Evaluar el modelo: un perfil base más capas por app que heredan lo que no definen. Se apoya en T14, que trae los controles comunes a nivel de perfil. Primero un diseño corto para acordar con el usuario.
 
-Orden propuesto: cerrar T10 → T13 y T14 (arreglos chicos que se notan en el uso diario) → T15 y T16 → T17 → T20 → T18 → T19 → T22. T21 cuando haya tiempo para investigar. T09 (empaquetado) puede ir antes o después: lo decide el usuario.
+Orden propuesto: T23 y T24 (paridad con StreamDock, pedido del 2026-12-14) → cerrar T10 → T13 y T14 (arreglos chicos que se notan en el uso diario) → T15 y T16 → T17 → T20 → T18 → T19 → T22. T21 cuando haya tiempo para investigar. T09 (empaquetado) puede ir antes o después: lo decide el usuario.

@@ -97,3 +97,104 @@ El importador usa una **tabla de mapeo por `DeviceModel`** (coordenada y control
 | Complementos: `com.mirabox.streamdock.time.*`, `weather`, `calendar`, `memo`, `obsstudio.*`, `emoticons`, `pr` | 2–26 | varios | no soportados: se conservan el icono y el título, y se informa |
 
 Toda acción sin equivalente se importa como `UnknownAction`, **conservando el JSON original** para no perder información, y aparece en el informe con su tipo.
+
+## Hallazgos del 2026-12-14 (mandan sobre lo anterior)
+
+Análisis del coordinador sobre la carpeta real del usuario, solo lectura: 63 perfiles, 80 `.mbg` y StreamDock.app instalada. Como antes, aquí solo hay estructura: ni identificadores, ni rutas personales, ni nombres reales.
+
+### `DeviceUUID` es el tipo de equipo
+
+`DeviceUUID` no identifica al equipo concreto (eso es `DeviceSerialNumber`): nombra el **modelo**. StreamDock crea perfiles de fábrica ("Favoritos", "Panel", "Touch Bar", "Multimedia", "Word", "Photoshop"…) para cada modelo que conoce, así que la carpeta tiene perfiles de 15 modelos aunque el usuario tenga un solo equipo.
+
+| `DeviceUUID` (puede traer espacios al final) | Equipo |
+|---|---|
+| `MBox-N4E`, `MBox-N4` | N4E y N4 (las subpáginas suelen decir `MBox-N4`) |
+| `N4ProE`, `N4Pro` | N4 Pro: misma rejilla que el N4E, más `-1,-1` y `touchbar` |
+| `K1ProUS`, `XL`, `MBox-N3`, `MBox-N3E`, `MBox-N1E`, `H1Pro`, `H1V3-E`, `M18V25`, `M18V25E`, `293V25`, `293V3`, `293V3E`, `StreamDock[293S]`, `StreamDock[293SV3]` | otros equipos |
+
+En la copia, solo 3 perfiles eran del N4E.
+
+### Rejilla de la familia N4: 5×3
+
+| Coordenada | Control |
+|---|---|
+| `0,0` … `3,0` | perillas 1 a 4. Su imagen (176×112) es la de la zona de la franja sobre esa perilla |
+| `0,1` … `4,1` | fila 1 de teclas |
+| `0,2` … `4,2` | fila 2 de teclas |
+
+`Controller` no es confiable: muchas acciones en `y=0` lo traen vacío. Falta confirmar a la vista si `y=1` es la fila de arriba.
+
+### Páginas
+
+- `Pages.Pages` incluye a la **propia página raíz** como primer elemento. Las demás están en `profiles/`.
+- Las subcarpetas de `profiles/` que no figuran en la lista son restos de páginas borradas, con solo la perilla de cambio de página. No son carpetas abiertas desde una tecla.
+
+### `.mbg`: GIF disfrazado
+
+Verificado con 80 de 80 archivos:
+
+```text
+"mbg89a" + 6 bytes de relleno ("HJG9:b") + C
+C = A' + M + B + M
+  A' = los primeros bytes del GIF sin su cabecera "GIF89a", cada uno sumado 1 (mod 256)
+  M  = una cadena marcador ASCII de 64 bytes, siempre la misma
+  B  = el resto del GIF, tal cual, terminado en 0x3B
+```
+
+Para decodificar:
+
+1. Busca la primera aparición de `M` en `C`. En la copia siempre estaba en la posición 594, pero no lo des por sentado.
+2. Resta 1 a cada byte anterior a esa posición.
+3. Quita todas las apariciones de `M`.
+4. Antepón `GIF89a`.
+
+El marcador se reconoce como la secuencia de 64 bytes que aparece al final del archivo (los últimos 64) y se repite antes. Salen GIF animados de 126×126 a 800×600; los de las perillas son de 176×112.
+
+### Imágenes de complementos
+
+- `Image` puede ser una ruta **sin extensión** relativa a la carpeta del complemento que implementa la acción: `Images/siri/action` → `…/com.hotspot.streamdock.touchbar.sdPlugin/Images/siri/action.jpg`.
+- Las carpetas de complementos están en `StreamDock.app/Contents/Resources/plugins/*.sdPlugin` (los de fábrica) y en `<datos>/plugins/*.sdPlugin` (los instalados). `<datos>` es la carpeta que contiene a `profiles`.
+- El `manifest.json` de cada complemento lista sus acciones (`Actions[].UUID`) con su imagen por defecto (`States[i].Image`, también sin extensión). Varias acciones de una tecla traen `Image: ""` y StreamDock usa esa imagen por defecto.
+- `system.openApps` guarda en `applications[].image` rutas absolutas a `<datos>/images/appsImage/*.jpg`.
+
+### `config/StreamDockConfig.plist`
+
+Pese a la extensión, es texto tipo INI. Por cada equipo hay una sección `[<modelo con %20><serie>DeviceConfig]` con:
+
+- `DeviceUUID=<tipo>`;
+- `sdProfileName=<carpeta .sdProfile>`: el perfil asignado a ese equipo;
+- `sdProfilePath=<ruta absoluta>`.
+
+No importes la serie.
+
+### Acciones: correcciones y nuevas
+
+| UUID (`com.hotspot.streamdock.` …) | Hallazgo | Conversión |
+|---|---|---|
+| `system.openApps` | `applications[]` es el **catálogo de apps instaladas** (~100 entradas) y `appId` el índice, desde 0, de la elegida | **un** `app.open` con `applications[appId].path`. Antes se abrían todas |
+| `system.hotkey` | Las 3 casillas, en una perilla, son: 0 = girar a la izquierda, 1 = girar a la derecha y 2 = presionar. Ejemplos: `alt+←` / `alt+→` / `cmd+1`; `↓` / `↑` / `F1` | perilla: `onRotateLeft`, `onRotateRight` y `onPress`. Tecla: casilla 0 |
+| `touchbar.volume` (perilla) | — | giro ±2 y presionar alterna el silencio |
+| `touchbar.screen.brightness` (perilla) | brillo de la **pantalla del Mac** | sin equivalente hasta T16 |
+| `touchbar.dispatchcenter` | Mission Control | `app.open` `/System/Applications/Mission Control.app` |
+| `touchbar.launchpad` | — | `app.open` de `Apps.app` (macOS 26 o posterior) o `Launchpad.app` |
+| `touchbar.siri` | — | `app.open` `/System/Applications/Siri.app` |
+| `touchbar.desktopsaver` | protector de pantalla | `app.open` `/System/Library/CoreServices/ScreenSaverEngine.app` |
+| `touchbar.screenshot` | — | `hotkey` `cmd+shift+5` (con aviso) |
+| `touchbar.sleep`, `quickcontrol.sleep` | dormir el Mac | `applescript`: `tell application "System Events" to sleep` |
+| `touchbar.increasescreenbrightness` / `decrease…` | brillo de la pantalla del Mac | sin equivalente hasta T16 |
+| `obsstudio.*` | integración con OBS | sin equivalente (el usuario la deja para después) |
+
+Otras acciones de fábrica que no aparecen en la copia y no se convierten todavía: `profile.openchild` y `profile.backtoparent` (carpetas), `system.text`, `system.password`, `system.super.hotkey`, `system.hotkeySwitch`, `multiactions.toggle`, `multiactions.LunBo`, `mouse.event`, `soundboard.*`, `network.udp`, `quickcontrol.microphone`.
+
+### Packs de iconos (`.sdIconPack`)
+
+Se instalan en `<datos>/icons/<id>.sdIconPack/`:
+
+```text
+manifest.json   { "Name", "Version", "Description", "Author", "URL", "Icon": "icon.png", "License": "license.txt", "Images": "icons" (opcional) }
+icons.json      [ { "path": "archivo.png", "name": "Nombre", "tags": ["etiqueta", " otra"] } ]   (las etiquetas pueden traer espacios)
+icons/          las imágenes (PNG)
+cover.png, icon.png, license.txt
+```
+
+Cada pack tiene su propia licencia: reN4 la muestra y nunca redistribuye packs.
