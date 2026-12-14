@@ -66,20 +66,21 @@ internal sealed class StreamDockImages(string? dataPath, StreamDockPlugins plugi
             }
 
             var relative = Path.GetRelativePath(dataPath, full).Replace('\\', '/');
-            return Search(dataPath, relative, ext, Path.GetFileName(full)) ?? new(null, null);
+            return Search(dataPath, dataPath, relative, ext, Path.GetFileName(full)) ?? new(null, null);
         }
 
         var inImages = name.StartsWith("Images/", StringComparison.OrdinalIgnoreCase) ? name["Images/".Length..] : name;
         foreach (var dir in profileImageDirs)
         {
-            if (Search(dir, inImages, ext, Path.GetFileName(inImages)) is { } hit) return hit;
+            // The folder that holds Images is the link root, so an Images folder that is itself a link is caught.
+            if (Search(dir, Path.GetDirectoryName(dir) ?? dir, inImages, ext, Path.GetFileName(inImages)) is { } hit) return hit;
         }
 
         if (uuid is not null)
         {
             foreach (var plugin in PluginActions(uuid))
             {
-                if (Search(plugin.PluginDir, name, ext, name.Replace('/', '-')) is { } hit) return hit;
+                if (Search(plugin.PluginDir, PluginRoot(plugin), name, ext, name.Replace('/', '-')) is { } hit) return hit;
             }
         }
 
@@ -96,12 +97,14 @@ internal sealed class StreamDockImages(string? dataPath, StreamDockPlugins plugi
         }
 
         var ext = Path.GetExtension(name).ToLowerInvariant();
-        return ext == ".svg" ? new(null, null) : Search(plugin.PluginDir, name, ext, name.Replace('/', '-')) ?? new(null, null);
+        return ext == ".svg" ? new(null, null) : Search(plugin.PluginDir, PluginRoot(plugin), name, ext, name.Replace('/', '-')) ?? new(null, null);
     }
 
     private static LocateResult Problem(string code, string text) => new(null, new ImageProblem(code, text));
 
-    private static LocateResult? Search(string baseDir, string relative, string ext, string suggested)
+    private static string PluginRoot(PluginAction plugin) => Path.GetDirectoryName(plugin.PluginDir) ?? plugin.PluginDir;
+
+    private static LocateResult? Search(string baseDir, string linkRoot, string relative, string ext, string suggested)
     {
         var known = ext is ".mbg" || ImageExtensions.Contains(ext);
         var tries = known ? [relative] : new[] { relative }.Concat(ImageExtensions.Select(e => relative + e)).ToArray();
@@ -111,12 +114,19 @@ internal sealed class StreamDockImages(string? dataPath, StreamDockPlugins plugi
             if (file is null) continue;
 
             var shown = Path.GetFileName(file);
-            if (!StreamDockFiles.IsInside(baseDir, file) || StreamDockFiles.HasLinkBelow(baseDir, file))
+            if (!StreamDockFiles.IsInside(baseDir, file) || StreamDockFiles.HasLinkBelow(linkRoot, file))
             {
                 return Problem("streamdock.image-rejected", $"La imagen \"{shown}\" es un enlace o queda fuera de su carpeta y se omitió.");
             }
 
-            if (new FileInfo(file).Length > StreamDockFiles.MaxImageBytes)
+            // A FIFO or a device also reports length 0: it is never opened.
+            var length = new FileInfo(file).Length;
+            if (length == 0)
+            {
+                return Problem("streamdock.image-rejected", $"La imagen \"{shown}\" está vacía o no es un archivo normal y se omitió.");
+            }
+
+            if (length > StreamDockFiles.MaxImageBytes)
             {
                 return Problem("streamdock.image-rejected", $"La imagen \"{shown}\" es demasiado grande (más de 32 MB) y se omitió.");
             }
@@ -131,14 +141,10 @@ internal sealed class StreamDockImages(string? dataPath, StreamDockPlugins plugi
 
     public (LoadedImage? Image, ImageProblem? Problem) Load(LocatedImage located)
     {
-        byte[] bytes;
-        try
+        var read = StreamDockFiles.ReadRegular(located.File, StreamDockFiles.MaxImageBytes);
+        if (read.Data is not { } bytes)
         {
-            bytes = File.ReadAllBytes(located.File);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return (null, new ImageProblem("streamdock.image-rejected", $"No se pudo leer la imagen \"{Path.GetFileName(located.File)}\": {ex.Message}"));
+            return (null, new ImageProblem("streamdock.image-rejected", $"La imagen \"{Path.GetFileName(located.File)}\" no se importó: {read.Problem}"));
         }
 
         if (!string.Equals(Path.GetExtension(located.File), ".mbg", StringComparison.OrdinalIgnoreCase))

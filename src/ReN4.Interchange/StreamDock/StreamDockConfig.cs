@@ -18,8 +18,8 @@ internal static class StreamDockConfig
         try
         {
             var file = Path.Combine(dataPath, "config", "StreamDockConfig.plist");
-            var info = new FileInfo(file);
-            if (!info.Exists || info.LinkTarget is not null || info.Length > MaxBytes) return assigned;
+            if (!File.Exists(file) || StreamDockFiles.HasLinkBelow(dataPath, file)) return assigned;
+            if (StreamDockFiles.ReadRegular(file, MaxBytes).Data is not { } data) return assigned;
 
             string? deviceType = null;
             string? profile = null;
@@ -29,7 +29,7 @@ internal static class StreamDockConfig
                 deviceType = profile = null;
             }
 
-            foreach (var raw in File.ReadLines(file))
+            foreach (var raw in System.Text.Encoding.UTF8.GetString(data).Split('\n'))
             {
                 var line = raw.Trim();
                 if (line.StartsWith('[') && line.EndsWith(']'))

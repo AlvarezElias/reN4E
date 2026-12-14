@@ -15,6 +15,13 @@ internal static class StreamDockPages
     public static List<PageSource> Collect(string rootDir, string sourceId, JsonObject manifest, List<ReportMessage> messages)
     {
         var profilesDir = Path.Combine(rootDir, "profiles");
+        var profilesIsLink = Directory.Exists(profilesDir) && StreamDockFiles.IsLink(profilesDir);
+        if (profilesIsLink)
+        {
+            messages.Add(new(MessageSeverity.Warning, "streamdock.profiles-link",
+                "La carpeta profiles del perfil es un enlace y no se siguió: sus páginas no se importaron.", sourceId));
+        }
+
         var rootFolder = Path.GetFileName(rootDir.TrimEnd(Path.DirectorySeparatorChar));
         var hasMainActions = (manifest["Actions"] as JsonObject)?.Count > 0;
         var root = new PageSource("principal", rootDir, manifest, "principal", "Principal");
@@ -38,6 +45,7 @@ internal static class StreamDockPages
 
             number++;
             var path = Path.Combine(profilesDir, folder);
+            if (profilesIsLink) continue;
             if (!IsSafeName(folder) || !Directory.Exists(path) || StreamDockFiles.IsLink(path))
             {
                 messages.Add(new(MessageSeverity.Warning, "streamdock.page-missing",
@@ -57,7 +65,7 @@ internal static class StreamDockPages
 
         if (!rootListed && (hasMainActions || pages.Count == 0)) pages.Insert(0, root);
 
-        if (Directory.Exists(profilesDir))
+        if (Directory.Exists(profilesDir) && !profilesIsLink)
         {
             var stale = Directory.EnumerateDirectories(profilesDir, "*" + StreamDockFiles.ProfileExtension)
                 .Count(d => !seen.Contains(Path.GetFileName(d)) && !StreamDockFiles.IsLink(d));

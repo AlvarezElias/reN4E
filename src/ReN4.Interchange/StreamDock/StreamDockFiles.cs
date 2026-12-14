@@ -31,26 +31,56 @@ internal static class StreamDockFiles
         return found;
     }
 
-    public static string? ReadManifest(string dir, out JsonObject? manifest)
+    /// <summary>The bytes of a regular file, or a reason in Spanish.</summary>
+    public readonly record struct FileRead(byte[]? Data, string? Problem);
+
+    /// <summary>
+    /// Reads a small file only if it is a regular, non-empty one within the limit. A FIFO or a device reports length 0 and
+    /// opening it could block forever, so it is refused before it is opened; a link is refused too. A single stream is
+    /// opened and at most <paramref name="maxBytes"/> are read from it, whatever the file turns into meanwhile.
+    /// </summary>
+    public static FileRead ReadRegular(string path, long maxBytes)
     {
-        manifest = null;
-        var file = Path.Combine(dir, ManifestFile);
+        var name = Path.GetFileName(path);
         try
         {
-            var info = new FileInfo(file);
-            if (info.Length > MaxManifestBytes) return "El manifest.json es demasiado grande.";
-            if (!ProfileJson.TryParseNode(File.ReadAllBytes(file), out var node, out var issue))
+            var info = new FileInfo(path);
+            if (!info.Exists || (info.Attributes & FileAttributes.Directory) != 0) return new(null, $"{name} no existe.");
+            if (info.LinkTarget is not null) return new(null, $"{name} es un enlace y no se sigue.");
+            if (info.Length == 0) return new(null, $"{name} está vacío o no es un archivo normal.");
+            if (info.Length > maxBytes) return new(null, $"{name} es demasiado grande.");
+
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var buffer = new MemoryStream();
+            var chunk = new byte[81920];
+            int read;
+            while (buffer.Length <= maxBytes && (read = stream.Read(chunk, 0, (int)Math.Min(chunk.Length, maxBytes + 1 - buffer.Length))) > 0)
             {
-                return $"El manifest.json no se puede leer: {issue!.Message}";
+                buffer.Write(chunk, 0, read);
             }
 
-            manifest = (JsonObject)node!;
-            return null;
+            if (buffer.Length == 0) return new(null, $"{name} está vacío o no es un archivo normal.");
+            return buffer.Length > maxBytes ? new(null, $"{name} es demasiado grande.") : new(buffer.ToArray(), null);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return $"No se pudo leer el manifest.json: {ex.Message}";
+            return new(null, $"No se pudo leer {name}: {ex.Message}");
         }
+    }
+
+    public static string? ReadManifest(string dir, out JsonObject? manifest)
+    {
+        manifest = null;
+        var read = ReadRegular(Path.Combine(dir, ManifestFile), MaxManifestBytes);
+        if (read.Data is null) return read.Problem is { } p && p.StartsWith(ManifestFile, StringComparison.Ordinal) ? "El " + p : read.Problem;
+
+        if (!ProfileJson.TryParseNode(read.Data, out var node, out var issue) || node is not JsonObject root)
+        {
+            return $"El manifest.json no se puede leer: {issue?.Message ?? "no es un objeto JSON."}";
+        }
+
+        manifest = root;
+        return null;
     }
 
     public static string SourceId(string dir)
@@ -117,10 +147,15 @@ internal static class StreamDockFiles
         }
     }
 
-    /// <summary>True when the file or any folder between it and <paramref name="baseDir"/> is a symbolic link.</summary>
-    public static bool HasLinkBelow(string baseDir, string file)
+    /// <summary>
+    /// True when the file or any folder between it and <paramref name="linkRoot"/> (which is not checked) is a symbolic link,
+    /// or when the file is not below <paramref name="linkRoot"/> at all. To catch a link in the base folder itself, pass
+    /// the folder that holds it.
+    /// </summary>
+    public static bool HasLinkBelow(string linkRoot, string file)
     {
-        var root = Path.GetFullPath(baseDir).TrimEnd(Path.DirectorySeparatorChar);
+        var root = Path.GetFullPath(linkRoot).TrimEnd(Path.DirectorySeparatorChar);
+        if (!IsInside(root, file)) return true;
         if (new FileInfo(file).LinkTarget is not null) return true;
 
         var dir = Path.GetDirectoryName(Path.GetFullPath(file));
