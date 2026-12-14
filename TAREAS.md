@@ -25,7 +25,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T11 | Pendientes antes de verificar: aprobar vía API, JSON legible, eventos sin equipo, registros, importar desde la CLI y captura en tests | ren4-dev (Sonnet · medium) | T05–T08 | integrada |
 | T12 | Errores de la prueba con el equipo: motivo en el registro, registro del motor, cierre con SIGHUP, permisos en `doctor`, `import --dry-run` y lista de perfiles sin equipo | ren4-dev (Sonnet · medium) | T11 | integrada |
 | T23 | Importador de StreamDock 2: solo perfiles del N4E, rejilla real, imágenes de StreamDock (`.mbg` y de fábrica), acciones del sistema y elegir qué importar | ren4-dev (Sonnet · **high**) | T07b | en curso |
-| T24 | Packs de iconos: importar los `.sdIconPack` y elegir iconos desde el editor | ren4-dev (Sonnet · medium) | T08 | en curso |
+| T24 | Packs de iconos: importar los `.sdIconPack` y elegir iconos desde el editor | ren4-dev (Sonnet · medium) | T08 | integrada |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -88,6 +88,11 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
   - `system.openApps` guarda el catálogo entero de apps instaladas y el índice de la elegida: el importador armaba una secuencia que **abría unas 100 apps** con una sola tecla;
   - un atajo en una perilla usa sus 3 casillas como girar a la izquierda, girar a la derecha y presionar.
   Todo esto está en [docs/formato-streamdock.md](docs/formato-streamdock.md). El usuario pidió llegar a la paridad con StreamDock en teclas, perillas y packs de iconos (sin integraciones como OBS por ahora). Se especifican T23 y T24, en paralelo: solo comparten archivos de DTO y del cliente de la API, con cambios que se suman. |
+| 2026-12-14 | T24 integrada en `develop`: 1 492 tests, 1 482 pasan y 10 manuales omitidos. La revisión con Opus encontró un bloqueante: un FIFO dentro del pack colgaba la importación para siempre y, con el semáforo tomado, también las siguientes. Se corrigió junto con 7 menores: copia con un solo handle, id con `..`, licencia servida como imagen, borrado concurrente, restos `.tmp` y `.old`, informe en el selector y columnas de la rejilla. El coordinador corrigió además una carrera del WebSocket de eventos: cancelar un envío en curso abortaba el socket, y el test fallaba 1 de cada 3 veces. Pendientes:
+  - releer `icons.json` en cada búsqueda y `no-store` en las miniaturas (rendimiento);
+  - el editor no tiene botón para quitar un pack;
+  - `OfflineWatchTests.Lo_que_guarda_el_propio_editor_no_se_anuncia_dos_veces` falló 1 de 10 veces con la máquina cargada: espera fija de 1 s;
+  - para T10: importar los packs reales y elegir un icono. |
 
 ---
 
