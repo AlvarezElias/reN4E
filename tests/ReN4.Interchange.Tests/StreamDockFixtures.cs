@@ -10,6 +10,9 @@ internal static class Sd
 {
     public const string Device = "20GBA9901";
 
+    /// <summary>Device type (<c>DeviceUUID</c>) of the N4 family; the default of every fixture.</summary>
+    public const string N4e = "MBox-N4E";
+
     public static string Act(string kind, string settings = "{}", string controller = "Keypad", string? image = "a.png",
         string title = "Título", string extra = "", bool plugin = false)
     {
@@ -26,10 +29,11 @@ internal static class Sd
     public static string Actions(params (string Coordinate, string Action)[] items) =>
         "{ " + string.Join(", ", items.Select(i => $"\"{i.Coordinate}\": {i.Action}")) + " }";
 
-    public static string Manifest(string name, string actions, string[]? pages = null, string model = Device, string extra = "") =>
+    public static string Manifest(string name, string actions, string[]? pages = null, string model = Device, string extra = "",
+        string deviceType = N4e) =>
         $$"""
         { "Name": "{{name}}", "Version": "1.0", "DeviceModel": "{{model}}",
-          "DeviceUUID": "DISPOSITIVO-FICTICIO", "DeviceSerialNumber": "SERIE-0000",
+          "DeviceUUID": "{{deviceType}}", "DeviceSerialNumber": "SERIE-0000",
           "AppIdentifier": "", "AppIdentifier0": "", "AppIdentifier1": "", "AppIdentifier2": "",
           "Pages": { "Current": "PAG-1", "Pages": [{{string.Join(",", (pages ?? []).Select(p => $"\"{p}\""))}}] },
           "Actions": {{actions}} {{extra}} }
@@ -37,11 +41,11 @@ internal static class Sd
 
     /// <summary>Creates <c>parent/uuid.sdProfile</c> with a manifest and returns its path.</summary>
     public static string Profile(string parent, string uuid, string name, string actions, string[]? pages = null,
-        string model = Device, string extra = "")
+        string model = Device, string extra = "", string deviceType = N4e)
     {
         var dir = Path.Combine(parent, uuid + ".sdProfile");
         Directory.CreateDirectory(Path.Combine(dir, "Images"));
-        File.WriteAllText(Path.Combine(dir, "manifest.json"), Manifest(name, actions, pages, model, extra));
+        File.WriteAllText(Path.Combine(dir, "manifest.json"), Manifest(name, actions, pages, model, extra, deviceType));
         File.WriteAllText(Path.Combine(dir, "manifest.json.A.bak"), "{}");
         return dir;
     }
@@ -65,10 +69,14 @@ internal static class Sd
 
     public static string EmptyHotkey() => Hotkey(-1, -1);
 
-    /// <summary>One key action per coordinate, each with a distinct title so tests can tell where it went.</summary>
+    /// <summary>One action per coordinate, each with a distinct title so tests can tell where it went.</summary>
     public static string Grid(int columns, int rows) =>
         Actions(Enumerable.Range(0, rows).SelectMany(y => Enumerable.Range(0, columns)
             .Select(x => ($"{x},{y}", Act("system.website", """{ "path": "https://example.org" }""", title: $"K{x}-{y}")))).ToArray());
+
+    /// <summary>The page folder of a profile that sits inside <c>profiles/</c> (so the page list can name it).</summary>
+    public static string[] PageList(string profileUuid, params string[] others) =>
+        [profileUuid + ".sdProfile", .. others.Select(o => o + ".sdProfile")];
 }
 
 internal sealed class SdRun : IDisposable
@@ -81,9 +89,18 @@ internal sealed class SdRun : IDisposable
     public DiskProfileFileStore Store => new(_target.Path);
     public StreamDockImportResult Result { get; private set; } = null!;
 
+    /// <summary>Imports with the real StreamDock.app folder switched off, so no test depends on (or reads) what is installed.</summary>
+    public static StreamDockImportOptions Hermetic(StreamDockImportOptions? options = null)
+    {
+        options ??= new StreamDockImportOptions();
+        return options.AppResourcesPath == StreamDockImportOptions.DefaultAppResourcesPath
+            ? options with { AppResourcesPath = null }
+            : options;
+    }
+
     public async Task<StreamDockImportResult> ImportAsync(string? path = null, StreamDockImportOptions? options = null)
     {
-        Result = await StreamDockImporter.ImportAsync(path ?? Source, Store, options);
+        Result = await StreamDockImporter.ImportAsync(path ?? Source, Store, Hermetic(options));
         return Result;
     }
 

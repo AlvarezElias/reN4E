@@ -18,8 +18,10 @@ public sealed class StreamDockImporterTests
         return run;
     }
 
-    private static async Task<SdRun> SingleAsync(string kind, string settings = "{}", string controller = "Keypad", string coordinate = "0,0", bool plugin = false)
+    /// <summary>One action on the first key (1,1) or, for a knob, on the first knob (N4 family grid: knobs at y=0, keys at y=1 and 2).</summary>
+    private static async Task<SdRun> SingleAsync(string kind, string settings = "{}", string controller = "Keypad", string? coordinate = null, bool plugin = false)
     {
+        coordinate ??= controller == "Knob" ? "0,0" : "0,1";
         var run = await RunAsync(Sd.Actions((coordinate, Sd.Act(kind, settings, controller, plugin: plugin))));
         Assert.True(run.Result.Success, run.Result.ToDetailedText());
         return run;
@@ -60,12 +62,48 @@ public sealed class StreamDockImporterTests
     }
 
     [Fact]
-    public async Task Hotkey_Several_BecomeASequence()
+    public async Task Hotkey_OnKey_UsesOnlyTheFirstSlot_AndWarnsAboutTheOthers()
     {
-        using var run = await SingleAsync("system.hotkey", $$"""{ "Hotkeys": [ {{Sd.Hotkey(8, cmd: true)}}, {{Sd.Hotkey(9, cmd: true, option: true)}} ] }""");
+        using var run = await SingleAsync("system.hotkey", $$"""{ "Hotkeys": [ {{Sd.Hotkey(8, cmd: true)}}, {{Sd.Hotkey(9, cmd: true, option: true)}}, {{Sd.Hotkey(0)}} ] }""");
 
-        var seq = Assert.IsType<SequenceAction>(run.Key("mi-perfil", "1,1").OnPress);
-        Assert.Equal(["cmd+c", "cmd+alt+v"], seq.Steps!.Cast<HotkeyAction>().Select(h => h.Keys));
+        Assert.Equal("cmd+c", Assert.IsType<HotkeyAction>(run.Key("mi-perfil", "1,1").OnPress).Keys);
+        var entry = run.Entry("system.hotkey");
+        Assert.Equal(ActionStatus.ConvertedWithWarning, entry.Status);
+        Assert.Contains("primera casilla", entry.Message);
+    }
+
+    [Fact]
+    public async Task Hotkey_OnKnob_SlotsAreTurnLeftTurnRightAndPress()
+    {
+        using var run = await SingleAsync("system.hotkey",
+            $$"""{ "Hotkeys": [ {{Sd.Hotkey(123, option: true)}}, {{Sd.Hotkey(124, option: true)}}, {{Sd.Hotkey(18, cmd: true)}} ] }""", controller: "Knob");
+
+        var knob = run.Load("mi-perfil").Pages[0].Knobs!["1"];
+        Assert.Equal("alt+left", Assert.IsType<HotkeyAction>(knob.OnRotateLeft).Keys);
+        Assert.Equal("alt+right", Assert.IsType<HotkeyAction>(knob.OnRotateRight).Keys);
+        Assert.Equal("cmd+1", Assert.IsType<HotkeyAction>(knob.OnPress).Keys);
+        Assert.Equal(ActionStatus.Converted, run.Entry("system.hotkey").Status);
+    }
+
+    [Fact]
+    public async Task Hotkey_OnKnob_WithEmptySlots_KeepsOnlyTheUsedOnes()
+    {
+        using var run = await SingleAsync("system.hotkey",
+            $$"""{ "Hotkeys": [ {{Sd.EmptyHotkey()}}, {{Sd.Hotkey(126)}}, {{Sd.EmptyHotkey()}} ] }""", controller: "Knob");
+
+        var knob = run.Load("mi-perfil").Pages[0].Knobs!["1"];
+        Assert.Null(knob.OnRotateLeft);
+        Assert.Equal("up", Assert.IsType<HotkeyAction>(knob.OnRotateRight).Keys);
+        Assert.Null(knob.OnPress);
+    }
+
+    [Fact]
+    public async Task Hotkey_OnKnob_WithUnknownCode_IsKeptAsUnknownAction()
+    {
+        using var run = await SingleAsync("system.hotkey", $$"""{ "Hotkeys": [ {{Sd.Hotkey(250)}}, {{Sd.EmptyHotkey()}}, {{Sd.EmptyHotkey()}} ] }""", controller: "Knob");
+
+        Assert.IsType<UnknownAction>(run.Load("mi-perfil").Pages[0].Knobs!["1"].OnPress);
+        Assert.Equal(ActionStatus.Unsupported, run.Entry("system.hotkey").Status);
     }
 
     [Fact]
@@ -92,10 +130,9 @@ public sealed class StreamDockImporterTests
     [Fact]
     public async Task Hotkey_NativeCodeIsOnlyAFallbackWhenVKeyCodeIsMinusOne()
     {
-        using var run = await SingleAsync("system.hotkey", $$"""{ "Hotkeys": [ {{Sd.Hotkey(-1, 0)}}, {{Sd.Hotkey(1, 0)}} ] }""");
+        using var run = await SingleAsync("system.hotkey", $$"""{ "Hotkeys": [ {{Sd.Hotkey(-1, 0)}} ] }""");
 
-        var seq = Assert.IsType<SequenceAction>(run.Key("mi-perfil", "1,1").OnPress);
-        Assert.Equal(["a", "s"], seq.Steps!.Cast<HotkeyAction>().Select(h => h.Keys));
+        Assert.Equal("a", Assert.IsType<HotkeyAction>(run.Key("mi-perfil", "1,1").OnPress).Keys);
     }
 
     [Fact]
@@ -108,11 +145,15 @@ public sealed class StreamDockImporterTests
 
     // ---------- grids of other devices ----------
 
-    private static async Task<SdRun> GridAsync(int columns, int rows, StreamDockImportOptions? options = null)
+    private static StreamDockImportOptions Others(bool reflow = true) =>
+        new() { IncludeOtherDevices = true, Reflow = reflow };
+
+    /// <summary>A profile of another device (K1 Pro): not imported unless asked for, and the only kind that is relocated.</summary>
+    private static async Task<SdRun> GridAsync(int columns, int rows, StreamDockImportOptions? options = null, string deviceType = "K1ProUS")
     {
         var run = new SdRun();
-        Sd.Profile(run.Source, "ZK9X-0001", "Mi Perfil", Sd.Grid(columns, rows));
-        await run.ImportAsync(options: options);
+        Sd.Profile(run.Source, "ZK9X-0001", "Mi Perfil", Sd.Grid(columns, rows), deviceType: deviceType);
+        await run.ImportAsync(options: options ?? Others());
         return run;
     }
 
@@ -121,7 +162,7 @@ public sealed class StreamDockImporterTests
     [InlineData(6, 3, 2)]
     [InlineData(3, 6, 2)]
     [InlineData(8, 4, 4)]
-    public async Task LargerGrids_AreRelocatedInReadingOrderOnPagesOfTen(int columns, int rows, int expectedPages)
+    public async Task LargerGrids_OfOtherDevices_AreRelocatedInReadingOrderOnPagesOfTen(int columns, int rows, int expectedPages)
     {
         using var run = await GridAsync(columns, rows);
 
@@ -157,19 +198,52 @@ public sealed class StreamDockImporterTests
     }
 
     [Fact]
-    public async Task N4eSizedGrid_IsNotRelocated()
+    public async Task N4FamilyGrid_5x3_IsExact_AndNeverTriggersTheRelocationWarning()
     {
-        using var run = await GridAsync(5, 2);
+        using var run = await GridAsync(5, 3, deviceType: "MBox-N4E");
 
-        Assert.Single(run.Load("mi-perfil").Pages);
+        var pages = run.Load("mi-perfil").Pages;
+        var page = Assert.Single(pages);
         Assert.DoesNotContain(run.Result.Messages, m => m.Code == "streamdock.reflow");
-        Assert.Equal("K4-1", run.Key("mi-perfil", "2,5").Title);
+        Assert.Equal(["1", "2", "3", "4"], page.Knobs!.Keys.Order());
+        Assert.Equal(10, page.Keys!.Count);
+        Assert.Equal("K0-1", page.Keys["1,1"].Title);
+        Assert.Equal("K4-1", page.Keys["1,5"].Title);
+        Assert.Equal("K0-2", page.Keys["2,1"].Title);
+        Assert.Equal("K4-2", page.Keys["2,5"].Title);
+        Assert.Equal("K0-0", page.Knobs["1"].Title);
+        Assert.Equal("K3-0", page.Knobs["4"].Title);
+        Assert.Equal(1, run.Result.Count(ActionStatus.Unsupported)); // 4,0 does not exist on the panel
+        Assert.Contains(run.Result.Actions, a => a.Status == ActionStatus.Unsupported && a.SourceLocation.EndsWith("Actions[4,0]"));
+    }
+
+    [Theory]
+    [InlineData("MBox-N4E")]
+    [InlineData("MBox-N4")]
+    [InlineData("N4ProE")]
+    [InlineData("N4Pro")]
+    [InlineData("mbox-n4e ")]
+    [InlineData("  N4PRO")]
+    public async Task EveryDeviceTypeOfTheN4Family_UsesTheSameGrid_ComparedWithoutSpacesOrCase(string deviceType)
+    {
+        using var run = new SdRun();
+        Sd.Profile(run.Source, "ZK9X-0001", "Mi Perfil", Sd.Actions(
+            ("0,0", Sd.Act("page.change", controller: "", title: "perilla")),
+            ("0,1", Sd.Act("page.change", title: "arriba")),
+            ("4,2", Sd.Act("page.change", title: "abajo"))), deviceType: deviceType);
+
+        await run.ImportAsync();
+
+        var page = run.Load("mi-perfil").Pages[0];
+        Assert.Equal("perilla", page.Knobs!["1"].Title);
+        Assert.Equal("arriba", page.Keys!["1,1"].Title);
+        Assert.Equal("abajo", page.Keys["2,5"].Title);
     }
 
     [Fact]
-    public async Task Reflow_Disabled_KeepsTheOldBehaviour()
+    public async Task Reflow_Disabled_KeepsTheOldBehaviourForOtherDevices()
     {
-        using var run = await GridAsync(5, 3, new StreamDockImportOptions { Reflow = false });
+        using var run = await GridAsync(5, 3, Others(reflow: false));
 
         Assert.Single(run.Load("mi-perfil").Pages);
         Assert.Equal(5, run.Result.Count(ActionStatus.Unsupported));
@@ -185,8 +259,8 @@ public sealed class StreamDockImporterTests
         items.Add(("0,0", Sd.Act("page.change", controller: "Knob")));
         items.RemoveAt(0);
         items.Add(("-1,-1", Sd.Act("system.website", """{ "path": "https://example.org" }""")));
-        Sd.Profile(run.Source, "ZK9X-0001", "Mi Perfil", Sd.Actions(items.ToArray()));
-        await run.ImportAsync();
+        Sd.Profile(run.Source, "ZK9X-0001", "Mi Perfil", Sd.Actions(items.ToArray()), deviceType: "XL");
+        await run.ImportAsync(options: Others());
 
         var pages = run.Load("mi-perfil").Pages;
         Assert.Equal(2, pages.Count);
@@ -217,7 +291,7 @@ public sealed class StreamDockImporterTests
     {
         using var run = new SdRun();
         var otro = Sd.Profile(run.Source, "ZZ-OTRO", "Otro", Sd.Actions());
-        var uno = Sd.Profile(run.Source, "AA-UNO", "Uno", Sd.Actions(("0,0", Sd.Act("profile.rotate", """{ "ProfileUUID": "ZZ-OTRO.sdProfile", "DeviceUUID": "X" }"""))));
+        var uno = Sd.Profile(run.Source, "AA-UNO", "Uno", Sd.Actions(("0,1", Sd.Act("profile.rotate", """{ "ProfileUUID": "ZZ-OTRO.sdProfile", "DeviceUUID": "X" }"""))));
         Assert.True(Directory.Exists(otro) && Directory.Exists(uno));
 
         await run.ImportAsync();
@@ -273,7 +347,7 @@ public sealed class StreamDockImporterTests
     [Fact]
     public async Task Routine_WithCycleAndUnsupportedStep_WarnsAndKeepsTheStep()
     {
-        var steps = $"[ {Sd.Act("touchbar.siri")}, {Sd.Act("touchbar.mute")} ]";
+        var steps = $"[ {Sd.Act("touchbar.screen.brightness")}, {Sd.Act("touchbar.mute")} ]";
         using var run = await SingleAsync("multiactions.routine", """{ "enablingCycle": true, "Actions": __ }""".Replace("__", steps));
 
         var seq = Assert.IsType<SequenceAction>(run.Key("mi-perfil", "1,1").OnPress);
@@ -287,8 +361,8 @@ public sealed class StreamDockImporterTests
     public async Task Open_AppAndFile_AreDistinguished()
     {
         using var run = await RunAsync(Sd.Actions(
-            ("0,0", Sd.Act("system.open", """{ "path": "/Applications/Ejemplo.app" }""")),
-            ("0,1", Sd.Act("system.open", """{ "path": "/Users/ficticio/notas.txt" }"""))));
+            ("0,1", Sd.Act("system.open", """{ "path": "/Applications/Ejemplo.app" }""")),
+            ("0,2", Sd.Act("system.open", """{ "path": "/Users/ficticio/notas.txt" }"""))));
 
         Assert.IsType<AppOpenAction>(run.Key("mi-perfil", "1,1").OnPress);
         Assert.IsType<FileOpenAction>(run.Key("mi-perfil", "2,1").OnPress);
@@ -312,8 +386,8 @@ public sealed class StreamDockImporterTests
     public async Task OpenApps_FirstAndLastIndexesAreValid()
     {
         using var run = await RunAsync(Sd.Actions(
-            ("0,0", Sd.Act("system.openApps", $$"""{ "applications": {{Catalog(3)}}, "appId": 0 }""")),
-            ("1,0", Sd.Act("system.openApps", $$"""{ "applications": {{Catalog(3)}}, "appId": 2 }"""))));
+            ("0,1", Sd.Act("system.openApps", $$"""{ "applications": {{Catalog(3)}}, "appId": 0 }""")),
+            ("1,1", Sd.Act("system.openApps", $$"""{ "applications": {{Catalog(3)}}, "appId": 2 }"""))));
 
         Assert.Equal("/Applications/App0.app", Assert.IsType<AppOpenAction>(run.Key("mi-perfil", "1,1").OnPress).Path);
         Assert.Equal("/Applications/App2.app", Assert.IsType<AppOpenAction>(run.Key("mi-perfil", "1,2").OnPress).Path);
@@ -368,8 +442,8 @@ public sealed class StreamDockImporterTests
     public async Task Multimedia_KnownIndex_ConvertsAndUnknownIndex_DoesNot()
     {
         using var run = await RunAsync(Sd.Actions(
-            ("0,0", Sd.Act("system.multimedia", """{ "actionIdx": 1 }""")),
-            ("0,1", Sd.Act("system.multimedia", """{ "actionIdx": 18 }"""))));
+            ("0,1", Sd.Act("system.multimedia", """{ "actionIdx": 1 }""")),
+            ("0,2", Sd.Act("system.multimedia", """{ "actionIdx": 18 }"""))));
 
         Assert.Equal("next", Assert.IsType<MediaAction>(run.Key("mi-perfil", "1,1").OnPress).Command);
         Assert.IsType<UnknownAction>(run.Key("mi-perfil", "2,1").OnPress);
@@ -399,10 +473,10 @@ public sealed class StreamDockImporterTests
     }
 
     [Theory]
-    [InlineData("touchbar.screenshot")]
-    [InlineData("touchbar.launchpad")]
-    [InlineData("touchbar.siri")]
-    [InlineData("touchbar.sleep")]
+    [InlineData("touchbar.screen.brightness")]
+    [InlineData("touchbar.increasescreenbrightness")]
+    [InlineData("touchbar.decreasescreenbrightness")]
+    [InlineData("quickcontrol.microphone")]
     public async Task Touchbar_WithoutEquivalent_KeepsOriginalJsonWithoutDeviceIds(string kind)
     {
         using var run = await SingleAsync(kind, """{ "DeviceUUID": "DISPOSITIVO-FICTICIO" }""");
@@ -433,7 +507,7 @@ public sealed class StreamDockImporterTests
         Assert.IsType<UnknownAction>(key.OnPress);
         Assert.Equal("Título", key.Title);
         Assert.Equal("assets/a.png", key.Icon!.File);
-        Assert.Contains("Complemento", run.Entry("time.clock").Message);
+        Assert.Contains("Integración no soportada", run.Entry("time.clock").Message);
     }
 
     [Fact]
@@ -451,57 +525,64 @@ public sealed class StreamDockImporterTests
     // ---------- structure, coordinates and pages ----------
 
     [Fact]
-    public async Task Coordinates_MapColumnRowToRowColumn()
+    public async Task Coordinates_N4Family_KnobsAreRowZero_KeysAreRowsOneAndTwo()
     {
         using var run = await RunAsync(Sd.Actions(
-            ("0,0", Sd.Act("page.change", title: "A")),
+            ("0,1", Sd.Act("page.change", title: "A")),
             ("4,1", Sd.Act("page.change", title: "B")),
-            ("2,0", Sd.Act("page.change", controller: "Knob", title: "C"))));
+            ("0,2", Sd.Act("page.change", title: "C")),
+            ("4,2", Sd.Act("page.change", title: "D")),
+            ("2,0", Sd.Act("page.change", controller: "", title: "perilla 3"))));
 
         var page = run.Load("mi-perfil").Pages[0];
+        Assert.Equal("A", page.Keys!["1,1"].Title);
+        Assert.Equal("B", page.Keys["1,5"].Title);
+        Assert.Equal("C", page.Keys["2,1"].Title);
+        Assert.Equal("D", page.Keys["2,5"].Title);
+        Assert.Equal("perilla 3", page.Knobs!["3"].Title);
+    }
+
+    [Fact]
+    public async Task Coordinates_OutsideThePanel_AreReportedNotDropped()
+    {
+        using var run = await RunAsync(Sd.Actions(
+            ("0,1", Sd.Act("page.change")),
+            ("4,0", Sd.Act("page.change", controller: "Knob")),
+            ("7,5", Sd.Act("system.website", """{ "path": "https://example.org" }""")),
+            ("0,3", Sd.Act("system.website", """{ "path": "https://example.org" }"""))));
+
+        Assert.Single(run.Load("mi-perfil").Pages[0].Keys!);
+        var unmapped = run.Result.Actions.Where(a => a.Status == ActionStatus.Unsupported && a.TargetLocation is null).ToList();
+        Assert.Equal(3, unmapped.Count);
+        Assert.All(unmapped, a => Assert.Contains("no existe en el panel", a.Message));
+        Assert.Contains(unmapped, a => a.SourceLocation.EndsWith("Actions[4,0]"));
+        Assert.Contains(unmapped, a => a.SourceLocation.EndsWith("Actions[7,5]"));
+    }
+
+    [Fact]
+    public async Task OtherDevices_KeepTheOldReading_ColumnRowFromZero_AndKnobsByController()
+    {
+        using var run = new SdRun();
+        Sd.Profile(run.Source, "AA-1", "Otro", Sd.Actions(
+            ("0,0", Sd.Act("page.change", title: "A")),
+            ("4,1", Sd.Act("page.change", title: "B")),
+            ("2,0", Sd.Act("page.change", controller: "Knob", title: "C"))), deviceType: "K1ProUS");
+
+        await run.ImportAsync(options: Others(reflow: false));
+
+        var page = run.Load("otro").Pages[0];
         Assert.Equal("A", page.Keys!["1,1"].Title);
         Assert.Equal("B", page.Keys["2,5"].Title);
         Assert.Equal("C", page.Knobs!["3"].Title);
     }
 
     [Fact]
-    public async Task Coordinates_OutsideThePanel_AreReportedNotDropped()
-    {
-        // Reflow is disabled here: with it on (the default) the key at 7,5 would be relocated instead.
-        using var run = new SdRun();
-        Sd.Profile(run.Source, "ZK9X-0001", "Mi Perfil", Sd.Actions(
-            ("0,0", Sd.Act("page.change")),
-            ("7,5", Sd.Act("system.website", """{ "path": "https://example.org" }""")),
-            ("5,0", Sd.Act("page.change", controller: "Knob"))));
-        await run.ImportAsync(options: new StreamDockImportOptions { Reflow = false });
-
-        Assert.Single(run.Load("mi-perfil").Pages[0].Keys!);
-        var unmapped = run.Result.Actions.Where(a => a.Status == ActionStatus.Unsupported && a.TargetLocation is null).ToList();
-        Assert.Equal(2, unmapped.Count);
-        Assert.All(unmapped, a => Assert.Contains("no existe en el panel", a.Message));
-        Assert.Contains(unmapped, a => a.SourceLocation.EndsWith("Actions[7,5]"));
-    }
-
-    [Fact]
-    public async Task UnknownDeviceModel_FallsBackAndSaysSo()
-    {
-        using var run = new SdRun();
-        Sd.Profile(run.Source, "AA-1", "Otro Modelo", Sd.Actions(("1,1", Sd.Act("page.change"))), model: "MODELO-NUEVO");
-
-        await run.ImportAsync();
-
-        Assert.True(run.Result.Success);
-        Assert.NotNull(run.Key("otro-modelo", "2,2"));
-        Assert.Contains(run.Result.Messages, m => m.Code == "streamdock.model" && m.Text.Contains("MODELO-NUEVO"));
-    }
-
-    [Fact]
     public async Task Pages_FollowTheListOrder_AndMainPageComesFirst()
     {
-        using var run = await RunAsync(Sd.Actions(("0,0", Sd.Act("page.change", title: "Principal"))), pages: ["P-DOS.sdProfile", "P-UNO.sdProfile"], setup: (r, dir) =>
+        using var run = await RunAsync(Sd.Actions(("0,1", Sd.Act("page.change", title: "Principal"))), pages: ["P-DOS.sdProfile", "P-UNO.sdProfile"], setup: (r, dir) =>
         {
-            Sd.Page(dir, "P-UNO", Sd.Actions(("0,0", Sd.Act("page.change", title: "Uno"))));
-            Sd.Page(dir, "P-DOS", Sd.Actions(("0,0", Sd.Act("page.change", title: "Dos"))));
+            Sd.Page(dir, "P-UNO", Sd.Actions(("0,1", Sd.Act("page.change", title: "Uno"))));
+            Sd.Page(dir, "P-DOS", Sd.Actions(("0,1", Sd.Act("page.change", title: "Dos"))));
         });
 
         var profile = run.Load("mi-perfil");
@@ -510,21 +591,42 @@ public sealed class StreamDockImporterTests
     }
 
     [Fact]
-    public async Task UnlistedFolder_BecomesExtraPage_AndIsReported()
+    public async Task UnlistedFolders_AreLeftoversOfDeletedPages_AndAreCountedInOneMessage()
     {
-        using var run = await RunAsync(Sd.Actions(("0,0", Sd.Act("page.change"))), setup: (r, dir) =>
-            Sd.Page(dir, "CARPETA-SUELTA", Sd.Actions(("0,1", Sd.Act("page.change", title: "Dentro")))));
+        using var run = await RunAsync(Sd.Actions(("0,1", Sd.Act("page.change"))), setup: (r, dir) =>
+        {
+            Sd.Page(dir, "RESTO-1", Sd.Actions(("0,1", Sd.Act("page.change", title: "Dentro"))));
+            Sd.Page(dir, "RESTO-2", Sd.Actions(("0,0", Sd.Act("page.change", controller: "Knob"))));
+        });
 
         var profile = run.Load("mi-perfil");
-        Assert.Equal(["principal", "carpeta-1"], profile.Pages.Select(p => p.Id));
-        Assert.Equal("Dentro", profile.Pages[1].Keys!["2,1"].Title);
-        Assert.Contains(run.Result.Messages, m => m.Code == "streamdock.folder-page");
+        Assert.Equal(["principal"], profile.Pages.Select(p => p.Id));
+        var message = Assert.Single(run.Result.Messages, m => m.Code == "streamdock.stale-folders");
+        Assert.Equal(MessageSeverity.Info, message.Severity);
+        Assert.Contains("2 carpeta", message.Text);
+    }
+
+    [Fact]
+    public async Task ThePageListIncludesTheRootPage_ItIsNotAMissingPage_AndKeepsItsPositionInTheList()
+    {
+        using var run = new SdRun();
+        var dir = Sd.Profile(run.Source, "ZK9X-0001", "Mi Perfil", Sd.Actions(("0,1", Sd.Act("page.change", title: "raiz"))),
+            pages: Sd.PageList("ZK9X-0001", "P-EXTRA"));
+        Sd.Page(dir, "P-EXTRA", Sd.Actions(("0,1", Sd.Act("page.change", title: "extra"))));
+
+        await run.ImportAsync();
+
+        Assert.True(run.Result.Success);
+        Assert.DoesNotContain(run.Result.Messages, m => m.Code == "streamdock.page-missing");
+        var profile = run.Load("mi-perfil");
+        Assert.Equal(["principal", "pagina-1"], profile.Pages.Select(p => p.Id));
+        Assert.Equal(["raiz", "extra"], profile.Pages.Select(p => p.Keys!["1,1"].Title));
     }
 
     [Fact]
     public async Task ListedPageWithoutFolder_IsWarnedAbout()
     {
-        using var run = await RunAsync(Sd.Actions(("0,0", Sd.Act("page.change"))), pages: ["NO-ESTA.sdProfile"]);
+        using var run = await RunAsync(Sd.Actions(("0,1", Sd.Act("page.change"))), pages: ["NO-ESTA.sdProfile"]);
 
         Assert.True(run.Result.Success);
         Assert.Contains(run.Result.Messages, m => m.Code == "streamdock.page-missing");
@@ -617,8 +719,8 @@ public sealed class StreamDockImporterTests
         var gif = new byte[] { 0x47, 0x49, 0x46, 0x38, 9, 9 };
         using var run = await RunAsync(
             Sd.Actions(
-                ("0,0", Sd.Act("page.change", image: "Images/anim.gif")),
-                ("0,1", Sd.Act("page.change", image: "a.png"))),
+                ("0,1", Sd.Act("page.change", image: "Images/anim.gif")),
+                ("0,2", Sd.Act("page.change", image: "a.png"))),
             setup: (_, dir) => Sd.Image(dir, "anim.gif", gif));
 
         Assert.Equal("assets/anim.gif", run.Key("mi-perfil", "1,1").Icon!.File);
@@ -632,7 +734,7 @@ public sealed class StreamDockImporterTests
     {
         using var run = await RunAsync(Sd.Actions(), pages: ["P-1.sdProfile"], setup: (_, dir) =>
         {
-            var page = Sd.Page(dir, "P-1", Sd.Actions(("0,0", Sd.Act("page.change", image: "solo-pagina.png"))));
+            var page = Sd.Page(dir, "P-1", Sd.Actions(("0,1", Sd.Act("page.change", image: "solo-pagina.png"))));
             Sd.Image(page, "solo-pagina.png", [7, 7, 7]);
         });
 
@@ -643,29 +745,30 @@ public sealed class StreamDockImporterTests
     public async Task MissingImage_ImportsKeyWithoutIcon_AndWarns()
     {
         using var run = await SingleAsync("page.change");
-        using var other = await RunAsync(Sd.Actions(("0,0", Sd.Act("page.change", image: "falta.png"))));
+        using var other = await RunAsync(Sd.Actions(("0,1", Sd.Act("page.change", image: "falta.png"))));
 
         Assert.True(other.Result.Success);
         Assert.Null(other.Key("mi-perfil", "1,1").Icon);
-        Assert.Contains(other.Result.Messages, m => m.Code == "streamdock.image-missing" && m.Location!.Contains("Actions[0,0]"));
+        Assert.Contains(other.Result.Messages, m => m.Code == "streamdock.image-missing" && m.Location!.Contains("Actions[0,1]"));
         Assert.NotNull(run.Key("mi-perfil", "1,1").Icon);
     }
 
     [Fact]
-    public async Task MbgImage_IsIgnoredAndReported()
+    public async Task MbgImage_ThatIsNotARealMbg_WarnsAndTheKeyHasNoIcon()
     {
-        using var run = await RunAsync(Sd.Actions(("0,0", Sd.Act("page.change", image: "fondo.mbg"))),
+        using var run = await RunAsync(Sd.Actions(("0,1", Sd.Act("page.change", image: "fondo.mbg"))),
             setup: (_, dir) => Sd.Image(dir, "fondo.mbg", [1, 2, 3]));
 
         Assert.Null(run.Key("mi-perfil", "1,1").Icon);
-        Assert.Contains(run.Result.Messages, m => m.Code == "streamdock.mbg");
+        var warning = Assert.Single(run.Result.Messages, m => m.Code == "streamdock.mbg");
+        Assert.Equal(MessageSeverity.Warning, warning.Severity);
         Assert.False(Directory.EnumerateFiles(run.Target, "*.mbg", SearchOption.AllDirectories).Any());
     }
 
     [Fact]
     public async Task ImageNameWithTraversal_IsRejected()
     {
-        using var run = await RunAsync(Sd.Actions(("0,0", Sd.Act("page.change", image: "../../secreto.png"))));
+        using var run = await RunAsync(Sd.Actions(("0,1", Sd.Act("page.change", image: "../../secreto.png"))));
 
         Assert.Null(run.Key("mi-perfil", "1,1").Icon);
         Assert.Contains(run.Result.Messages, m => m.Code == "streamdock.image-path");
@@ -706,17 +809,18 @@ public sealed class StreamDockImporterTests
         using var run = await SingleAsync("page.change");
 
         var json = File.ReadAllText(Path.Combine(run.Target, "mi-perfil", "profile.json"));
-        Assert.DoesNotContain("DISPOSITIVO-FICTICIO", json);
         Assert.DoesNotContain("SERIE-0000", json);
+        Assert.DoesNotContain("DeviceUUID", json);
+        Assert.DoesNotContain("MBox-N4E", json);
     }
 
     [Fact]
     public async Task ImportedProfiles_PassTheValidator_WithZeroErrors()
     {
         using var run = await RunAsync(Sd.Actions(
-            ("0,0", Sd.Act("system.website", """{ "path": "https://example.org" }""")),
-            ("0,1", Sd.Act("touchbar.siri")),
-            ("2,0", Sd.Act("system.hotkey", $$"""{ "Hotkeys": [ {{Sd.Hotkey(0, ctrl: true)}} ] }""")),
+            ("0,1", Sd.Act("system.website", """{ "path": "https://example.org" }""")),
+            ("0,2", Sd.Act("touchbar.siri")),
+            ("2,1", Sd.Act("system.hotkey", $$"""{ "Hotkeys": [ {{Sd.Hotkey(0, ctrl: true)}} ] }""")),
             ("3,0", Sd.Act("page.change", controller: "Knob"))));
 
         var issues = ProfileValidator.Validate(run.Load("mi-perfil"),
@@ -728,16 +832,16 @@ public sealed class StreamDockImporterTests
     public async Task Report_SummaryCountsByStatus_AndMentionsSensitiveActions()
     {
         using var run = await RunAsync(Sd.Actions(
-            ("0,0", Sd.Act("system.website", """{ "path": "https://example.org" }""")),
-            ("0,1", Sd.Act("touchbar.siri")),
-            ("2,0", Sd.Act("system.hotkey", $$"""{ "Hotkeys": [ {{Sd.Hotkey(0, cmd: true)}} ] }""")),
-            ("3,0", Sd.Act("page.indicator"))));
+            ("0,1", Sd.Act("system.website", """{ "path": "https://example.org" }""")),
+            ("0,2", Sd.Act("touchbar.screen.brightness")),
+            ("2,1", Sd.Act("system.hotkey", $$"""{ "Hotkeys": [ {{Sd.Hotkey(0, cmd: true)}} ] }""")),
+            ("3,1", Sd.Act("page.indicator"))));
 
         var summary = run.Result.ToSummaryText();
         Assert.Equal(1, run.Result.Count(ActionStatus.Unsupported));
         Assert.Equal(1, run.Result.Count(ActionStatus.Ignored));
         Assert.Contains("2 convertidas", summary);
-        Assert.Contains("touchbar.siri", summary);
+        Assert.Contains("touchbar.screen.brightness", summary);
         Assert.Equal(2, run.Result.SensitiveActionCount); // hotkey + the unknown action
         Assert.Contains("sin aprobar", summary);
         Assert.Contains("->", run.Result.ToDetailedText());
@@ -751,9 +855,17 @@ public sealed class StreamDockImporterTests
     }
 
     [Fact]
-    public void Mapping_TableIsEditable_AndFallbackStaysInsidePanel()
+    public void Mapping_N4Grid_AndFallbackStayInsideThePanel()
     {
-        Assert.True(StreamDockMapping.Grids.ContainsKey("20GBA9901"));
+        Assert.Equal(new MappedSlot(TargetKind.Knob, "1"), StreamDockMapping.MapN4(0, 0, false));
+        Assert.Equal(new MappedSlot(TargetKind.Knob, "4"), StreamDockMapping.MapN4(3, 0, false));
+        Assert.Null(StreamDockMapping.MapN4(4, 0, false));
+        Assert.Equal(new MappedSlot(TargetKind.Key, "1,1"), StreamDockMapping.MapN4(0, 1, false));
+        Assert.Equal(new MappedSlot(TargetKind.Key, "2,5"), StreamDockMapping.MapN4(4, 2, false));
+        Assert.Null(StreamDockMapping.MapN4(0, 3, false));
+        Assert.Equal(TargetKind.Strip, StreamDockMapping.MapN4(-1, -1, false)!.Value.Kind);
+        Assert.Equal(TargetKind.Strip, StreamDockMapping.MapN4(0, 0, isTouchbar: true)!.Value.Kind);
+
         Assert.Null(StreamDockMapping.Map(StreamDockMapping.Fallback, "Keypad", 5, 0, false));
         Assert.Equal(new MappedSlot(TargetKind.Key, "2,5"), StreamDockMapping.Map(StreamDockMapping.Fallback, "", 4, 1, false));
         Assert.Equal(TargetKind.Strip, StreamDockMapping.Map(StreamDockMapping.Fallback, "", -1, -1, false)!.Value.Kind);
@@ -766,7 +878,7 @@ public sealed class StreamDockImporterTests
     [Fact]
     public async Task UnknownActionJson_RoundTripsThroughTheStore()
     {
-        using var run = await SingleAsync("touchbar.siri");
+        using var run = await SingleAsync("touchbar.screen.brightness");
 
         var text = File.ReadAllText(Path.Combine(run.Target, "mi-perfil", "profile.json"));
         using var doc = JsonDocument.Parse(text);
