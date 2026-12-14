@@ -22,6 +22,7 @@
                 Elegir imagen…
                 <InputFile OnChange="Upload" accept="@IconNaming.Accept" aria-label="@($"Elegir una imagen para {Name ?? "el control"}")" />
             </label>
+            <button type="button" class="btn small" @onclick="() => _picker = true">Elegir de un pack…</button>
             @if (Icon?.File is not null)
             {
                 <button type="button" class="btn small" @onclick="Clear">Quitar</button>
@@ -57,8 +58,14 @@
     }
 </fieldset>
 
+@if (_picker)
+{
+    <IconPackPicker OnClose="() => _picker = false" OnPicked="PickedFromPack" />
+}
+
 @code {
     private bool _busy;
+    private bool _picker;
     private string? _error;
 
     [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
@@ -73,6 +80,30 @@
 
     private Task Clear() => IconChanged.InvokeAsync(null);
 
+    // The chosen icon goes into the profile's assets with the same upload as any image, so the profile stays self-contained.
+    private async Task PickedFromPack((string FileName, byte[] Data) picked)
+    {
+        _error = null;
+        _busy = true;
+        try
+        {
+            await Store(picked.FileName, picked.Data);
+        }
+        finally
+        {
+            _busy = false;
+            // Closed even on failure: the error shows in the editor, where the dialog would hide it.
+            _picker = false;
+        }
+    }
+
+    private async Task Store(string fileName, byte[] data)
+    {
+        var (path, error) = await Ctx.Session.UploadIconAsync(fileName, data);
+        if (path is null) _error = error;
+        else await IconChanged.InvokeAsync(ProfileOps.TidyIcon((Icon ?? new IconSpec()) with { File = path }));
+    }
+
     private async Task Upload(InputFileChangeEventArgs e)
     {
         _error = null;
@@ -84,9 +115,7 @@
             using var stream = file.OpenReadStream(maxAllowedSize: 32L * 1024 * 1024);
             using var buffer = new MemoryStream();
             await stream.CopyToAsync(buffer);
-            var (path, error) = await Ctx.Session.UploadIconAsync(file.Name, buffer.ToArray());
-            if (path is null) _error = error;
-            else await IconChanged.InvokeAsync(ProfileOps.TidyIcon((Icon ?? new IconSpec()) with { File = path }));
+            await Store(file.Name, buffer.ToArray());
         }
         catch (IOException)
         {

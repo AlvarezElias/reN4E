@@ -12,6 +12,25 @@ public class DataTests
     }
 
     [Fact]
+    public void IconPacksDirectoryIsPerUserAndOwnerOnly()
+    {
+        var (home, db) = Setup();
+        using var _ = home;
+
+        var owner = db.Paths.EnsureIconPacksDirectory("owner");
+
+        Assert.Equal(Path.Combine(db.Paths.UserDirectory("owner"), "iconpacks"), owner);
+        Assert.NotEqual(owner, db.Paths.IconPacksDirectory("beto"));
+        Assert.True(Directory.Exists(owner));
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(owner));
+        }
+
+        Assert.Throws<ArgumentException>(() => db.Paths.IconPacksDirectory("../x"));
+    }
+
+    [Fact]
     public void PreferencesRoundTripPrimitives()
     {
         var (home, db) = Setup();
