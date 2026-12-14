@@ -24,7 +24,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T10 | Verificar con el usuario: deslizamiento, suspensión, regreso a StreamDock, cambio de app activa, permisos de macOS e importación de StreamDock | Coordinador + usuario | T00 | en curso |
 | T11 | Pendientes antes de verificar: aprobar vía API, JSON legible, eventos sin equipo, registros, importar desde la CLI y captura en tests | ren4-dev (Sonnet · medium) | T05–T08 | integrada |
 | T12 | Errores de la prueba con el equipo: motivo en el registro, registro del motor, cierre con SIGHUP, permisos en `doctor`, `import --dry-run` y lista de perfiles sin equipo | ren4-dev (Sonnet · medium) | T11 | integrada |
-| T23 | Importador de StreamDock 2: solo perfiles del N4E, rejilla real, imágenes de StreamDock (`.mbg` y de fábrica), acciones del sistema y elegir qué importar | ren4-dev (Sonnet · **high**) | T07b | en curso |
+| T23 | Importador de StreamDock 2: solo perfiles del N4E, rejilla real, imágenes de StreamDock (`.mbg` y de fábrica), acciones del sistema y elegir qué importar | ren4-dev (Sonnet · **high**) | T07b | integrada |
 | T24 | Packs de iconos: importar los `.sdIconPack` y elegir iconos desde el editor | ren4-dev (Sonnet · medium) | T08 | integrada |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
@@ -93,6 +93,18 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
   - el editor no tiene botón para quitar un pack;
   - `OfflineWatchTests.Lo_que_guarda_el_propio_editor_no_se_anuncia_dos_veces` falló 1 de 10 veces con la máquina cargada: espera fija de 1 s;
   - para T10: importar los packs reales y elegir un icono. |
+| 2026-12-14 | T23 integrada en `develop` (`2aaecc2`): 1 717 tests, 1 707 pasan y 10 manuales omitidos. La revisión con Opus encontró dos bloqueantes: un FIFO o un archivo vacío colgaban la importación, y un enlace en `Images`, `profiles` o `manifest.json` dejaba importar cualquier archivo del usuario. Se corrigieron junto con los menores.
+  - **Prueba del coordinador** con una copia de la carpeta real, también corregida en la misma vuelta:
+    - `profile.rotate` con `ProfileUUID` vacío;
+    - se preseleccionan los equipos conectados según `StreamDockConfig.plist`, no toda la familia N4;
+    - títulos en español desde el `es.json` de cada complemento;
+    - rutas de imágenes de otra copia de la carpeta.
+  - **Resultado:** "Elaias" queda completo, con 10 teclas e iconos y 4 perillas (volumen con silencio, brillo de la pantalla pendiente de T16, brillo del N4E y páginas). OBS trae sus 3 páginas, con las teclas de OBS como no soportadas. Por defecto se importan 7 perfiles: los 3 del N4E y 4 de un M18 y un 293S que el plist registra como conectados.
+  - **Pendientes:**
+    - confirmar a la vista el orden de las filas (`N4KeyRowsSwapped`);
+    - con `replace` pueden quedar assets huérfanos, y un fallo justo a mitad de un perfil puede mezclar assets;
+    - la ventana sin bloqueo entre el respaldo y la escritura;
+    - `ConcurrencyTests` del motor falla a veces con toda la solución en paralelo y pasa 5 de 5 solo: tiempos ajustados bajo carga. |
 
 ---
 
