@@ -9,6 +9,11 @@ namespace ReN4.Interchange.StreamDock;
 /// <param name="Knobs">Knobs that have an action.</param>
 /// <param name="Apps">Apps that activate the profile.</param>
 /// <param name="AssignedToN4E">StreamDock has this profile assigned to a device of the N4 family.</param>
+/// <param name="Connected">
+/// The profile is for a kind of device the user has connected (<c>DeviceUUID</c> sections of StreamDock's config, or the
+/// N4E when it cannot be read): these are the ones imported by default. The N4 Pro ones of the family are compatible
+/// (same grid) but not connected.
+/// </param>
 public sealed record StreamDockCandidate(
     string SourceId,
     string Name,
@@ -19,7 +24,8 @@ public sealed record StreamDockCandidate(
     int Keys,
     int Knobs,
     IReadOnlyList<string> Apps,
-    bool AssignedToN4E);
+    bool AssignedToN4E,
+    bool Connected);
 
 public sealed record StreamDockAnalysis(
     bool Success,

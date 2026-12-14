@@ -59,10 +59,19 @@ internal sealed class StreamDockImages(string? dataPath, StreamDockPlugins plugi
                 return Problem("streamdock.image-path", $"La imagen \"{name}\" tiene una ruta no permitida y se omitió.");
             }
 
-            if (dataPath is null || !StreamDockFiles.IsInside(dataPath, full))
+            if (dataPath is null) return Outside(name);
+
+            if (!StreamDockFiles.IsInside(dataPath, full))
             {
-                return Problem("streamdock.image-path",
-                    $"La imagen \"{name}\" está fuera de la carpeta de datos de StreamDock y se omitió.");
+                // A copy or backup of the folder keeps the absolute paths of the machine it came from: what follows
+                // ".../HotSpot/StreamDock/" is looked up in this data folder instead.
+                var marker = full.IndexOf(CopyMarker, StringComparison.Ordinal);
+                if (marker < 0) return Outside(name);
+
+                var rest = full[(marker + CopyMarker.Length)..];
+                var remapped = Path.GetFullPath(Path.Combine(dataPath, rest));
+                if (rest.Length == 0 || !StreamDockFiles.IsInside(dataPath, remapped)) return Outside(name);
+                full = remapped;
             }
 
             var relative = Path.GetRelativePath(dataPath, full).Replace('\\', '/');
@@ -99,6 +108,11 @@ internal sealed class StreamDockImages(string? dataPath, StreamDockPlugins plugi
         var ext = Path.GetExtension(name).ToLowerInvariant();
         return ext == ".svg" ? new(null, null) : Search(plugin.PluginDir, PluginRoot(plugin), name, ext, name.Replace('/', '-')) ?? new(null, null);
     }
+
+    private const string CopyMarker = "/HotSpot/StreamDock/";
+
+    private static LocateResult Outside(string name) =>
+        Problem("streamdock.image-path", $"La imagen \"{name}\" está fuera de la carpeta de datos de StreamDock y se omitió.");
 
     private static LocateResult Problem(string code, string text) => new(null, new ImageProblem(code, text));
 

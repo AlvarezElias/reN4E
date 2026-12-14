@@ -150,6 +150,10 @@ internal static class SdPlugins
         return dir;
     }
 
+    /// <summary>An action with the name its manifest gives it.</summary>
+    public static string Named(string kind, string name) =>
+        $$"""{ "UUID": "com.hotspot.streamdock.{{kind}}", "Name": "{{name}}", "States": [ { "Image": "Images/x/default" } ] }""";
+
     public static string Action(string kind, params string[] stateImages) =>
         $$"""{ "UUID": "com.hotspot.streamdock.{{kind}}", "Name": "{{kind}}", "States": [ {{string.Join(", ", stateImages.Select(i => $$"""{ "Image": "{{i}}" }"""))}} ] }""";
 }

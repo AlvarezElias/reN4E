@@ -380,7 +380,7 @@ public sealed class StreamDockN4Tests
         {
             var key = run.Key("mi-n4e", "1,1");
             Assert.Null(key.Icon);
-            Assert.Equal("Accion", key.Title);
+            Assert.Equal("touchbar.siri", key.Title);   // the name the plugin's manifest gives the action
         }
     }
 

@@ -232,7 +232,8 @@ public sealed class StreamDockImporterTests
             ("0,1", Sd.Act("page.change", title: "arriba")),
             ("4,2", Sd.Act("page.change", title: "abajo"))), deviceType: deviceType);
 
-        await run.ImportAsync();
+        // The N4 Pro ones are of the family (same grid) but are not the connected device: they are chosen by hand.
+        await run.ImportAsync(options: new StreamDockImportOptions { SourceIds = ["ZK9X-0001"] });
 
         var page = run.Load("mi-perfil").Pages[0];
         Assert.Equal("perilla", page.Knobs!["1"].Title);

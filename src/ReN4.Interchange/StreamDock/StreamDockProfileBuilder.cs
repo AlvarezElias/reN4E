@@ -261,7 +261,7 @@ internal sealed class StreamDockProfileBuilder(
         }
 
         var onPress = _converter.ConvertKey(action, location, $"{pagePath}/keys/{key}/onPress");
-        var look = Look(action, page, location, titleFromName: true);
+        var look = Look(action, page, location);
         if (onPress is null && look.Title is null && look.Icon is null) return;
         keys[key] = new KeySpec { Title = look.Title, Icon = look.Icon, Style = look.Style, OnPress = onPress };
     }
@@ -276,7 +276,7 @@ internal sealed class StreamDockProfileBuilder(
 
         var converted = _converter.ConvertKnob(action, location, $"{pagePath}/knobs/{knob}");
         // The knob's image is the one of its zone on the strip, which the engine draws from KnobSpec.Icon.
-        var look = Look(action, page, location, titleFromName: false);
+        var look = Look(action, page, location);
         knobs[knob] = new KnobSpec
         {
             Title = look.Title,
@@ -289,11 +289,17 @@ internal sealed class StreamDockProfileBuilder(
 
     private void AddStrip(Dictionary<string, ZoneSpec> zones, JsonObject action, string location, string pagePath)
     {
-        IEnumerable<JsonObject> children = StreamDockActionConverter.TypeOf(action).EndsWith(".touchbar", StringComparison.Ordinal)
-            ? ChildActions(action)
+        List<JsonObject> children = StreamDockActionConverter.TypeOf(action).EndsWith(".touchbar", StringComparison.Ordinal)
+            ? [.. ChildActions(action)]
             : [action];
 
         var childIndex = 0;
+        if (children.Count == 0)
+        {
+            _converter.ReportIgnored(action, location, "Contenedor de la franja sin acciones.");
+            return;
+        }
+
         foreach (var child in children)
         {
             var childLocation = ReferenceEquals(child, action) ? location : $"{location}/Actions[{childIndex}]";
@@ -328,7 +334,7 @@ internal sealed class StreamDockProfileBuilder(
 
     // ---- look and images -----------------------------------------------------------------------
 
-    private (string? Title, IconSpec? Icon, KeyStyle? Style) Look(JsonObject action, PageSource page, string location, bool titleFromName)
+    private (string? Title, IconSpec? Icon, KeyStyle? Style) Look(JsonObject action, PageSource page, string location)
     {
         var uuid = J.Str(action["UUID"]);
         var states = action["States"] as JsonArray;
@@ -347,10 +353,7 @@ internal sealed class StreamDockProfileBuilder(
             icon = DefaultIcon(action, uuid, stateIndex, page, location);
         }
 
-        if (icon is null && title is null && titleFromName && J.Str(action["Name"])?.Trim() is { Length: > 0 } name)
-        {
-            title = name;
-        }
+        if (icon is null && title is null) title = FallbackTitle(action, uuid);
 
         if (state is null) return (title, icon, null);
 
@@ -368,6 +371,21 @@ internal sealed class StreamDockProfileBuilder(
             ? null
             : new KeyStyle { TitleColor = color, TitleSize = size, TitlePosition = position, ShowTitle = show };
         return (title, icon, style);
+    }
+
+    /// <summary>
+    /// What a key or knob with neither image nor title is called: the chosen app's name for <c>system.openApps</c>, else the
+    /// Spanish name from the plugin's <c>es.json</c>, else the name its manifest gives the action, else the action's own.
+    /// </summary>
+    private string? FallbackTitle(JsonObject action, string? uuid)
+    {
+        if (StreamDockActionConverter.Kind(action) == "system.openApps" && ChosenApp(action) is { } app && J.Str(app["name"])?.Trim() is { Length: > 0 } appName)
+        {
+            return appName;
+        }
+
+        if (uuid is not null && images.PluginActions(uuid).Select(p => p.DisplayName).FirstOrDefault(n => n is not null) is { } shown) return shown;
+        return J.Str(action["Name"])?.Trim() is { Length: > 0 } name ? name : null;
     }
 
     /// <summary>
@@ -401,13 +419,17 @@ internal sealed class StreamDockProfileBuilder(
         return null;
     }
 
-    private static string? AppImage(JsonObject action)
+    private static string? AppImage(JsonObject action) =>
+        ChosenApp(action) is { } app && J.Str(app["image"]) is { Length: > 0 } image ? image : null;
+
+    /// <summary>The entry of <c>applications</c> that <c>appId</c> points at.</summary>
+    private static JsonObject? ChosenApp(JsonObject action)
     {
         var settings = action["Settings"] as JsonObject;
         var catalog = (settings?["applications"] as JsonArray)?.ToList();
         var index = J.Int(settings?["appId"]);
         if (catalog is null || index is null || index < 0 || index >= catalog.Count) return null;
-        return catalog[index.Value] is JsonObject app && J.Str(app["image"]) is { Length: > 0 } image ? image : null;
+        return catalog[index.Value] as JsonObject;
     }
 
     private IconSpec? ResolveIcon(string reference, string? uuid, PageSource page, string location, bool warnWhenMissing)

@@ -13,7 +13,7 @@ namespace ReN4.Interchange.StreamDock;
 /// </summary>
 public static class StreamDockImporter
 {
-    private sealed record Source(string Dir, string SourceId, JsonObject Manifest, string DeviceType, bool IsN4Family);
+    private sealed record Source(string Dir, string SourceId, JsonObject Manifest, string DeviceType, bool IsN4Family, bool Connected);
 
     /// <summary>
     /// Lists the profiles in <paramref name="sourcePath"/> with their device type and what they hold, so the user can
@@ -27,18 +27,19 @@ public static class StreamDockImporter
         cancellationToken.ThrowIfCancellationRequested();
         options ??= new StreamDockImportOptions();
         var messages = new List<ReportMessage>();
-        var sources = ReadSources(sourcePath, messages);
+        var sources = ReadSources(sourcePath, options, messages);
         if (sources.Count == 0 && !messages.Any(m => m.Severity == MessageSeverity.Error))
         {
             messages.Add(NotFound());
         }
 
-        var assigned = StreamDockConfig.AssignedToN4(StreamDockFiles.ResolveDataPath(sourcePath, options));
+        var config = StreamDockConfig.Read(StreamDockFiles.ResolveDataPath(sourcePath, options));
         var candidates = sources
-            .Select(s => Describe(s, assigned.Contains(s.SourceId)))
-            .OrderByDescending(c => c.IsN4Family)
+            .Select(s => Describe(s, config.Assigned.Contains(s.SourceId)))
+            .OrderByDescending(c => c.Connected)
+            .ThenByDescending(c => c.IsN4Family)
             .ThenByDescending(c => c.AssignedToN4E)
-            .ThenBy(c => c.IsN4Family ? "" : c.DeviceName, StringComparer.Ordinal)
+            .ThenBy(c => c.Connected ? "" : c.DeviceName, StringComparer.Ordinal)
             .ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(c => c.SourceId, StringComparer.Ordinal)
             .ToList();
@@ -60,7 +61,7 @@ public static class StreamDockImporter
             return new StreamDockImportResult(false, [], entries, messages, 0);
         }
 
-        var sources = ReadSources(sourcePath, messages);
+        var sources = ReadSources(sourcePath, options, messages);
         if (sources.Count == 0 && !messages.Any(m => m.Severity == MessageSeverity.Error))
         {
             return Fail("streamdock.not-found", NotFound().Text);
@@ -74,7 +75,7 @@ public static class StreamDockImporter
                 messages.Add(new(MessageSeverity.Warning, "streamdock.nothing-selected",
                     options.SourceIds is not null
                         ? "No se eligió ningún perfil para importar."
-                        : "No hay perfiles para importar: ningún perfil de la carpeta es de la familia del N4E. Elige otros equipos en el editor o usa --all en la CLI."));
+                        : "No hay perfiles para importar: ningún perfil de la carpeta es de tu equipo. Elige perfiles de otros equipos en el editor o usa --all en la CLI."));
             }
 
             return new StreamDockImportResult(!messages.Any(m => m.Severity == MessageSeverity.Error), [], entries, messages, 0);
@@ -188,8 +189,9 @@ public static class StreamDockImporter
             entries.Count(e => e.Status == ActionStatus.Unsupported),
             entries.Count(e => e.Status == ActionStatus.Ignored));
 
-    private static List<Source> ReadSources(string sourcePath, List<ReportMessage> messages)
+    private static List<Source> ReadSources(string sourcePath, StreamDockImportOptions options, List<ReportMessage> messages)
     {
+        var config = StreamDockConfig.Read(StreamDockFiles.ResolveDataPath(sourcePath, options));
         var sources = new List<Source>();
         foreach (var dir in StreamDockFiles.Discover(sourcePath, messages))
         {
@@ -202,7 +204,7 @@ public static class StreamDockImporter
 
             // The serial number (DeviceSerialNumber) is never read.
             var deviceType = J.Str(manifest!["DeviceUUID"])?.Trim() ?? "";
-            sources.Add(new Source(dir, sourceId, manifest, deviceType, StreamDockMapping.IsN4Family(deviceType)));
+            sources.Add(new Source(dir, sourceId, manifest, deviceType, StreamDockMapping.IsN4Family(deviceType), config.IsConnected(deviceType)));
         }
 
         return sources;
@@ -221,7 +223,7 @@ public static class StreamDockImporter
             }
         }
 
-        var chosen = sources.Where(s => wanted is not null ? wanted.Contains(s.SourceId) : s.IsN4Family || options.IncludeOtherDevices).ToList();
+        var chosen = sources.Where(s => wanted is not null ? wanted.Contains(s.SourceId) : s.Connected || options.IncludeOtherDevices).ToList();
         var omitted = sources.Except(chosen).ToList();
         if (omitted.Count > 0)
         {
@@ -232,7 +234,10 @@ public static class StreamDockImporter
             var what = wanted is not null
                 ? (omitted.Count == 1 ? "Se omitió 1 perfil que no se eligió" : $"Se omitieron {omitted.Count} perfiles que no se eligieron")
                 : (omitted.Count == 1 ? "Se omitió 1 perfil de otro equipo" : $"Se omitieron {omitted.Count} perfiles de otros equipos");
-            messages.Add(new(MessageSeverity.Info, "streamdock.omitted", $"{what} ({string.Join(", ", byDevice)})."));
+            var compatible = wanted is null && omitted.Any(s => s.IsN4Family)
+                ? " Los de la familia N4 (N4 Pro) usan la misma rejilla y se pueden elegir."
+                : "";
+            messages.Add(new(MessageSeverity.Info, "streamdock.omitted", $"{what} ({string.Join(", ", byDevice)}).{compatible}"));
         }
 
         return chosen;
@@ -279,7 +284,8 @@ public static class StreamDockImporter
             keys,
             knobs,
             StreamDockProfileBuilder.AppNames(source.Manifest, out _),
-            assigned);
+            assigned,
+            source.Connected);
     }
 
     private static bool TryCoordinate(string text, out int x, out int y)

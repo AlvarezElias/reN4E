@@ -147,6 +147,9 @@ internal sealed class StreamDockActionConverter(ConversionContext ctx)
         {
             case "page.indicator":
                 return new Conversion(null, ActionStatus.Ignored, "Indicador visual de página: no se importa.");
+            case "touchbar":
+                // The container itself does nothing; what it holds is converted as the zones of the strip.
+                return new Conversion(null, ActionStatus.Ignored, "Contenedor de la franja sin acciones.");
             case "system.website":
                 return Website(source, settings);
             case "system.hotkey":
@@ -329,9 +332,10 @@ internal sealed class StreamDockActionConverter(ConversionContext ctx)
 
     private Conversion ProfileRotate(JsonObject source, JsonObject settings)
     {
-        var target = J.Str(settings["ProfileUUID"]);
+        // An empty ProfileUUID is the same as none: StreamDock fills the field with "" when nothing is chosen.
+        var target = J.Str(settings["ProfileUUID"])?.Trim();
         // Without a target, StreamDock's "rotate" steps through the profiles.
-        if (target is null) return new Conversion(new ProfileNextAction(), ActionStatus.Converted, "Convertida a perfil siguiente.");
+        if (string.IsNullOrEmpty(target)) return new Conversion(new ProfileNextAction(), ActionStatus.Converted, "Convertida a perfil siguiente.");
 
         var key = target.EndsWith(".sdProfile", StringComparison.OrdinalIgnoreCase) ? target[..^".sdProfile".Length] : target;
         return ctx.ImportedProfiles.TryGetValue(key, out var id)
