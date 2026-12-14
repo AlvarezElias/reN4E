@@ -148,6 +148,28 @@ Las acciones sensibles importadas llegan **sin aprobar**.
 - No se sigue ningún enlace simbólico dentro del perfil.
 - `PUT` comprueba además los primeros bytes: un archivo `.png` que no es PNG da 422. Responde 204.
 
+### Packs de iconos
+
+Packs `.sdIconPack` de StreamDock (formato en [formato-streamdock.md](formato-streamdock.md)). Se instalan por usuario en `users/<id>/iconpacks/<id-del-pack>/` (permisos 0700). El id sale del nombre de la carpeta sin la extensión, en minúsculas y solo con `a-z`, `0-9`, `.` y `-`. Todo va detrás de la sesión y, los cambios, del token CSRF. reN4 muestra la licencia de cada pack y nunca los redistribuye.
+
+| Método y ruta | Descripción |
+|---|---|
+| `POST /api/iconpacks/import` | Cuerpo `{ path }`: ruta absoluta (admite `~/`) a una carpeta `.sdIconPack` o a una carpeta que los contiene (la de StreamDock es `~/Library/Application Support/HotSpot/StreamDock/icons`). Devuelve **200** con `{ success, imported: [{ id, name, icons }], omitted: [{ pack, item, reason }], summary }`. 400 si la ruta falta o no es absoluta; 404 si no existe la carpeta. Un pack con errores no impide importar los demás: va en `omitted`. |
+| `GET /api/iconpacks` | `{ packs: [{ id, name, author, version, url, description, iconCount, iconUrl, hasLicense }], problems: [{ id, message }] }`. Un pack instalado con errores va en `problems`. `url` solo es una dirección `http` o `https`. |
+| `GET /api/iconpacks/{id}/icons?q=&offset=&limit=` | `{ total, offset, icons: [{ path, name, tags }] }`. `q` busca palabras en el nombre y las etiquetas, sin distinguir mayúsculas ni tildes (todas las palabras deben aparecer). `limit` por defecto 100, máximo 500; un valor fuera de rango da 400. `path` es relativa a la carpeta del pack (por ejemplo `icons/gato.png`). |
+| `GET /api/iconpacks/{id}/files/{*ruta}` | La imagen, con su tipo. Solo sirve imágenes de la carpeta de imágenes del pack y el icono del pack; el resto (manifiesto, lista, licencia, rutas con `..`) da 404. |
+| `GET /api/iconpacks/{id}/license` | El texto de la licencia, siempre como `text/plain`. 404 si el pack no trae una. |
+| `DELETE /api/iconpacks/{id}` | Borra el pack del usuario. 204; 404 si no existe. |
+
+Al importar:
+
+- Se copian solo `manifest.json`, una `icons.json` normalizada (con lo que sí se copió y las etiquetas recortadas; si el pack no traía lista, se arma con las imágenes de su carpeta), la licencia, el icono del pack y las imágenes PNG, JPG, GIF o WebP.
+- Se omite, con su motivo, todo lo que sea un enlace simbólico, una ruta que escapa del pack, un formato no permitido o un archivo que no es la imagen que dice ser.
+- Límites por pack: 10 000 iconos, 300 MB y 32 MB por imagen.
+- Se arma en una carpeta temporal y se mueve al final: si el pack ya existía, lo reemplaza entero.
+
+Para usar un icono en un perfil, el editor descarga la imagen y la sube con `PUT /api/profiles/{id}/assets/...`: el perfil no depende del pack instalado.
+
 ### Aprobaciones
 
 | Método y ruta | Descripción |

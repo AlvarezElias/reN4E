@@ -50,7 +50,7 @@ public sealed record ApiResult<T>(
 /// Talks to the local API. Writes carry the CSRF token from <c>/api/session</c>; the session cookie travels by itself
 /// because the browser sends it to the same origin. No call throws: failures come back as a status and a message.
 /// </summary>
-public sealed class ApiClient(HttpClient http)
+public sealed partial class ApiClient(HttpClient http)
 {
     public const string CsrfHeader = "X-ReN4-CSRF";
 

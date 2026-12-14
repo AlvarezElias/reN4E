@@ -343,3 +343,20 @@ details > summary { cursor: pointer; margin: .5rem 0; }
 .other-devices summary { cursor: pointer; font-weight: 600; }
 .other-devices h4 { margin: .75rem 0 .25rem; }
 .report-profiles li { display: flex; flex-wrap: wrap; gap: .25rem .6rem; align-items: baseline; }
+
+/* Icon pack picker */
+.icon-toolbar { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.icon-pack-info { margin: .25rem 0 .6rem; font-size: .9em; }
+.icon-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .5rem; }
+.icon-cell {
+  display: flex; flex-direction: column; align-items: center; gap: .25rem; padding: .35rem; min-width: 0;
+  background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; cursor: pointer;
+}
+.icon-cell:hover:not(:disabled) { background: var(--surface-2); }
+.icon-cell:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+.icon-cell img { width: 64px; height: 64px; object-fit: contain; background: var(--tile-bg); border-radius: 6px; }
+.icon-cell-name { font-size: .72rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.icon-import-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin: .5rem 0; }
+.omitted-list { max-height: 12rem; overflow: auto; font-size: .85em; }
+/* The grid keeps 6 columns at any width: the arrow keys move by that many. */
+@media (max-width: 560px) { .icon-toolbar { grid-template-columns: 1fr; } }
