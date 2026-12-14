@@ -1,0 +1,171 @@
+using System.Globalization;
+using ReN4.Host.IconPacks;
+using ReN4.Host.Profiles;
+
+namespace ReN4.Host.Api;
+
+/// <summary>Icon packs (<c>.sdIconPack</c>) installed for the current user: import, browse, search and delete.</summary>
+internal static class IconPackEndpoints
+{
+    public static void Map(IEndpointRouteBuilder app, HostServices services)
+    {
+        IconPackStore Store() => new(services.Database.Paths.IconPacksDirectory(services.Workspace.Current.UserId));
+
+        static Task NotFound(HttpContext context, string id) =>
+            ApiHelpers.ErrorAsync(context, StatusCodes.Status404NotFound, $"No existe el pack de iconos \"{id}\".");
+
+        app.MapPost("/api/iconpacks/import", async (HttpContext context) =>
+        {
+            if (await ApiHelpers.ReadJsonAsync(context, HostJsonContext.Default.IconPackImportRequest).ConfigureAwait(false) is not { } request)
+            {
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(request.Path))
+            {
+                await ApiHelpers.ErrorAsync(context, StatusCodes.Status400BadRequest, "Indica la carpeta de packs de iconos (o un pack .sdIconPack).").ConfigureAwait(false);
+                return;
+            }
+
+            var path = ExpandHome(request.Path.Trim());
+            if (!Path.IsPathRooted(path))
+            {
+                await ApiHelpers.ErrorAsync(context, StatusCodes.Status400BadRequest, "La ruta debe ser absoluta (o empezar con ~/).").ConfigureAwait(false);
+                return;
+            }
+
+            if (!Directory.Exists(path))
+            {
+                await ApiHelpers.ErrorAsync(context, StatusCodes.Status404NotFound, "No existe esa carpeta.").ConfigureAwait(false);
+                return;
+            }
+
+            var packs = services.Database.Paths.EnsureIconPacksDirectory(services.Workspace.Current.UserId);
+            IconPackImportResult result;
+            try
+            {
+                result = await IconPackImporter.ImportAsync(path, packs, IconPackLimits.Default, context.RequestAborted).ConfigureAwait(false);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                await ApiHelpers.ErrorAsync(context, StatusCodes.Status400BadRequest, "No se pudo leer esa carpeta: " + e.Message).ConfigureAwait(false);
+                return;
+            }
+
+            var response = new IconPackImportResponse(
+                result.Success,
+                result.Imported.Select(p => new ImportedIconPackItem(p.Id, p.Name, p.Icons)).ToList(),
+                result.Omitted.Select(o => new OmittedIconItem(o.Pack, o.Item, o.Reason)).ToList(),
+                result.ToText());
+            await ApiHelpers.WriteJsonAsync(context, StatusCodes.Status200OK, response, HostJsonContext.Default.IconPackImportResponse).ConfigureAwait(false);
+        });
+
+        app.MapGet("/api/iconpacks", async (HttpContext context) =>
+        {
+            var (packs, problems) = Store().List();
+            var response = new IconPackListResponse(
+                packs.Select(p => new IconPackItem(
+                    p.Id, p.Name, p.Author, p.Version, p.Url, p.Description, p.IconCount,
+                    p.IconFile is null ? null : FileUrl(p.Id, p.IconFile), p.HasLicense)).ToList(),
+                problems.Select(p => new IconPackProblemItem(p.Id, p.Message)).ToList());
+            await ApiHelpers.WriteJsonAsync(context, StatusCodes.Status200OK, response, HostJsonContext.Default.IconPackListResponse).ConfigureAwait(false);
+        });
+
+        app.MapGet("/api/iconpacks/{id}/icons", async (HttpContext context) =>
+        {
+            var id = ApiHelpers.RouteValue(context, "id")!;
+            if (!TryInt(context, "offset", 0, 0, int.MaxValue, out var offset, out var error)
+                || !TryInt(context, "limit", IconPackStore.DefaultPageSize, 1, IconPackStore.MaxPageSize, out var limit, out error))
+            {
+                await ApiHelpers.ErrorAsync(context, StatusCodes.Status400BadRequest, error!).ConfigureAwait(false);
+                return;
+            }
+
+            var query = context.Request.Query["q"].ToString();
+            if (query.Length > 200)
+            {
+                query = query[..200];
+            }
+
+            if (Store().Search(id, query, offset, limit) is not { } page)
+            {
+                await NotFound(context, id).ConfigureAwait(false);
+                return;
+            }
+
+            var response = new IconPageResponse(page.Total, page.Offset, page.Icons.Select(i => new IconItem(i.Path, i.Name, i.Tags)).ToList());
+            await ApiHelpers.WriteJsonAsync(context, StatusCodes.Status200OK, response, HostJsonContext.Default.IconPageResponse).ConfigureAwait(false);
+        });
+
+        app.MapGet("/api/iconpacks/{id}/files/{*path}", async (HttpContext context) =>
+        {
+            var id = ApiHelpers.RouteValue(context, "id")!;
+            var path = ApiHelpers.RouteValue(context, "path") ?? "";
+            if (Store().FindImage(id, path) is not { } file)
+            {
+                await ApiHelpers.ErrorAsync(context, StatusCodes.Status404NotFound, "No existe esa imagen en el pack.").ConfigureAwait(false);
+                return;
+            }
+
+            context.Response.StatusCode = StatusCodes.Status200OK;
+            context.Response.ContentType = AssetRules.ContentType(path);
+            context.Response.ContentLength = file.Length;
+            await using var stream = file.OpenRead();
+            await stream.CopyToAsync(context.Response.Body, context.RequestAborted).ConfigureAwait(false);
+        });
+
+        app.MapGet("/api/iconpacks/{id}/license", async (HttpContext context) =>
+        {
+            var id = ApiHelpers.RouteValue(context, "id")!;
+            if (Store().FindLicense(id) is not { } file || file.Length > IconPackFormat.MaxLicenseBytes)
+            {
+                await ApiHelpers.ErrorAsync(context, StatusCodes.Status404NotFound, "Este pack no incluye una licencia.").ConfigureAwait(false);
+                return;
+            }
+
+            // Always shown as plain text: the file is the pack author's and may hold anything.
+            context.Response.StatusCode = StatusCodes.Status200OK;
+            context.Response.ContentType = "text/plain; charset=utf-8";
+            await context.Response.WriteAsync(await File.ReadAllTextAsync(file.FullName, context.RequestAborted).ConfigureAwait(false), context.RequestAborted).ConfigureAwait(false);
+        });
+
+        app.MapDelete("/api/iconpacks/{id}", async (HttpContext context) =>
+        {
+            var id = ApiHelpers.RouteValue(context, "id")!;
+            if (!Store().Delete(id))
+            {
+                await NotFound(context, id).ConfigureAwait(false);
+                return;
+            }
+
+            context.Response.StatusCode = StatusCodes.Status204NoContent;
+        });
+    }
+
+    private static string FileUrl(string id, string relative) =>
+        $"/api/iconpacks/{Uri.EscapeDataString(id)}/files/{string.Join('/', relative.Split('/').Select(Uri.EscapeDataString))}";
+
+    private static bool TryInt(HttpContext context, string name, int fallback, int min, int max, out int value, out string? error)
+    {
+        error = null;
+        value = fallback;
+        var text = context.Request.Query[name].ToString();
+        if (text.Length == 0)
+        {
+            return true;
+        }
+
+        if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value) || value < min || value > max)
+        {
+            error = $"El parámetro \"{name}\" debe ser un número entre {min} y {max}.";
+            return false;
+        }
+
+        return true;
+    }
+
+    private static string ExpandHome(string path) =>
+        path == "~" ? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
+        : path.StartsWith("~/", StringComparison.Ordinal) ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), path[2..])
+        : path;
+}
