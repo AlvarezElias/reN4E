@@ -728,6 +728,9 @@ internal static class CliCommands
         if (dryRun)
         {
             context.Out.WriteLine("Simulacro: no se escribió nada en la carpeta de perfiles.");
+            // The report speaks in the past tense; nothing was replaced, so say what would be.
+            text = text.Replace("Perfiles reemplazados:", "Perfiles que se reemplazarían:", StringComparison.Ordinal)
+                .Replace("Se reemplazaron ", "Se reemplazarían ", StringComparison.Ordinal);
         }
 
         if (kind == "ren4")
@@ -747,7 +750,7 @@ internal static class CliCommands
             context.Out.WriteLine(profile.Renamed
                 ? $"  {profile.Id}  {profile.Name}  (renombrado: el id \"{profile.SourceId}\" ya estaba en uso)"
                 : profile.Replaced
-                    ? $"  {profile.Id}  {profile.Name}  (reemplaza al perfil que ya existía)"
+                    ? $"  {profile.Id}  {profile.Name}  ({(dryRun ? "se reemplazaría el perfil que ya existe" : "reemplaza al perfil que ya existía")})"
                     : $"  {profile.Id}  {profile.Name}");
         }
 
@@ -772,10 +775,11 @@ internal static class CliCommands
         context.Out.WriteLine("Perfiles de StreamDock encontrados ([x] se importaría, [ ] se omitiría):");
         foreach (var c in analysis.Candidates)
         {
-            var imported = c.IsN4Family || options.IncludeOtherDevices;
+            var imported = c.Connected || options.IncludeOtherDevices;
             var assigned = c.AssignedToN4E ? "  [asignado al N4E en StreamDock]" : "";
+            var compatible = c.IsN4Family && !c.Connected ? "  [compatible: misma rejilla]" : "";
             context.Out.WriteLine(
-                $"  [{(imported ? "x" : " ")}] {c.Name}  ({c.DeviceName}; {c.Pages} página(s), {c.Keys} tecla(s), {c.Knobs} perilla(s)){assigned}");
+                $"  [{(imported ? "x" : " ")}] {c.Name}  ({c.DeviceName}; {c.Pages} página(s), {c.Keys} tecla(s), {c.Knobs} perilla(s)){assigned}{compatible}");
         }
 
         context.Out.WriteLine();

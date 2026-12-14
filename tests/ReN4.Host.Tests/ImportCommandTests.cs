@@ -340,6 +340,26 @@ public sealed class ImportCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task Un_N4_Pro_no_conectado_se_ofrece_como_compatible_y_no_se_importa_por_defecto()
+    {
+        StreamDockProfile("a1", "Perfil Uno");
+        var directory = Path.Combine(_source, "pro.sdProfile");
+        Directory.CreateDirectory(directory);
+        File.WriteAllText(Path.Combine(directory, "manifest.json"), $$"""
+            { "Name": "De fábrica Pro", "DeviceUUID": "N4Pro", "Pages": { "Current": "P", "Pages": [] },
+              "Actions": { "0,1": {{Website("Web")}} } }
+            """);
+
+        var dry = await _home.RunAsync("import", "streamdock", _source, "--dry-run");
+        var real = await _home.RunAsync("import", "streamdock", _source);
+
+        Assert.Contains("[ ] De fábrica Pro  (N4 Pro;", dry.Out);
+        Assert.Contains("[compatible: misma rejilla]", dry.Out);
+        Assert.Equal(["perfil-uno"], Directory.GetDirectories(Profiles()).Select(d => Path.GetFileName(d)!));
+        Assert.Contains("N4 Pro: 1", real.Out);
+    }
+
+    [Fact]
     public async Task Con_all_importa_tambien_los_perfiles_de_otros_equipos()
     {
         StreamDockProfile("a1", "Perfil Uno");
@@ -415,7 +435,10 @@ public sealed class ImportCommandTests : IDisposable
         var result = await _home.RunAsync("import", "streamdock", _source, "--dry-run", "--replace");
 
         Assert.Equal(0, result.Exit);
-        Assert.Contains("(reemplaza al perfil que ya existía)", result.Out);
+        Assert.Contains("se reemplazaría el perfil que ya existe", result.Out);
+        Assert.Contains("Perfiles que se reemplazarían: 1", result.Out);
+        Assert.DoesNotContain("reemplazados", result.Out);
+        Assert.DoesNotContain("Se reemplazaron", result.Out);
         Assert.Equal(before, Fingerprint(Profiles()));
         Assert.Empty(Directory.GetFiles(Path.Combine(_home.Root, "backups")));
     }

@@ -86,7 +86,8 @@ public sealed record StreamDockCandidateDto(
     int Keys,
     int Knobs,
     IReadOnlyList<string> Apps,
-    bool AssignedToN4E);
+    bool AssignedToN4E,
+    bool Connected);
 
 public sealed record StreamDockAnalyzeResponse(
     bool Success,

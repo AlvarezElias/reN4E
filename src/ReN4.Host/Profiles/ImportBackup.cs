@@ -44,17 +44,42 @@ internal static class ImportBackup
                 options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
             }
 
-            await using (var file = new FileStream(Path.Combine(backupsDirectory, name), options))
+            var target = Path.Combine(backupsDirectory, name);
+            // CreateNew fails if the file exists, before there is anything of ours to delete.
+            await using var file = new FileStream(target, options);
+            try
             {
                 package.Position = 0;
                 await package.CopyToAsync(file, cancellationToken).ConfigureAwait(false);
             }
+            catch
+            {
+                // A half-written package would look like a good backup: remove it whatever went wrong.
+                TryDelete(target);
+                throw;
+            }
 
             return ($"backups/{name}", null);
+        }
+        catch (OperationCanceledException)
+        {
+            return (null, "Se canceló el respaldo de los perfiles que se van a reemplazar. No se importó nada.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return (null, $"No se pudo guardar el respaldo de los perfiles que se van a reemplazar: {ex.Message} No se importó nada.");
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Nothing else can be done; the original error is the one to report.
         }
     }
 }

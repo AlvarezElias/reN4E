@@ -259,6 +259,52 @@ public class InterchangeApiTests
     }
 
     [Fact]
+    public async Task Analizar_con_sesion_pero_sin_token_csrf_se_rechaza_y_no_lee_nada()
+    {
+        await using var host = await TestHost.StartAsync();
+        var client = await host.LoginAsync();
+        using var folder = new SdFolder(("a1", "Uno", "MBox-N4E"));
+
+        using var response = await client.SendAsync(
+            HttpMethod.Post, "/api/import/streamdock/analyze",
+            ApiClient.Json(JsonSerializer.Serialize(new { path = folder.Path })), csrfToken: null);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Analizar_marca_como_conectado_solo_lo_que_dice_la_configuracion()
+    {
+        await using var host = await TestHost.StartAsync();
+        var client = await host.LoginAsync();
+        using var folder = new SdFolder(("a1", "Para mi N4E", "MBox-N4E"), ("p1", "Pro de fábrica", "N4Pro"));
+
+        using var response = await client.PostJsonAsync("/api/import/streamdock/analyze", JsonSerializer.Serialize(new { path = folder.Path }));
+
+        var candidates = (await ApiClient.ReadAsync(response)).GetProperty("candidates").EnumerateArray().ToList();
+        Assert.True(candidates[0].GetProperty("connected").GetBoolean());
+        Assert.False(candidates[1].GetProperty("connected").GetBoolean());
+        Assert.True(candidates[1].GetProperty("isN4Family").GetBoolean());
+    }
+
+    [Fact]
+    public void Los_avisos_de_la_respuesta_tienen_tope_y_los_errores_nunca_se_pierden()
+    {
+        var messages = Enumerable.Range(1, 1200).Select(i => new ReN4.Interchange.ReportMessage(ReN4.Interchange.MessageSeverity.Warning, "w", $"aviso {i}")).ToList();
+        messages.Add(new(ReN4.Interchange.MessageSeverity.Error, "e", "falló al final"));
+
+        var capped = ReN4.Host.Api.InterchangeEndpoints.CapMessages(messages);
+
+        Assert.Equal(ReN4.Host.Api.InterchangeEndpoints.MaxMessages + 1, capped.Count);
+        Assert.Contains(capped, m => m.Code == "e");
+        Assert.Equal("aviso 1", capped[0].Text);
+        var last = capped[^1];
+        Assert.Equal("import.messages-omitted", last.Code);
+        Assert.Contains("701", last.Text);   // 1200 warnings, 499 kept
+        Assert.Equal(500, ReN4.Host.Api.InterchangeEndpoints.CapMessages(messages.Take(500).ToList()).Count);
+    }
+
+    [Fact]
     public async Task Importar_sin_lista_trae_solo_la_familia_N4_y_con_la_lista_trae_lo_elegido()
     {
         await using var host = await TestHost.StartAsync();
