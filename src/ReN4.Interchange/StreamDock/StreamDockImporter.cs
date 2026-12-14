@@ -160,8 +160,19 @@ public static class StreamDockImporter
                 if (problem is not null) return Fail("import.backup", problem);
             }
 
-            var writeError = await ProfileCommitter.WriteAsync(store, items, cancellationToken).ConfigureAwait(false);
-            if (writeError is not null) return Fail("import.write", writeError);
+            var write = await ProfileCommitter.WriteEachAsync(store, items, cancellationToken).ConfigureAwait(false);
+            if (write.Error is not null)
+            {
+                // Not transactional: the profiles written before the failure stay, and the report says which they are.
+                var done = imported.Where(p => write.Written.Contains(p.Id)).ToList();
+                var tail = done.Count == 0
+                    ? " No se escribió ningún perfil."
+                    : $" Antes se escribieron {done.Count} perfil(es): {string.Join(", ", done.Select(p => p.Id))}.";
+                if (replaced.Count > 0) tail += " Los perfiles reemplazados tienen su respaldo: revisa la ruta que se indica.";
+                messages.Add(new(MessageSeverity.Error, "import.write", write.Error + tail));
+                var writtenSensitive = items.Where(i => write.Written.Contains(i.Id)).Sum(i => ProfileActions.CountSensitive(i.Bundle.Profile));
+                return new StreamDockImportResult(false, done, entries, messages, writtenSensitive);
+            }
         }
 
         if (replaced.Count > 0)

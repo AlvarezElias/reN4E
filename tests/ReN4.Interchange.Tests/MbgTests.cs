@@ -64,6 +64,22 @@ public sealed class MbgTests
         Assert.True(GifStructure.IsComplete(Mbg.Gif(0)));
     }
 
+    [Fact]
+    public void EveryAppearanceOfTheMarker_IsRemoved_NotOnlyTheTwoThatFrameTheRest()
+    {
+        // A GIF whose comment block repeats the marker bytes: the format says to drop every appearance.
+        var gif = Mbg.Gif(700);
+        var withMarker = Mbg.Encode(gif);
+        var inner = new List<byte>(withMarker);
+        var middle = inner.Count - Mbg.Marker.Length - 100;
+        inner.InsertRange(middle, Mbg.Marker);
+
+        var decoded = MbgDecoder.Decode([.. inner]);
+
+        Assert.NotNull(decoded);
+        Assert.Equal(gif, decoded);
+    }
+
     [Theory]
     [InlineData(700, 582)]
     [InlineData(700, 100)]

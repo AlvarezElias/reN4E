@@ -925,6 +925,32 @@ public sealed class StreamDockN4Tests
     }
 
     [Fact]
+    public async Task Replace_WhenTheWriteFailsHalfWay_TheReportListsWhatWasWritten_AndPointsAtTheBackup()
+    {
+        using var run = new SdRun();
+        Sd.Profile(run.Source, "N4E-0001", "Uno", Sd.Actions(("0,1", Sd.Act("system.website", Web))));
+        Sd.Profile(run.Source, "N4E-0002", "Dos", Sd.Actions(("0,1", Sd.Act("system.website", Web))));
+        Sd.Profile(run.Source, "N4E-0003", "Tres", Sd.Actions(("0,1", Sd.Act("system.website", Web))));
+        Samples.WriteProfile(run.Target, "dos", Samples.ProfileText("dos", "Antiguo"));
+        var store = new FailingStore(run.Store, (id, file) => id == "dos" && file == "profile.json");
+
+        var result = await StreamDockImporter.ImportAsync(run.Source, store, SdRun.Hermetic(new StreamDockImportOptions
+        {
+            Replace = true,
+            BeforeReplace = (_, _) => Task.FromResult<string?>(null),
+        }));
+
+        Assert.False(result.Success);
+        Assert.Equal(["uno"], result.Profiles.Select(p => p.Id));      // only the one that made it
+        var error = Assert.Single(result.Messages, m => m.Code == "import.write");
+        Assert.Contains("\"dos\"", error.Text);
+        Assert.Contains("uno", error.Text);
+        Assert.Contains("respaldo", error.Text);
+        Assert.True(File.Exists(System.IO.Path.Combine(run.Target, "uno", "profile.json")));
+        Assert.False(File.Exists(System.IO.Path.Combine(run.Target, "tres", "profile.json")));   // it stops at the failure
+    }
+
+    [Fact]
     public async Task Replace_WhenTheBackupFails_NothingIsWritten()
     {
         using var run = Reimport();

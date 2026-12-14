@@ -28,11 +28,21 @@ internal static class MbgDecoder
         var first = body.IndexOf(marker);
         if (first < 0 || first > body.Length - 2 * MarkerLength) return null;
 
-        var rest = body[(first + MarkerLength)..^MarkerLength];
-        var gif = new byte[GifHeader.Length + first + rest.Length];
+        // Every appearance of the marker is removed, as the format says, not just the two that frame B.
+        var rest = new List<byte>(body.Length);
+        var tail = body[(first + MarkerLength)..^MarkerLength];
+        while (tail.IndexOf(marker) is var at and >= 0)
+        {
+            rest.AddRange(tail[..at]);
+            tail = tail[(at + MarkerLength)..];
+        }
+
+        rest.AddRange(tail);
+
+        var gif = new byte[GifHeader.Length + first + rest.Count];
         GifHeader.CopyTo(gif, 0);
         for (var i = 0; i < first; i++) gif[GifHeader.Length + i] = unchecked((byte)(body[i] - 1));
-        rest.CopyTo(gif.AsSpan(GifHeader.Length + first));
+        rest.CopyTo(gif, GifHeader.Length + first);
 
         return GifStructure.IsComplete(gif) ? gif : null;
     }

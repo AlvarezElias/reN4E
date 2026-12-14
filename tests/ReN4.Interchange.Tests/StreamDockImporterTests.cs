@@ -86,6 +86,31 @@ public sealed class StreamDockImporterTests
     }
 
     [Fact]
+    public async Task Hotkey_OnKnob_ASlotWithAnUnknownCode_IsLostAlone_AndTheOthersAreKept()
+    {
+        using var run = await SingleAsync("system.hotkey",
+            $$"""{ "Hotkeys": [ {{Sd.Hotkey(123, option: true)}}, {{Sd.Hotkey(9999)}}, {{Sd.Hotkey(18, cmd: true)}} ] }""", controller: "Knob");
+
+        var knob = run.Load("mi-perfil").Pages[0].Knobs!["1"];
+        Assert.Equal("alt+left", Assert.IsType<HotkeyAction>(knob.OnRotateLeft).Keys);
+        Assert.Null(knob.OnRotateRight);
+        Assert.Equal("cmd+1", Assert.IsType<HotkeyAction>(knob.OnPress).Keys);
+        var entry = run.Entry("system.hotkey");
+        Assert.Equal(ActionStatus.ConvertedWithWarning, entry.Status);
+        Assert.Contains("giro a la derecha", entry.Message);
+        Assert.Contains("9999", entry.Message);
+    }
+
+    [Fact]
+    public async Task Hotkey_OnKnob_WhenEverySlotIsUnknown_IsUnsupported()
+    {
+        using var run = await SingleAsync("system.hotkey",
+            $$"""{ "Hotkeys": [ {{Sd.Hotkey(9998)}}, {{Sd.EmptyHotkey()}}, {{Sd.Hotkey(9999)}} ] }""", controller: "Knob");
+
+        Assert.Equal(ActionStatus.Unsupported, run.Entry("system.hotkey").Status);
+    }
+
+    [Fact]
     public async Task Hotkey_OnKnob_WithEmptySlots_KeepsOnlyTheUsedOnes()
     {
         using var run = await SingleAsync("system.hotkey",

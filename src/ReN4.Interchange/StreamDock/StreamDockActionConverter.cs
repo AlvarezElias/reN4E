@@ -317,16 +317,23 @@ internal sealed class StreamDockActionConverter(ConversionContext ctx)
             return new KnobConversion(null, null, null);
         }
 
-        if (used.FirstOrDefault(s => s.Action is null) is { Used: true } bad)
+        ProfileAction? At(int i) => i < slots.Count ? slots[i].Action : null;
+        var lost = Enumerable.Range(0, Math.Min(3, slots.Count)).Where(i => slots[i].Used && slots[i].Action is null).ToList();
+        if (lost.Count == used.Count)
         {
-            var unknown = BadCode(source, bad.BadCode);
+            var unknown = BadCode(source, slots[lost[0]].BadCode);
             Report(source, unknown, sourcePath, targetPath + "/onPress");
             return new KnobConversion(null, null, unknown.Action);
         }
 
-        ProfileAction? At(int i) => i < slots.Count ? slots[i].Action : null;
-        Report(source, new Conversion(At(0) ?? At(1) ?? At(2), ActionStatus.Converted,
-            "Convertida a giro a la izquierda, giro a la derecha y presionar (sensible)."), sourcePath, targetPath);
+        // A slot with a key code that has no equivalent is lost on its own, with a warning; the others are kept.
+        string[] names = ["giro a la izquierda", "giro a la derecha", "presionar"];
+        var status = lost.Count == 0 ? ActionStatus.Converted : ActionStatus.ConvertedWithWarning;
+        var message = lost.Count == 0
+            ? "Convertida a giro a la izquierda, giro a la derecha y presionar (sensible)."
+            : "Convertida a giro a la izquierda, giro a la derecha y presionar (sensible). No se importó: "
+              + string.Join("; ", lost.Select(i => $"el {names[i]} (código de tecla {slots[i].BadCode.ToString(CultureInfo.InvariantCulture)}, sin equivalente)")) + ".";
+        Report(source, new Conversion(At(0) ?? At(1) ?? At(2), status, message), sourcePath, targetPath);
         return new KnobConversion(At(0), At(1), At(2));
     }
 
