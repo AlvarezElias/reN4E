@@ -294,14 +294,43 @@ public sealed class StreamDockImporterTests
         Assert.IsType<FileOpenAction>(run.Key("mi-perfil", "2,1").OnPress);
     }
 
-    [Fact]
-    public async Task OpenApps_BecomesSequenceOfAppOpen()
-    {
-        using var run = await SingleAsync("system.openApps",
-            """{ "applications": [ { "path": "/Applications/Uno.app", "name": "Uno" }, { "path": "/Applications/Dos.app", "name": "Dos" } ] }""");
+    private static string Catalog(int count) =>
+        "[ " + string.Join(", ", Enumerable.Range(0, count).Select(i => $$"""{ "path": "/Applications/App{{i}}.app", "name": "App {{i}}" }""")) + " ]";
 
-        var seq = Assert.IsType<SequenceAction>(run.Key("mi-perfil", "1,1").OnPress);
-        Assert.Equal(["/Applications/Uno.app", "/Applications/Dos.app"], seq.Steps!.Cast<AppOpenAction>().Select(a => a.Path));
+    [Fact]
+    public async Task OpenApps_OpensOnlyTheChosenAppOfTheCatalog()
+    {
+        // Regression: the catalog lists every installed app and appId is the chosen one; it used to open all of them.
+        using var run = await SingleAsync("system.openApps", $$"""{ "applications": {{Catalog(50)}}, "appId": 7 }""");
+
+        var action = Assert.IsType<AppOpenAction>(run.Key("mi-perfil", "1,1").OnPress);
+        Assert.Equal("/Applications/App7.app", action.Path);
+        Assert.Equal(ActionStatus.Converted, run.Entry("system.openApps").Status);
+    }
+
+    [Fact]
+    public async Task OpenApps_FirstAndLastIndexesAreValid()
+    {
+        using var run = await RunAsync(Sd.Actions(
+            ("0,0", Sd.Act("system.openApps", $$"""{ "applications": {{Catalog(3)}}, "appId": 0 }""")),
+            ("1,0", Sd.Act("system.openApps", $$"""{ "applications": {{Catalog(3)}}, "appId": 2 }"""))));
+
+        Assert.Equal("/Applications/App0.app", Assert.IsType<AppOpenAction>(run.Key("mi-perfil", "1,1").OnPress).Path);
+        Assert.Equal("/Applications/App2.app", Assert.IsType<AppOpenAction>(run.Key("mi-perfil", "1,2").OnPress).Path);
+    }
+
+    [Theory]
+    [InlineData("""{ "applications": [ { "path": "/Applications/Uno.app" } ], "appId": 1 }""")]
+    [InlineData("""{ "applications": [ { "path": "/Applications/Uno.app" } ], "appId": -1 }""")]
+    [InlineData("""{ "applications": [ { "path": "/Applications/Uno.app" } ] }""")]
+    [InlineData("""{ "applications": [], "appId": 0 }""")]
+    [InlineData("""{ "applications": [ { "name": "Sin ruta" } ], "appId": 0 }""")]
+    public async Task OpenApps_WithoutAValidChoice_IsUnsupported_AndNeverOpensAnything(string settings)
+    {
+        using var run = await SingleAsync("system.openApps", settings);
+
+        Assert.IsType<UnknownAction>(run.Key("mi-perfil", "1,1").OnPress);
+        Assert.Equal(ActionStatus.Unsupported, run.Entry("system.openApps").Status);
     }
 
     [Fact]

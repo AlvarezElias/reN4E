@@ -226,15 +226,26 @@ internal sealed class StreamDockActionConverter(ConversionContext ctx)
             : new Conversion(new FileOpenAction { Path = path }, ActionStatus.Converted, "Convertida a file.open.");
     }
 
+    /// <summary>
+    /// <c>applications</c> is the catalog of every installed app and <c>appId</c> is the index (from 0) of the chosen one:
+    /// only that one is opened.
+    /// </summary>
     private static Conversion OpenApps(JsonObject source, JsonObject settings)
     {
-        var apps = (settings["applications"] as JsonArray)?.OfType<JsonObject>()
-            .Select(a => J.Str(a["path"])).Where(p => !string.IsNullOrWhiteSpace(p)).ToList() ?? [];
-        return apps.Count == 0
-            ? Unknown(source, "No indica qué apps abrir.")
-            : new Conversion(
-                new SequenceAction { Steps = apps.Select(p => (ProfileAction)new AppOpenAction { Path = p }).ToList(), OnError = "continue" },
-                ActionStatus.Converted, "Convertida a una secuencia de app.open.");
+        var catalog = (settings["applications"] as JsonArray)?.ToList() ?? [];
+        if (catalog.Count == 0) return Unknown(source, "No indica qué app abrir.");
+
+        var index = J.Int(settings["appId"]);
+        if (index is null) return Unknown(source, "No indica cuál app del catálogo abrir (appId).");
+        if (index < 0 || index >= catalog.Count)
+        {
+            return Unknown(source, $"El índice {index} (appId) está fuera del catálogo de {catalog.Count} apps.");
+        }
+
+        var path = catalog[index.Value] is JsonObject app ? J.Str(app["path"]) : null;
+        return string.IsNullOrWhiteSpace(path)
+            ? Unknown(source, $"La app {index} del catálogo no tiene ruta.")
+            : new Conversion(new AppOpenAction { Path = path }, ActionStatus.Converted, "Convertida a app.open con la app elegida del catálogo.");
     }
 
     private static Conversion Indexed(JsonObject source, JsonObject settings, string what, Func<int, ProfileAction?> build)
