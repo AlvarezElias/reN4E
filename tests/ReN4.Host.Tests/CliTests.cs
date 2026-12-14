@@ -71,6 +71,7 @@ internal sealed class CliHome : IDisposable
             GetEnvironmentVariable = name => name == DataPaths.HomeVariable ? Root : null,
             Browser = browser ?? Browser,
             Doctor = Doctor,
+            StreamDockAppResources = Path.Combine(Root, "sin-streamdock-app"),
             Shutdown = shutdown,
             ConfigureHost = options => options with { Quiet = true, WebRootPath = Path.Combine(TestHost.RepoRoot, "src", "ReN4.Host", "wwwroot") },
         };

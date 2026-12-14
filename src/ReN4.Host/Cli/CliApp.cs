@@ -38,12 +38,16 @@ public static class CliApp
             "ren4 open",
             ["user"], [], CliCommands.OpenAsync),
         new("import", "Importa perfiles de StreamDock o de un paquete .ren4.",
-            "ren4 import streamdock <carpeta> [--dry-run] [--user <id>]\nren4 import ren4 <archivo.ren4> [--dry-run] [--user <id>]\n\n" +
+            "ren4 import streamdock <carpeta> [--dry-run] [--all] [--replace] [--user <id>]\nren4 import ren4 <archivo.ren4> [--dry-run] [--user <id>]\n\n" +
             "  streamdock <carpeta>  Convierte los perfiles .sdProfile de esa carpeta (solo lee el origen).\n" +
+            "                        Por defecto importa solo los perfiles del N4E (familia N4).\n" +
             "  ren4 <archivo>        Importa un paquete exportado por reN4.\n" +
-            "  --dry-run             Muestra el informe sin escribir nada en la carpeta de perfiles.\n\n" +
+            "  --all                 (streamdock) Importa también los perfiles de otros equipos, por ejemplo los de fábrica.\n" +
+            "  --replace             (streamdock) Si ya existe un perfil con el mismo id, lo reemplaza. Antes guarda un\n" +
+            "                        respaldo .ren4 de esos perfiles en backups/importacion-<fecha y hora>.ren4.\n" +
+            "  --dry-run             Muestra los candidatos y el informe sin escribir nada en la carpeta de perfiles.\n\n" +
             "Sale con 2 si hubo errores o acciones que no se pudieron convertir.",
-            ["user"], ["dry-run"], CliCommands.ImportAsync),
+            ["user"], ["dry-run", "all", "replace"], CliCommands.ImportAsync),
         new("users", "Lista o crea usuarios locales.",
             "ren4 users [list]\nren4 users add <id> <nombre>",
             ["user"], [], CliCommands.UsersAsync),

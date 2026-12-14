@@ -58,6 +58,42 @@ internal static class ProfileCommitter
         }
     }
 
+    /// <summary>What <see cref="WriteEachAsync"/> managed to write.</summary>
+    /// <param name="Error">Why it stopped, or null.</param>
+    /// <param name="Written">Ids of the profiles whose <c>profile.json</c> was written, in order.</param>
+    internal sealed record WriteOutcome(string? Error, IReadOnlyList<string> Written);
+
+    /// <summary>
+    /// Writes one profile after another (its assets, then its <c>profile.json</c>) and stops at the first failure, so what
+    /// was written before it is whole and the caller can say exactly which profiles made it. It is not transactional.
+    /// </summary>
+    public static async Task<WriteOutcome> WriteEachAsync(
+        IProfileFileStore store,
+        IReadOnlyList<(string Id, ProfileBundle Bundle, byte[] Json)> items,
+        CancellationToken cancellationToken)
+    {
+        var written = new List<string>();
+        foreach (var (id, bundle, json) in items)
+        {
+            try
+            {
+                foreach (var (path, bytes) in bundle.Assets)
+                {
+                    await store.WriteAtomicAsync(id, path, bytes, cancellationToken).ConfigureAwait(false);
+                }
+
+                await store.WriteAtomicAsync(id, ProfileSchema.FileName, json, cancellationToken).ConfigureAwait(false);
+                written.Add(id);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                return new WriteOutcome($"No se pudo guardar el perfil \"{id}\": {ex.Message}", written);
+            }
+        }
+
+        return new WriteOutcome(null, written);
+    }
+
     /// <summary>Replaces <c>profile.switch</c> targets (also inside sequences) according to <paramref name="renames"/>.</summary>
     public static Profile RemapProfileReferences(Profile profile, IReadOnlyDictionary<string, string> renames)
     {

@@ -1,3 +1,4 @@
+@using ReN4.Web.Editing
 @* What an import did: profiles created, counts per action, warnings and what could not be converted. *@
 <div class="import-report">
     @if (Report.Success)
@@ -34,48 +35,83 @@
     @if (Report.Profiles.Count > 0)
     {
         <h3>Perfiles</h3>
-        <ul>
+        <ul class="report-profiles">
             @foreach (var profile in Report.Profiles)
             {
                 <li>
                     <a href="@($"/perfil/{profile.Id}")">@profile.Name</a>
                     <code>@profile.Id</code>
+                    @if (profile.Replaced)
+                    {
+                        <span class="badge ok">reemplazado</span>
+                    }
                     @if (profile.Renamed)
                     {
                         <span class="badge warn">renombrado: ya existía otro con el id de origen</span>
+                    }
+                    @if (profile.Actions is { } a)
+                    {
+                        <small class="muted">
+                            @a.Converted convertidas
+                            @if (a.ConvertedWithWarning > 0) { <text> · </text><span class="badge warn">@a.ConvertedWithWarning con aviso</span> }
+                            @if (a.Unsupported > 0) { <text> · </text><span class="badge error">@a.Unsupported sin soporte</span> }
+                        </small>
                     }
                 </li>
             }
         </ul>
     }
 
-    @if (Report.Messages.Count > 0)
+    @if (Report.Backup is { } backup)
+    {
+        <p class="banner ok" role="status">Los perfiles reemplazados se guardaron antes en <code>@backup</code>. Puedes recuperarlos importando ese archivo.</p>
+    }
+
+    @if (_messages.Count > 0)
     {
         <h3>Avisos</h3>
         <ul class="issue-list">
-            @foreach (var message in Report.Messages)
+            @foreach (var group in _messages)
             {
-                <li class="@(message.Severity == "error" ? "error" : message.Severity == "warning" ? "warning" : "")">
-                    @message.Text @if (message.Location is not null) { <span class="muted">(@message.Location)</span> }
+                <li class="@(group.Severity == "error" ? "error" : group.Severity == "warning" ? "warning" : "")">
+                    @if (group.IsRepeated)
+                    {
+                        <details>
+                            <summary>@group.Title <strong>×@group.Count</strong></summary>
+                            <ul>
+                                @foreach (var line in group.Lines.Take(ImportReportSummary.MaxLinesShown))
+                                {
+                                    <li><small>@line.Text @if (line.Location is not null) { <span class="muted">(@line.Location)</span> }</small></li>
+                                }
+                            </ul>
+                            @if (group.Lines.Count > ImportReportSummary.MaxLinesShown)
+                            {
+                                <p class="muted">Se muestran los primeros @ImportReportSummary.MaxLinesShown.</p>
+                            }
+                        </details>
+                    }
+                    else
+                    {
+                        @group.Lines[0].Text @if (group.Lines[0].Location is not null) { <span class="muted">(@group.Lines[0].Location)</span> }
+                    }
                 </li>
+            }
+        </ul>
+    }
+
+    @if (_unsupported.Count > 0)
+    {
+        <h3>Lo que no se pudo convertir</h3>
+        <ul>
+            @foreach (var group in _unsupported)
+            {
+                <li>@group.Label × @group.Count</li>
             }
         </ul>
     }
 
     @if (Report.ActionDetails is { Count: > 0 } details)
     {
-        var grouped = details.Where(d => d.Status == "unsupported").GroupBy(d => d.SourceType).OrderByDescending(g => g.Count()).ToList();
-        @if (grouped.Count > 0)
-        {
-            <h3>Lo que no se pudo convertir</h3>
-            <ul>
-                @foreach (var group in grouped)
-                {
-                    <li><code>@group.Key</code> × @group.Count()</li>
-                }
-            </ul>
-        }
-
         <details>
             <summary>Ver el detalle de @(Math.Min(details.Count, 200)) acción(es) con aviso o sin soporte</summary>
             <table class="detail-table">
@@ -102,6 +138,15 @@
 
 @code {
     [Parameter, EditorRequired] public ImportReport Report { get; set; } = null!;
+
+    private IReadOnlyList<MessageGroup> _messages = [];
+    private IReadOnlyList<UnsupportedGroup> _unsupported = [];
+
+    protected override void OnParametersSet()
+    {
+        _messages = ImportReportSummary.GroupMessages(Report.Messages);
+        _unsupported = ImportReportSummary.UnsupportedBy(Report.ActionDetails);
+    }
 
     private static string StatusText(string status) => status switch
     {

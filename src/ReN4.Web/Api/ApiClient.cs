@@ -177,11 +177,23 @@ public sealed partial class ApiClient(HttpClient http)
         return SendAsync("/api/import/ren4", HttpMethod.Post, content, WebJsonContext.Default.ImportReport, ct);
     }
 
-    public Task<ApiResult<ImportReport>> ImportStreamDockAsync(string path, bool reflow, CancellationToken ct = default) =>
+    /// <summary>Lists the profiles in a StreamDock folder with their device type. Writes nothing.</summary>
+    public Task<ApiResult<StreamDockAnalysis>> AnalyzeStreamDockAsync(string path, CancellationToken ct = default) =>
+        SendAsync(
+            "/api/import/streamdock/analyze",
+            HttpMethod.Post,
+            JsonContent(new StreamDockAnalyzeRequest(path), WebJsonContext.Default.StreamDockAnalyzeRequest),
+            WebJsonContext.Default.StreamDockAnalysis,
+            ct);
+
+    /// <param name="profiles">Source ids from the analysis; without them the host imports only the N4 family.</param>
+    /// <param name="replace">Replace profiles with the same id (the host saves a backup first).</param>
+    public Task<ApiResult<ImportReport>> ImportStreamDockAsync(
+        string path, bool reflow, IReadOnlyList<string>? profiles = null, bool replace = false, CancellationToken ct = default) =>
         SendAsync(
             "/api/import/streamdock",
             HttpMethod.Post,
-            JsonContent(new StreamDockImportRequest(path, reflow), WebJsonContext.Default.StreamDockImportRequest),
+            JsonContent(new StreamDockImportRequest(path, reflow, profiles, replace), WebJsonContext.Default.StreamDockImportRequest),
             WebJsonContext.Default.ImportReport,
             ct);
 

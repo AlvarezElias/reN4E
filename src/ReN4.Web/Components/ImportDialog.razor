@@ -1,3 +1,4 @@
+@using ReN4.Web.Editing
 @inject AppState App
 
 <Modal Title="Importar perfiles" OnClose="OnClose" CssClass="wide">
@@ -22,18 +23,78 @@
             }
             else
             {
-                <p>Escribe la ruta de la carpeta de perfiles de StreamDock (la que contiene las carpetas <code>.sdProfile</code>) o de un perfil suelto. Los originales <strong>no se modifican</strong>.</p>
-                <TextField Label="Carpeta de StreamDock" Value="@_path" ValueChanged="v => _path = v" Mono="true"
-                           Placeholder="/Users/tu-usuario/Library/Application Support/HotSpot/StreamDock/profiles"
+                <p>Escribe la ruta de la carpeta de perfiles de StreamDock (la que contiene las carpetas <code>.sdProfile</code>) o de un perfil suelto. Los originales <strong>no se modifican</strong>. Primero se <strong>analiza</strong> la carpeta y luego eliges qué importar.</p>
+                <TextField Label="Carpeta de StreamDock" Value="@_path" ValueChanged="PathChanged" Mono="true"
+                           Placeholder="@ImportSelection.DefaultPath"
                            Help="Es una ruta de este Mac. Admite ~/ al principio." />
-                <CheckField Label="Repartir en páginas los perfiles de equipos con más teclas" Value="_reflow" ValueChanged="v => _reflow = v"
-                            Help="Si un perfil es para un equipo de 5×3 o más teclas, se reparte en páginas de 10 teclas." />
+
+                @if (_selection is { } selection)
+                {
+                    <h3>Para tu N4E</h3>
+                    @if (selection.ForN4E.Count == 0)
+                    {
+                        <p class="help">No hay perfiles del N4E en esa carpeta. Si quieres, puedes elegir alguno de otros equipos más abajo.</p>
+                    }
+                    else
+                    {
+                        <ul class="candidate-list" aria-label="Perfiles para tu N4E">
+                            @foreach (var candidate in selection.ForN4E)
+                            {
+                                <li>
+                                    <label>
+                                        <input type="checkbox" checked="@selection.IsSelected(candidate.SourceId)"
+                                               @onchange="e => selection.Set(candidate.SourceId, e.Value is true)" />
+                                        <strong>@candidate.Name</strong>
+                                        @if (candidate.AssignedToN4E)
+                                        {
+                                            <span class="badge ok">Asignado en StreamDock</span>
+                                        }
+                                        <small class="muted">@ImportSelection.Describe(candidate)</small>
+                                    </label>
+                                </li>
+                            }
+                        </ul>
+                    }
+
+                    @if (selection.OtherCount > 0)
+                    {
+                        <details class="other-devices">
+                            <summary>Otros equipos (perfiles de fábrica): @selection.OtherCount</summary>
+                            <p class="help">StreamDock crea perfiles de fábrica para cada modelo que conoce. No son del N4E y vienen sin marcar. Los de la familia N4 (como el N4 Pro) usan la misma rejilla y se importan sin repartir en páginas.</p>
+                            <CheckField Label="Repartir en páginas los perfiles de equipos con más teclas" Value="_reflow" ValueChanged="v => _reflow = v"
+                                        Help="Se reparten en páginas de 10 teclas, en orden de lectura." />
+                            @foreach (var group in selection.OtherGroups)
+                            {
+                                <h4>@group.DeviceName <small class="muted">(@group.Candidates.Count)</small></h4>
+                                <CheckField Label="@($"Marcar todos los de {group.DeviceName}")" Value="selection.IsGroupSelected(group.DeviceName)"
+                                            ValueChanged="v => selection.SetGroup(group.DeviceName, v)" />
+                                <ul class="candidate-list">
+                                    @foreach (var candidate in group.Candidates)
+                                    {
+                                        <li>
+                                            <label>
+                                                <input type="checkbox" checked="@selection.IsSelected(candidate.SourceId)"
+                                                       @onchange="e => selection.Set(candidate.SourceId, e.Value is true)" />
+                                                <strong>@candidate.Name</strong>
+                                                <small class="muted">@ImportSelection.Describe(candidate)</small>
+                                            </label>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        </details>
+                    }
+
+                    <CheckField Label="Reemplazar los perfiles con el mismo nombre (se guarda un respaldo)" Value="_replace" ValueChanged="v => _replace = v"
+                                Help="Sin esto, si ya existe un perfil con ese nombre el importado se llama nombre-2: nunca se pisa nada." />
+                }
+
                 <p class="help">Las acciones sensibles llegan sin aprobar.</p>
             }
 
             @if (_busy)
             {
-                <p role="status" class="loading">Importando…</p>
+                <p role="status" class="loading">@(_analyzing ? "Analizando…" : "Importando…")</p>
             }
 
             @if (_error is not null)
@@ -52,7 +113,15 @@
             <button class="btn" @onclick="OnClose">Cancelar</button>
             @if (_source == Source.StreamDock)
             {
-                <button class="btn primary" disabled="@(string.IsNullOrWhiteSpace(_path) || _busy)" @onclick="ImportStreamDock">Importar</button>
+                @if (_selection is null)
+                {
+                    <button class="btn primary" disabled="@(string.IsNullOrWhiteSpace(_path) || _busy)" @onclick="Analyze">Analizar</button>
+                }
+                else
+                {
+                    <button class="btn" disabled="@_busy" @onclick="Analyze">Analizar otra vez</button>
+                    <button class="btn primary" disabled="@(_selection.Count == 0 || _busy)" @onclick="ImportStreamDock">@_selection.ImportLabel</button>
+                }
             }
         }
         else
@@ -67,9 +136,12 @@
     private enum Source { Ren4, StreamDock }
 
     private Source _source;
-    private string _path = "";
+    private string _path = ImportSelection.DefaultPath;
     private bool _reflow = true;
+    private bool _replace;
     private bool _busy;
+    private bool _analyzing;
+    private ImportSelection? _selection;
     private string? _error;
     private ImportReport? _report;
 
@@ -96,11 +168,43 @@
         }
     }
 
+    /// <summary>Changing the folder invalidates the list that was shown for the old one.</summary>
+    private void PathChanged(string value)
+    {
+        _path = value;
+        _selection = null;
+    }
+
+    private async Task Analyze()
+    {
+        _busy = _analyzing = true;
+        _error = null;
+        var result = await App.Api.AnalyzeStreamDockAsync(_path.Trim());
+        _busy = _analyzing = false;
+        if (!result.IsOk)
+        {
+            _error = result.Message;
+            return;
+        }
+
+        var analysis = result.Value!;
+        if (!analysis.Success)
+        {
+            _selection = null;
+            _error = analysis.Messages.FirstOrDefault(m => m.Severity == "error")?.Text ?? "No se encontraron perfiles de StreamDock en esa carpeta.";
+            return;
+        }
+
+        _selection = new ImportSelection(analysis.Candidates);
+    }
+
     private async Task ImportStreamDock()
     {
+        if (_selection is not { Count: > 0 } selection) return;
+
         _busy = true;
         _error = null;
-        var result = await App.Api.ImportStreamDockAsync(_path.Trim(), _reflow);
+        var result = await App.Api.ImportStreamDockAsync(_path.Trim(), _reflow, selection.SelectedIds, _replace);
         _busy = false;
         Finish(result);
     }
@@ -114,6 +218,7 @@
     private async Task Again()
     {
         _report = null;
+        _selection = null;
         await App.RefreshProfilesAsync();
     }
 }
