@@ -1,0 +1,288 @@
+@* Picks one icon from the installed icon packs. Calls OnPicked with the image bytes; the caller stores it in the profile. *@
+@inject AppState App
+
+<Modal Title="Elegir un icono de un pack" OnClose="OnClose" CssClass="wide icon-picker">
+    <ChildContent>
+        @if (_loadingPacks)
+        {
+            <p role="status" class="loading">Cargando packs…</p>
+        }
+        else if (_packsError is not null)
+        {
+            <p class="banner error" role="alert">@_packsError</p>
+        }
+        else
+        {
+            @if (_packs.Count == 0 || _showImport)
+            {
+                <section class="icon-import" aria-label="Importar packs">
+                    @if (_packs.Count == 0)
+                    {
+                        <p>Todavía no hay packs de iconos. Puedes traer los que ya tienes en StreamDock: se copian a reN4 y los originales no se modifican. Cada pack trae su propia licencia.</p>
+                    }
+                    <TextField Label="Carpeta de packs (.sdIconPack)" Value="@_importPath" ValueChanged="v => _importPath = v" Mono="true"
+                               Help="Es una ruta de este Mac. Puede ser la carpeta que contiene los packs o un solo pack. Admite ~/ al principio." />
+                    <div class="icon-import-actions">
+                        <button type="button" class="btn primary" disabled="@(_importing || string.IsNullOrWhiteSpace(_importPath))" @onclick="Import">
+                            @(_packs.Count == 0 ? "Importar los packs de StreamDock" : "Importar")
+                        </button>
+                        @if (_packs.Count > 0)
+                        {
+                            <button type="button" class="btn" @onclick="() => _showImport = false">Cancelar</button>
+                        }
+                    </div>
+                    @if (_importing)
+                    {
+                        <p role="status" class="loading">Importando…</p>
+                    }
+                    @if (_importError is not null)
+                    {
+                        <p class="banner error" role="alert">@_importError</p>
+                    }
+                    @if (_report is not null)
+                    {
+                        <p class="banner @(_report.Success ? "ok" : "warn")" role="status">@_report.Summary</p>
+                        @if (_report.Omitted.Count > 0)
+                        {
+                            <details>
+                                <summary>Ver lo que se omitió (@_report.Omitted.Count)</summary>
+                                <ul class="omitted-list">
+                                    @foreach (var item in _report.Omitted.Take(50))
+                                    {
+                                        <li><code>@(item.Pack ?? "—")@(item.Item is null ? "" : " / " + item.Item)</code>: @item.Reason</li>
+                                    }
+                                </ul>
+                                @if (_report.Omitted.Count > 50)
+                                {
+                                    <p class="help">Y @(_report.Omitted.Count - 50) más.</p>
+                                }
+                            </details>
+                        }
+                    }
+                </section>
+            }
+
+            @if (_packs.Count > 0 && !_showImport)
+            {
+                <div class="icon-toolbar">
+                    <SelectField Label="Pack" Value="@_packId" Options="@PackOptions" ValueChanged="SelectPack" />
+                    <TextField Label="Buscar" Value="@_query" ValueChanged="Search" Placeholder="Nombre o etiqueta"
+                               Help="Sin distinguir mayúsculas ni tildes." />
+                </div>
+                @if (Current is { } pack)
+                {
+                    <p class="icon-pack-info muted">
+                        @pack.Name
+                        @if (pack.Author is not null) { <text> · de @pack.Author</text> }
+                        @if (pack.Version is not null) { <text> · v@(pack.Version)</text> }
+                        @if (pack.HasLicense) { <text> · </text><a href="@ApiClient.IconPackLicenseUrl(pack.Id)" target="_blank" rel="noopener noreferrer">Ver la licencia</a> }
+                        @if (pack.Url is not null) { <text> · </text><a href="@pack.Url" target="_blank" rel="noopener noreferrer">Sitio del pack</a> }
+                    </p>
+                }
+
+                @if (_iconsError is not null)
+                {
+                    <p class="banner error" role="alert">@_iconsError</p>
+                }
+                else if (_icons.Count == 0 && !_loadingIcons)
+                {
+                    <p class="muted" role="status">@(string.IsNullOrWhiteSpace(_query) ? "Este pack no tiene iconos." : "Ningún icono coincide con la búsqueda.")</p>
+                }
+                else
+                {
+                    <div class="icon-grid" role="listbox" aria-label="@($"Iconos de {Current?.Name}")" @onkeydown="OnGridKey">
+                        @for (var i = 0; i < _icons.Count; i++)
+                        {
+                            var index = i;
+                            var icon = _icons[i];
+                            <button type="button" role="option" class="icon-cell" aria-selected="@(index == _active ? "true" : "false")"
+                                    tabindex="@(index == _active ? 0 : -1)" title="@icon.Name" aria-label="@icon.Name"
+                                    disabled="@_picking" @key="icon.Path" @ref="_cells[index]" @onfocus="() => _active = index" @onclick="() => Choose(icon)">
+                                <img src="@ApiClient.IconFileUrl(_packId!, icon.Path)" alt="" loading="lazy" decoding="async" />
+                                <span class="icon-cell-name">@icon.Name</span>
+                            </button>
+                        }
+                    </div>
+                    <p class="help" role="status">
+                        Mostrando @_icons.Count de @_total. Flechas para moverte, Enter para elegir.
+                        @if (_loadingIcons) { <text> Cargando…</text> }
+                    </p>
+                    @if (_icons.Count < _total)
+                    {
+                        <button type="button" class="btn small" disabled="@_loadingIcons" @onclick="LoadMore">Cargar más</button>
+                    }
+                }
+
+                @if (_pickError is not null)
+                {
+                    <p class="banner error" role="alert">@_pickError</p>
+                }
+            }
+        }
+    </ChildContent>
+    <Footer>
+        @if (_packs.Count > 0 && !_showImport)
+        {
+            <button type="button" class="btn" @onclick="() => _showImport = true">Importar más packs…</button>
+        }
+        <button type="button" class="btn" @onclick="OnClose">Cerrar</button>
+    </Footer>
+</Modal>
+
+@code {
+    private const int Columns = 6;
+
+    private IReadOnlyList<IconPackInfo> _packs = [];
+    private bool _loadingPacks = true;
+    private string? _packsError;
+
+    private string? _packId;
+    private string _query = "";
+    private List<IconEntry> _icons = [];
+    private int _total;
+    private bool _loadingIcons;
+    private string? _iconsError;
+    private ElementReference[] _cells = [];
+    private int _active;
+    private int _focusRequest = -1;
+    private int _loadVersion;
+    private int _searchVersion;
+
+    private bool _showImport;
+    private string _importPath = ApiClient.StreamDockIconsFolder;
+    private bool _importing;
+    private string? _importError;
+    private IconPackImportReport? _report;
+
+    private bool _picking;
+    private string? _pickError;
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    /// <summary>File name (with extension) and bytes of the icon the user picked.</summary>
+    [Parameter] public EventCallback<(string FileName, byte[] Data)> OnPicked { get; set; }
+
+    private IconPackInfo? Current => _packs.FirstOrDefault(p => p.Id == _packId);
+
+    private IReadOnlyList<(string Value, string Text)> PackOptions =>
+        _packs.Select(p => (p.Id, $"{p.Name} ({p.IconCount})")).ToList();
+
+    protected override Task OnInitializedAsync() => LoadPacks();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusRequest >= 0 && _focusRequest < _cells.Length)
+        {
+            var index = _focusRequest;
+            _focusRequest = -1;
+            await _cells[index].FocusAsync();
+        }
+    }
+
+    private async Task LoadPacks()
+    {
+        _loadingPacks = true;
+        var result = await App.Api.GetIconPacksAsync();
+        _loadingPacks = false;
+        if (!result.IsOk)
+        {
+            _packsError = result.Message ?? "No se pudo leer la lista de packs.";
+            return;
+        }
+
+        _packsError = null;
+        _packs = result.Value!.Packs;
+        if (_packs.Count > 0 && _packs.All(p => p.Id != _packId)) _packId = _packs[0].Id;
+        if (_packs.Count > 0) await LoadIcons(reset: true);
+    }
+
+    private async Task SelectPack(string? id)
+    {
+        if (id is null || id == _packId) return;
+        _packId = id;
+        await LoadIcons(reset: true);
+    }
+
+    // Waits for a pause in typing before asking the host; a newer keystroke cancels the older request.
+    private async Task Search(string value)
+    {
+        _query = value;
+        var version = ++_searchVersion;
+        await Task.Delay(250);
+        if (version == _searchVersion) await LoadIcons(reset: true);
+    }
+
+    private Task LoadMore() => LoadIcons(reset: false);
+
+    private async Task LoadIcons(bool reset)
+    {
+        if (_packId is null) return;
+        var version = ++_loadVersion;
+        _loadingIcons = true;
+        _iconsError = null;
+        if (reset)
+        {
+            _icons = [];
+            _total = 0;
+            _active = 0;
+        }
+
+        var offset = reset ? 0 : _icons.Count;
+        var result = await App.Api.GetIconsAsync(_packId, _query, offset);
+        if (version != _loadVersion) return;
+        _loadingIcons = false;
+        if (!result.IsOk)
+        {
+            _iconsError = result.Message ?? "No se pudieron leer los iconos.";
+            return;
+        }
+
+        _icons = [.. _icons, .. result.Value!.Icons];
+        _total = result.Value.Total;
+        if (_cells.Length < _icons.Count) Array.Resize(ref _cells, _icons.Count);
+    }
+
+    private void OnGridKey(KeyboardEventArgs e)
+    {
+        if (IconGridNavigation.Move(_active, e.Key, Columns, _icons.Count) is not { } target) return;
+        _active = target;
+        _focusRequest = target;
+    }
+
+    private async Task Choose(IconEntry icon)
+    {
+        if (_packId is null || _picking) return;
+        _picking = true;
+        _pickError = null;
+        var result = await App.Api.DownloadIconAsync(_packId, icon.Path);
+        _picking = false;
+        if (!result.IsOk)
+        {
+            _pickError = result.Message ?? "No se pudo traer el icono.";
+            return;
+        }
+
+        await OnPicked.InvokeAsync((icon.Name + Path.GetExtension(icon.Path), result.Value!));
+    }
+
+    private async Task Import()
+    {
+        _importing = true;
+        _importError = null;
+        _report = null;
+        var result = await App.Api.ImportIconPacksAsync(_importPath.Trim());
+        _importing = false;
+        if (!result.IsOk)
+        {
+            _importError = result.Message ?? "No se pudo importar.";
+            return;
+        }
+
+        _report = result.Value;
+        if (_report!.Success)
+        {
+            _showImport = false;
+            await LoadPacks();
+        }
+    }
+}
