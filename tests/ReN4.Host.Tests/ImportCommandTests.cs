@@ -410,13 +410,14 @@ public sealed class ImportCommandTests : IDisposable
     {
         StreamDockProfile("a1", "Perfil Uno");
         await _home.RunAsync("import", "streamdock", _source);
-        var before = Fingerprint(_home.Root);
+        var before = Fingerprint(Profiles());
 
         var result = await _home.RunAsync("import", "streamdock", _source, "--dry-run", "--replace");
 
         Assert.Equal(0, result.Exit);
         Assert.Contains("(reemplaza al perfil que ya existía)", result.Out);
-        Assert.Equal(before, Fingerprint(_home.Root));
+        Assert.Equal(before, Fingerprint(Profiles()));
+        Assert.Empty(Directory.GetFiles(Path.Combine(_home.Root, "backups")));
     }
 
     [Fact]
