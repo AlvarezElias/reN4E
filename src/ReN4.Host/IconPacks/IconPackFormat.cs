@@ -45,7 +45,13 @@ public static class IconPackFormat
             else if (builder.Length > 0 && builder[^1] != '-') builder.Append('-');
         }
 
-        var id = builder.ToString().Trim('-', '.');
+        var id = builder.ToString();
+        while (id.Contains("..", StringComparison.Ordinal))
+        {
+            id = id.Replace("..", ".", StringComparison.Ordinal);
+        }
+
+        id = id.Replace(".-", "-", StringComparison.Ordinal).Replace("-.", "-", StringComparison.Ordinal).Trim('-', '.');
         if (id.Length > 64) id = id[..64].Trim('-', '.');
         return id.Length == 0 ? null : id;
     }
@@ -166,12 +172,7 @@ public static class IconPackFormat
         PackManifest manifest;
         try
         {
-            if (new FileInfo(manifestPath).Length > MaxManifestBytes)
-            {
-                return (null, "manifest.json es demasiado grande.");
-            }
-
-            using var document = JsonDocument.Parse(File.ReadAllBytes(manifestPath), new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+            using var document = JsonDocument.Parse(ReadRegularFile(manifestPath, MaxManifestBytes), new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
             if (document.RootElement.ValueKind != JsonValueKind.Object)
             {
                 return (null, "manifest.json no es un objeto JSON.");
@@ -192,9 +193,9 @@ public static class IconPackFormat
             }
 
             var license = Text(root, "License", 4096);
-            if (license is not null && !IsSafeRelativePath(license))
+            if (license is not null && (!IsSafeRelativePath(license) || IsImagePath(license)))
             {
-                notes.Add(new PackNote(license, "La licencia no es una ruta permitida."));
+                notes.Add(new PackNote(license, "La licencia no es una ruta permitida (debe ser un archivo de texto)."));
                 license = null;
             }
 
@@ -222,14 +223,32 @@ public static class IconPackFormat
         return (manifest, null);
     }
 
-    private static List<PackIcon> ReadIconsFile(string path, List<PackNote> notes)
+    /// <summary>
+    /// Reads a small file only if it is a regular, non-empty one within the limit. A FIFO or device reports length 0 and
+    /// opening it could block forever, so it is refused before it is opened.
+    /// </summary>
+    private static byte[] ReadRegularFile(string path, int maxBytes)
     {
-        if (new FileInfo(path).Length > MaxIconsFileBytes)
+        var info = new FileInfo(path);
+        if (!info.Exists || info.Length == 0)
         {
-            throw new IOException("icons.json es demasiado grande.");
+            throw new IOException($"{info.Name} está vacío o no es un archivo normal.");
         }
 
-        using var document = JsonDocument.Parse(File.ReadAllBytes(path), new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+        if (info.Length > maxBytes)
+        {
+            throw new IOException($"{info.Name} es demasiado grande.");
+        }
+
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var data = new byte[(int)Math.Min(stream.Length, maxBytes)];
+        stream.ReadExactly(data);
+        return data;
+    }
+
+    private static List<PackIcon> ReadIconsFile(string path, List<PackNote> notes)
+    {
+        using var document = JsonDocument.Parse(ReadRegularFile(path, MaxIconsFileBytes), new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
         if (document.RootElement.ValueKind != JsonValueKind.Array)
         {
             throw new JsonException("icons.json debe ser una lista.");

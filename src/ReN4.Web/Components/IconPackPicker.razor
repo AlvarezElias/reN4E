@@ -39,27 +39,28 @@
                     {
                         <p class="banner error" role="alert">@_importError</p>
                     }
-                    @if (_report is not null)
-                    {
-                        <p class="banner @(_report.Success ? "ok" : "warn")" role="status">@_report.Summary</p>
-                        @if (_report.Omitted.Count > 0)
-                        {
-                            <details>
-                                <summary>Ver lo que se omitió (@_report.Omitted.Count)</summary>
-                                <ul class="omitted-list">
-                                    @foreach (var item in _report.Omitted.Take(50))
-                                    {
-                                        <li><code>@(item.Pack ?? "—")@(item.Item is null ? "" : " / " + item.Item)</code>: @item.Reason</li>
-                                    }
-                                </ul>
-                                @if (_report.Omitted.Count > 50)
-                                {
-                                    <p class="help">Y @(_report.Omitted.Count - 50) más.</p>
-                                }
-                            </details>
-                        }
-                    }
                 </section>
+            }
+
+            @if (_report is not null)
+            {
+                <p class="banner @(_report.Success ? "ok" : "warn")" role="status">@_report.Summary</p>
+                @if (_report.Omitted.Count > 0)
+                {
+                    <details>
+                        <summary>Ver lo que se omitió (@_report.Omitted.Count)</summary>
+                        <ul class="omitted-list">
+                            @foreach (var item in _report.Omitted.Take(50))
+                            {
+                                <li><code>@(item.Pack ?? "—")@(item.Item is null ? "" : " / " + item.Item)</code>: @item.Reason</li>
+                            }
+                        </ul>
+                        @if (_report.Omitted.Count > 50)
+                        {
+                            <p class="help">Y @(_report.Omitted.Count - 50) más.</p>
+                        }
+                    </details>
+                }
             }
 
             @if (_packs.Count > 0 && !_showImport)

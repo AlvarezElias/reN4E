@@ -128,15 +128,23 @@ public sealed class IconPackStore(string packsDirectory)
         return IconPackFormat.ReadManifest(PackRoot(id))?.License is { } license ? IconPackImporter.ResolveFile(PackRoot(id), license) : null;
     }
 
-    public bool Delete(string id)
+    /// <summary>Found and deleted, not found, or a Spanish message when the folder could not be removed.</summary>
+    public (bool Found, string? Error) Delete(string id)
     {
         if (!Exists(id))
         {
-            return false;
+            return (false, null);
         }
 
-        Directory.Delete(PackRoot(id), recursive: true);
-        return true;
+        try
+        {
+            Directory.Delete(PackRoot(id), recursive: true);
+            return (true, null);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return (true, "No se pudo borrar el pack: " + e.Message);
+        }
     }
 
     private string PackRoot(string id) => Path.Combine(packsDirectory, id);

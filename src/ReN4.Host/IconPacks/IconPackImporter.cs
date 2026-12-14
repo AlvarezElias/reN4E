@@ -38,7 +38,7 @@ public static class IconPackImporter
     private const string PackSuffix = ".sdIconPack";
 
     // One import at a time: two of them replacing the same pack would trip over each other's temporary folders.
-    private static readonly SemaphoreSlim Gate = new(1, 1);
+    internal static readonly SemaphoreSlim Gate = new(1, 1);
 
     public static async Task<IconPackImportResult> ImportAsync(string source, string packsDirectory, IconPackLimits limits, CancellationToken ct)
     {
@@ -55,6 +55,7 @@ public static class IconPackImporter
 
     private static IconPackImportResult Import(string source, string packsDirectory, IconPackLimits limits, CancellationToken ct)
     {
+        RemoveLeftovers(packsDirectory);
         var imported = new List<ImportedPack>();
         var omitted = new List<OmittedItem>();
         var folders = FindPacks(source, omitted);
@@ -179,8 +180,8 @@ public static class IconPackImporter
                 }
 
                 var relative = manifest.ImagesDirectory + "/" + icon.Path;
-                var problem = CheckImage(folder, relative, limits.MaxImageBytes, out var size);
-                if (problem is null && totalBytes + size > limits.MaxPackBytes)
+                var problem = CopyChecked(folder, relative, temporary, limits.MaxImageBytes, limits.MaxPackBytes - totalBytes, image: true, out var size, out var packFull);
+                if (packFull)
                 {
                     overLimit++;
                     continue;
@@ -193,7 +194,6 @@ public static class IconPackImporter
                 }
 
                 totalBytes += size;
-                CopyFile(folder, relative, temporary);
                 accepted.Add(icon);
             }
 
@@ -209,7 +209,12 @@ public static class IconPackImporter
                 return null;
             }
 
-            CopyFile(folder, IconPackFormat.ManifestFile, temporary);
+            if (CopyChecked(folder, IconPackFormat.ManifestFile, temporary, IconPackFormat.MaxManifestBytes, long.MaxValue, image: false, out _, out _) is { } manifestProblem)
+            {
+                omitted.Add(new OmittedItem(folderName, IconPackFormat.ManifestFile, manifestProblem));
+                return null;
+            }
+
             CopyOptional(folder, manifest.Icon, temporary, omitted, folderName, "El icono del pack", isImage: true, limits.MaxImageBytes);
             CopyOptional(folder, manifest.License, temporary, omitted, folderName, "La licencia", isImage: false, IconPackFormat.MaxLicenseBytes);
             WriteIconsFile(System.IO.Path.Combine(temporary, IconPackFormat.IconsFile), accepted);
@@ -223,31 +228,85 @@ public static class IconPackImporter
         }
     }
 
-    /// <summary>Null when the file is a real, reasonably sized image; otherwise the reason to leave it out.</summary>
-    private static string? CheckImage(string root, string relative, long maxBytes, out long size)
+    /// <summary>
+    /// Opens the file once and, on that same stream, checks it is a regular non-empty file within the limits (and, for
+    /// images, has the right signature) and copies it into <paramref name="destinationRoot"/>. Returns the reason to leave it
+    /// out, or null. A FIFO or device reports length 0, so it is refused before anything blocks on it.
+    /// </summary>
+    private static string? CopyChecked(
+        string root, string relative, string destinationRoot, long maxBytes, long remainingPackBytes, bool image, out long size, out bool packFull)
     {
         size = 0;
+        packFull = false;
         var info = ResolveFile(root, relative);
         if (info is null)
         {
             return "No existe, o es un enlace simbólico.";
         }
 
-        size = info.Length;
-        if (size > maxBytes)
+        if (info.Length == 0)
         {
-            return $"Supera los {maxBytes / (1024 * 1024)} MB.";
+            return "Está vacío o no es un archivo normal.";
         }
 
-        Span<byte> header = stackalloc byte[12];
-        int read;
-        using (var stream = info.OpenRead())
+        if (info.Length > maxBytes)
         {
-            read = stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
+            return $"Supera los {FormatLimit(maxBytes)}.";
         }
 
-        return AssetRules.HasValidSignature(relative, header[..read]) ? null : "No es una imagen válida de ese formato.";
+        if (info.Length > remainingPackBytes)
+        {
+            packFull = true;
+            return null;
+        }
+
+        var target = System.IO.Path.Combine(destinationRoot, relative.Replace('/', System.IO.Path.DirectorySeparatorChar));
+        EnsureDirectories(destinationRoot, System.IO.Path.GetDirectoryName(target)!);
+        using var input = new FileStream(info.FullName, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.SequentialScan);
+        size = input.Length;
+        if (image)
+        {
+            Span<byte> header = stackalloc byte[12];
+            var read = input.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
+            if (!AssetRules.HasValidSignature(relative, header[..read]))
+            {
+                return "No es una imagen válida de ese formato.";
+            }
+
+            input.Position = 0;
+        }
+
+        long copied = 0;
+        using (var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            var buffer = new byte[64 * 1024];
+            int count;
+            // The cap is enforced on what is actually read, so a file that grows after the check cannot exceed the limit.
+            while ((count = input.Read(buffer, 0, (int)Math.Min(buffer.Length, maxBytes + 1 - copied))) > 0)
+            {
+                copied += count;
+                if (copied > maxBytes)
+                {
+                    break;
+                }
+
+                output.Write(buffer, 0, count);
+            }
+        }
+
+        if (copied > maxBytes)
+        {
+            File.Delete(target);
+            size = 0;
+            return $"Supera los {FormatLimit(maxBytes)}.";
+        }
+
+        size = copied;
+        DataPaths.RestrictFilePath(target);
+        return null;
     }
+
+    private static string FormatLimit(long bytes) => bytes >= 1024 * 1024 ? $"{bytes / (1024 * 1024)} MB" : $"{bytes} bytes";
 
     /// <summary>
     /// The file at <paramref name="relative"/> inside <paramref name="root"/>, or null if it does not exist or any part of the
@@ -270,16 +329,6 @@ public static class IconPackImporter
         return file.Exists && file.LinkTarget is null && !file.Attributes.HasFlag(FileAttributes.Directory) ? file : null;
     }
 
-    private static void CopyFile(string root, string relative, string destinationRoot)
-    {
-        var source = ResolveFile(root, relative) ?? throw new IOException($"No existe {relative}.");
-        var target = System.IO.Path.Combine(destinationRoot, relative.Replace('/', System.IO.Path.DirectorySeparatorChar));
-        var directory = System.IO.Path.GetDirectoryName(target)!;
-        EnsureDirectories(destinationRoot, directory);
-        source.CopyTo(target, overwrite: true);
-        DataPaths.RestrictFilePath(target);
-    }
-
     private static void CopyOptional(
         string root, string? relative, string destinationRoot, List<OmittedItem> omitted, string folderName, string what, bool isImage, long maxBytes)
     {
@@ -288,20 +337,29 @@ public static class IconPackImporter
             return;
         }
 
-        var problem = isImage ? CheckImage(root, relative, maxBytes, out _) : CheckPlainFile(root, relative, maxBytes);
+        var problem = CopyChecked(root, relative, destinationRoot, maxBytes, long.MaxValue, isImage, out _, out _);
         if (problem is not null)
         {
             omitted.Add(new OmittedItem(folderName, relative, $"{what} se omitió: {problem}"));
+        }
+    }
+
+    /// <summary>Folders left by an import that was cut short.</summary>
+    private static void RemoveLeftovers(string packsDirectory)
+    {
+        if (!Directory.Exists(packsDirectory))
+        {
             return;
         }
 
-        CopyFile(root, relative, destinationRoot);
-    }
-
-    private static string? CheckPlainFile(string root, string relative, long maxBytes)
-    {
-        var info = ResolveFile(root, relative);
-        return info is null ? "No existe, o es un enlace simbólico." : info.Length > maxBytes ? "Es demasiado grande." : null;
+        foreach (var directory in Directory.EnumerateDirectories(packsDirectory))
+        {
+            var name = System.IO.Path.GetFileName(directory);
+            if (name.StartsWith(".tmp-", StringComparison.Ordinal) || name.StartsWith(".old-", StringComparison.Ordinal))
+            {
+                TryDelete(directory);
+            }
+        }
     }
 
     private static void EnsureDirectories(string root, string directory)

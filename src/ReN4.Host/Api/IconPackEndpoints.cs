@@ -132,13 +132,30 @@ internal static class IconPackEndpoints
         app.MapDelete("/api/iconpacks/{id}", async (HttpContext context) =>
         {
             var id = ApiHelpers.RouteValue(context, "id")!;
-            if (!Store().Delete(id))
+            // Same gate as the import: a pack is never deleted while it is being replaced.
+            await IconPackImporter.Gate.WaitAsync(context.RequestAborted).ConfigureAwait(false);
+            (bool Found, string? Error) result;
+            try
             {
-                await NotFound(context, id).ConfigureAwait(false);
-                return;
+                result = Store().Delete(id);
+            }
+            finally
+            {
+                IconPackImporter.Gate.Release();
             }
 
-            context.Response.StatusCode = StatusCodes.Status204NoContent;
+            if (!result.Found)
+            {
+                await NotFound(context, id).ConfigureAwait(false);
+            }
+            else if (result.Error is not null)
+            {
+                await ApiHelpers.ErrorAsync(context, StatusCodes.Status409Conflict, result.Error).ConfigureAwait(false);
+            }
+            else
+            {
+                context.Response.StatusCode = StatusCodes.Status204NoContent;
+            }
         });
     }
 

@@ -630,4 +630,149 @@ public class IconPackTests
         Assert.Equal(HttpStatusCode.NoContent, put.StatusCode);
         Assert.Equal(Profiles.Png, await File.ReadAllBytesAsync(Path.Combine(host.ProfilesDirectory, "demo", "assets", "a-1234abcd.png")));
     }
+
+    private static bool TryMakeFifo(string path)
+    {
+        if (!File.Exists("/usr/bin/mkfifo"))
+        {
+            return false;
+        }
+
+        using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("/usr/bin/mkfifo", [path]) { UseShellExecute = false });
+        process!.WaitForExit();
+        return process.ExitCode == 0;
+    }
+
+    [Fact]
+    public async Task Un_fifo_dentro_del_pack_no_cuelga_la_importacion()
+    {
+        using var source = new PackSource();
+        var pack = source.Pack("fifo", ["ok.png"], iconsJson: """[ { "path": "ok.png", "name": "Ok" }, { "path": "tuberia.png", "name": "Tuberia" } ]""");
+        if (!TryMakeFifo(Path.Combine(pack, "icons", "tuberia.png")))
+        {
+            return;
+        }
+
+        var directory = Path.Combine(Path.GetTempPath(), "ren4-iconpack-dst-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var import = IconPackImporter.ImportAsync(pack, directory, IconPackLimits.Default, CancellationToken.None);
+            Assert.Same(import, await Task.WhenAny(import, Task.Delay(TimeSpan.FromSeconds(15))));
+            var result = await import;
+            Assert.Equal(1, result.Imported[0].Icons);
+            Assert.Contains(result.Omitted, o => o.Item == "tuberia.png");
+
+            // The gate was released: a second import still runs.
+            var again = IconPackImporter.ImportAsync(pack, directory, IconPackLimits.Default, CancellationToken.None);
+            Assert.Same(again, await Task.WhenAny(again, Task.Delay(TimeSpan.FromSeconds(15))));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Un_manifest_que_es_fifo_se_rechaza_sin_colgarse()
+    {
+        using var source = new PackSource();
+        var pack = source.Pack("fifo-manifiesto", ["ok.png"]);
+        File.Delete(Path.Combine(pack, "manifest.json"));
+        if (!TryMakeFifo(Path.Combine(pack, "manifest.json")))
+        {
+            return;
+        }
+
+        var directory = Path.Combine(Path.GetTempPath(), "ren4-iconpack-dst-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var import = IconPackImporter.ImportAsync(pack, directory, IconPackLimits.Default, CancellationToken.None);
+            Assert.Same(import, await Task.WhenAny(import, Task.Delay(TimeSpan.FromSeconds(15))));
+            Assert.False((await import).Success);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("Foo..Bar", "foo.bar")]
+    [InlineData("..Foo...", "foo")]
+    [InlineData("a.-b", "a-b")]
+    public void El_id_nunca_tiene_puntos_seguidos_ni_extremos_raros(string folder, string expected)
+    {
+        var id = IconPackFormat.IdFromFolderName(folder + ".sdIconPack");
+        Assert.Equal(expected, id);
+        Assert.True(IconPackFormat.IsValidId(id));
+    }
+
+    [Fact]
+    public async Task Un_pack_con_dos_puntos_en_el_nombre_se_ve_y_se_puede_borrar()
+    {
+        using var source = new PackSource();
+        var pack = source.Pack("Foo..Bar", ["a.png"]);
+        await using var host = await TestHost.StartAsync();
+        var client = await host.LoginAsync();
+
+        await ImportAsync(client, pack);
+
+        Assert.Equal("foo.bar", (await GetAsync(client, "/api/iconpacks")).GetProperty("packs")[0].GetProperty("id").GetString());
+        using var deleted = await client.DeleteAsync("/api/iconpacks/foo.bar");
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+    }
+
+    [Fact]
+    public async Task Una_licencia_con_extension_de_imagen_se_omite_y_files_no_sirve_la_licencia()
+    {
+        using var source = new PackSource();
+        var pack = source.Pack("licencia-img", ["a.png"], manifest: """{ "Name": "X", "License": "icons/a.png" }""", license: false);
+        await using var host = await TestHost.StartAsync();
+        var client = await host.LoginAsync();
+
+        var report = await ImportAsync(client, pack);
+
+        Assert.Contains(Reasons(report), r => r.Contains("licencia", StringComparison.OrdinalIgnoreCase));
+        using var license = await client.GetAsync("/api/iconpacks/licencia-img/license");
+        Assert.Equal(HttpStatusCode.NotFound, license.StatusCode);
+        using var text = await client.GetAsync("/api/iconpacks/licencia-img/files/license.txt");
+        Assert.Equal(HttpStatusCode.NotFound, text.StatusCode);
+    }
+
+    [Fact]
+    public async Task Al_importar_se_borran_los_restos_de_importaciones_cortadas()
+    {
+        using var source = new PackSource();
+        var pack = source.Pack("limpieza", ["a.png"]);
+        await using var host = await TestHost.StartAsync();
+        var client = await host.LoginAsync();
+        var packs = host.Db.Paths.EnsureIconPacksDirectory("owner");
+        Directory.CreateDirectory(Path.Combine(packs, ".tmp-viejo", "icons"));
+        Directory.CreateDirectory(Path.Combine(packs, ".old-viejo"));
+
+        await ImportAsync(client, pack);
+
+        Assert.Equal(["limpieza"], Directory.EnumerateDirectories(packs).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public async Task Un_archivo_que_supera_el_limite_durante_la_copia_no_se_acepta()
+    {
+        using var source = new PackSource();
+        var pack = source.Pack("tope", ["a.png"]);
+        var directory = Path.Combine(Path.GetTempPath(), "ren4-iconpack-dst-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var result = await IconPackImporter.ImportAsync(pack, directory, new IconPackLimits(10, 1024, Profiles.Png.Length - 1), CancellationToken.None);
+            Assert.False(result.Success);
+            Assert.Empty(Directory.EnumerateDirectories(directory));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
 }
