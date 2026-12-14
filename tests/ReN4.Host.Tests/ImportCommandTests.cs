@@ -41,12 +41,12 @@ public sealed class ImportCommandTests : IDisposable
         var directory = Path.Combine(_source, uuid + ".sdProfile");
         Directory.CreateDirectory(Path.Combine(directory, "Images"));
         var actions = withUnsupported
-            ? $$"""{ "0,0": {{Website("Web")}}, "1,0": {{Plugin}} }"""
-            : $$"""{ "0,0": {{Website("Web")}} }""";
+            ? $$"""{ "0,1": {{Website("Web")}}, "1,1": {{Plugin}} }"""
+            : $$"""{ "0,1": {{Website("Web")}} }""";
         File.WriteAllText(
             Path.Combine(directory, "manifest.json"),
             $$"""
-            { "Name": "{{name}}", "Version": "1.0", "DeviceModel": "20GBA9901", "DeviceUUID": "DISPOSITIVO-FICTICIO",
+            { "Name": "{{name}}", "Version": "1.0", "DeviceModel": "20GBA9901", "DeviceUUID": "MBox-N4E",
               "DeviceSerialNumber": "SERIE-0000", "AppIdentifier": "", "AppIdentifier0": "", "AppIdentifier1": "", "AppIdentifier2": "",
               "Pages": { "Current": "PAG-1", "Pages": [] }, "Actions": {{actions}} }
             """);
@@ -221,7 +221,9 @@ public sealed class ImportCommandTests : IDisposable
         var real = await _home.RunAsync("import", "streamdock", _source);
 
         Assert.Equal(real.Exit, dry.Exit);
-        var withoutNotes = (string text) => string.Join('\n', text.Split('\n').Where(l => !l.StartsWith("Simulacro", StringComparison.Ordinal) && !l.StartsWith("Las acciones sensibles", StringComparison.Ordinal)));
+        // The simulation also lists the candidates first; what follows is the same report.
+        var withoutNotes = (string text) => string.Join('\n', text[text.IndexOf("Perfiles importados", StringComparison.Ordinal)..].Split('\n')
+            .Where(l => !l.StartsWith("Simulacro", StringComparison.Ordinal) && !l.StartsWith("Las acciones sensibles", StringComparison.Ordinal)));
         Assert.Equal(withoutNotes(real.Out), withoutNotes(dry.Out));
     }
 
@@ -293,9 +295,9 @@ public sealed class ImportCommandTests : IDisposable
         var directory = Path.Combine(_source, "a1.sdProfile");
         Directory.CreateDirectory(directory);
         File.WriteAllText(Path.Combine(directory, "manifest.json"), $$"""
-            { "Name": "Terminal", "Version": "1.0", "DeviceModel": "20GBA9901", "DeviceUUID": "X", "DeviceSerialNumber": "Y",
+            { "Name": "Terminal", "Version": "1.0", "DeviceModel": "20GBA9901", "DeviceUUID": "MBox-N4E", "DeviceSerialNumber": "Y",
               "Pages": { "Current": "P", "Pages": [] },
-              "Actions": { "0,0": { "UUID": "com.hotspot.streamdock.system.open", "ActionID": "i", "Name": "Abrir", "Controller": "Keypad", "State": 0,
+              "Actions": { "0,1": { "UUID": "com.hotspot.streamdock.system.open", "ActionID": "i", "Name": "Abrir", "Controller": "Keypad", "State": 0,
                 "States": [ { "Title": "T" } ], "Settings": { "path": "/usr/bin/true" } } } }
             """);
 
@@ -305,6 +307,136 @@ public sealed class ImportCommandTests : IDisposable
         var folder = Assert.Single(Directory.GetDirectories(Profiles()));
         var approvals = await _home.RunAsync("approve", Path.GetFileName(folder));
         Assert.DoesNotContain("[aprobada ]", approvals.Out);
+    }
+
+    // ---- StreamDock 2: familia N4, --all, --replace -------------------------------------------
+
+    /// <summary>A profile of another device (K1 Pro) next to the N4E one.</summary>
+    private void OtherDeviceProfile(string uuid, string name)
+    {
+        var directory = Path.Combine(_source, uuid + ".sdProfile");
+        Directory.CreateDirectory(directory);
+        File.WriteAllText(
+            Path.Combine(directory, "manifest.json"),
+            $$"""
+            { "Name": "{{name}}", "Version": "1.0", "DeviceModel": "20GBA9901", "DeviceUUID": "K1ProUS ",
+              "DeviceSerialNumber": "SERIE-0001", "Pages": { "Current": "PAG-1", "Pages": [] },
+              "Actions": { "0,0": {{Website("Otro")}} } }
+            """);
+    }
+
+    [Fact]
+    public async Task Por_defecto_solo_importa_la_familia_N4_y_avisa_de_los_omitidos_en_una_linea()
+    {
+        StreamDockProfile("a1", "Perfil Uno");
+        OtherDeviceProfile("k1", "De otro equipo");
+
+        var result = await _home.RunAsync("import", "streamdock", _source);
+
+        Assert.Equal(0, result.Exit);
+        Assert.Contains("Perfiles importados: 1", result.Out);
+        Assert.Contains("Se omitió 1 perfil de otro equipo (K1 Pro: 1).", result.Out);
+        Assert.Equal(["perfil-uno"], Directory.GetDirectories(Profiles()).Select(d => Path.GetFileName(d)!));
+    }
+
+    [Fact]
+    public async Task Con_all_importa_tambien_los_perfiles_de_otros_equipos()
+    {
+        StreamDockProfile("a1", "Perfil Uno");
+        OtherDeviceProfile("k1", "De otro equipo");
+
+        var result = await _home.RunAsync("import", "streamdock", _source, "--all");
+
+        Assert.Equal(0, result.Exit);
+        Assert.Contains("Perfiles importados: 2", result.Out);
+        Assert.Equal(["de-otro-equipo", "perfil-uno"], Directory.GetDirectories(Profiles()).Select(d => Path.GetFileName(d)!).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task El_simulacro_muestra_los_candidatos_con_su_equipo_y_cuales_se_importarian()
+    {
+        StreamDockProfile("a1", "Perfil Uno");
+        OtherDeviceProfile("k1", "De otro equipo");
+
+        var dry = await _home.RunAsync("import", "streamdock", _source, "--dry-run");
+        var dryAll = await _home.RunAsync("import", "streamdock", _source, "--dry-run", "--all");
+
+        Assert.Contains("[x] Perfil Uno  (N4E; 1 página(s), 1 tecla(s), 0 perilla(s))", dry.Out);
+        Assert.Contains("[ ] De otro equipo  (K1 Pro;", dry.Out);
+        Assert.Contains("[x] De otro equipo  (K1 Pro;", dryAll.Out);
+        Assert.DoesNotContain("SERIE-0001", dry.Out);
+        Assert.False(Directory.Exists(_home.Root));
+    }
+
+    [Fact]
+    public async Task Con_replace_el_perfil_existente_se_reemplaza_y_antes_se_guarda_un_respaldo_privado()
+    {
+        StreamDockProfile("a1", "Perfil Uno");
+        await _home.RunAsync("import", "streamdock", _source);
+        var before = File.ReadAllBytes(Path.Combine(Profiles(), "perfil-uno", "profile.json"));
+
+        var result = await _home.RunAsync("import", "streamdock", _source, "--replace");
+
+        Assert.Equal(0, result.Exit);
+        Assert.Contains("Perfiles reemplazados: 1", result.Out);
+        Assert.Equal(["perfil-uno"], Directory.GetDirectories(Profiles()).Select(d => Path.GetFileName(d)!));
+        var backup = Assert.Single(Directory.GetFiles(Path.Combine(_home.Root, "backups"), "importacion-*.ren4"));
+        Assert.Contains(backup, result.Out);
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(backup));
+        }
+
+        // The backup is a package reN4 can import back, with the profile as it was.
+        await using var stream = File.OpenRead(backup);
+        var restored = await Ren4Importer.ImportAsync(stream, new DiskProfileFileStore(Path.Combine(_source, "restaurado")));
+        Assert.True(restored.Success);
+        Assert.Equal(before, File.ReadAllBytes(Path.Combine(_source, "restaurado", "perfil-uno", "profile.json")));
+    }
+
+    [Fact]
+    public async Task Sin_replace_no_se_hace_respaldo_ni_se_toca_lo_existente()
+    {
+        StreamDockProfile("a1", "Perfil Uno");
+        await _home.RunAsync("import", "streamdock", _source);
+
+        await _home.RunAsync("import", "streamdock", _source);
+
+        Assert.False(Directory.Exists(Path.Combine(_home.Root, "backups")) && Directory.GetFiles(Path.Combine(_home.Root, "backups"), "*.ren4").Length > 0);
+    }
+
+    [Fact]
+    public async Task El_simulacro_con_replace_no_escribe_ni_el_respaldo()
+    {
+        StreamDockProfile("a1", "Perfil Uno");
+        await _home.RunAsync("import", "streamdock", _source);
+        var before = Fingerprint(_home.Root);
+
+        var result = await _home.RunAsync("import", "streamdock", _source, "--dry-run", "--replace");
+
+        Assert.Equal(0, result.Exit);
+        Assert.Contains("(reemplaza al perfil que ya existía)", result.Out);
+        Assert.Equal(before, Fingerprint(_home.Root));
+    }
+
+    [Fact]
+    public async Task All_y_replace_no_sirven_con_un_paquete_ren4()
+    {
+        var package = await PackageAsync(ReN4.Host.Tests.Profiles.Plain());
+
+        var result = await _home.RunAsync("import", "ren4", package, "--all");
+
+        Assert.Equal(1, result.Exit);
+        Assert.Contains("solo sirven con \"ren4 import streamdock\"", result.Error);
+    }
+
+    [Fact]
+    public async Task La_ayuda_de_import_explica_all_y_replace()
+    {
+        var help = await _home.RunAsync("import", "--help");
+
+        Assert.Contains("[--all] [--replace]", help.Out);
+        Assert.Contains("backups/importacion-<fecha y hora>.ren4", help.Out);
     }
 
     // ---- ren4 ---------------------------------------------------------------------------------

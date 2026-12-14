@@ -117,6 +117,8 @@ internal sealed class TestHost : IAsyncDisposable
             Quiet = true,
             WebRootPath = Path.Combine(RepoRoot, "src", "ReN4.Host", "wwwroot"),
             RuntimeFactory = runtime is null ? null : _ => runtime,
+            // Never read the StreamDock.app that may be installed on the machine running the tests.
+            StreamDockAppResources = Path.Combine(root, "sin-streamdock-app"),
         };
         options = configure?.Invoke(options) ?? options;
         var started = await RunningHost.StartAsync(options);

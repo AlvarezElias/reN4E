@@ -118,6 +118,12 @@ public sealed class CliContext
     public IDoctorEnvironment Doctor { get; init; } = new SystemDoctorEnvironment();
     public TimeProvider Clock { get; init; } = TimeProvider.System;
 
+    /// <summary>
+    /// <c>StreamDock.app/Contents/Resources</c> for importing StreamDock profiles. Null uses the default location;
+    /// tests point it at an empty folder so they never read what is installed.
+    /// </summary>
+    public string? StreamDockAppResources { get; init; }
+
     /// <summary>Cancelling it stops <c>ren4 run</c>.</summary>
     public CancellationToken Shutdown { get; init; }
 

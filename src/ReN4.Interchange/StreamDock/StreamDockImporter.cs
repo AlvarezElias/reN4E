@@ -72,7 +72,9 @@ public static class StreamDockImporter
             if (sources.Count > 0)
             {
                 messages.Add(new(MessageSeverity.Warning, "streamdock.nothing-selected",
-                    "No hay perfiles para importar: ningún perfil de la carpeta es de la familia del N4E. Elige otros equipos en el editor o usa --all en la CLI."));
+                    options.SourceIds is not null
+                        ? "No se eligió ningún perfil para importar."
+                        : "No hay perfiles para importar: ningún perfil de la carpeta es de la familia del N4E. Elige otros equipos en el editor o usa --all en la CLI."));
             }
 
             return new StreamDockImportResult(!messages.Any(m => m.Severity == MessageSeverity.Error), [], entries, messages, 0);

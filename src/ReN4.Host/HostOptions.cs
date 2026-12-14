@@ -27,6 +27,12 @@ public sealed record HostOptions
     /// <summary>Largest <c>.ren4</c> package the import endpoint accepts.</summary>
     public int MaxPackageBytes { get; init; } = DefaultMaxPackageBytes;
 
+    /// <summary>
+    /// <c>StreamDock.app/Contents/Resources</c>, where StreamDock's factory plugins (and their icons) live. Null uses the
+    /// default location; an empty or missing folder just means those icons are not found. Tests point it at a temp folder.
+    /// </summary>
+    public string? StreamDockAppResources { get; init; }
+
     /// <summary>Folder served as static files. Defaults to <c>wwwroot</c> next to the program.</summary>
     public string? WebRootPath { get; init; }
 

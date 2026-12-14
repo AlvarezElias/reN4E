@@ -623,7 +623,7 @@ internal static class CliCommands
 
     public static async Task<int> ImportAsync(ParsedArgs args, CliContext context)
     {
-        const string usage = "Uso: ren4 import streamdock <carpeta> [--dry-run] | ren4 import ren4 <archivo.ren4> [--dry-run]";
+        const string usage = "Uso: ren4 import streamdock <carpeta> [--dry-run] [--all] [--replace] | ren4 import ren4 <archivo.ren4> [--dry-run]";
         if (args.Positionals.Count != 2 || args.Positionals[0] is not ("streamdock" or "ren4"))
         {
             return Usage(context, usage);
@@ -632,6 +632,11 @@ internal static class CliCommands
         var kind = args.Positionals[0];
         var source = Path.GetFullPath(args.Positionals[1]);
         var dryRun = args.Flag("dry-run");
+        if (kind == "ren4" && (args.Flag("all") || args.Flag("replace")))
+        {
+            return Usage(context, "--all y --replace solo sirven con \"ren4 import streamdock\".");
+        }
+
         var exists = kind == "streamdock" ? Directory.Exists(source) : File.Exists(source);
         if (!exists)
         {
@@ -681,12 +686,35 @@ internal static class CliCommands
         bool success;
         int sensitive;
         int unsupported = 0;
+        string? backup = null;
         IReadOnlyList<ImportedProfile> profiles;
         IReadOnlyList<ReportMessage> messages;
         string text;
         if (kind == "streamdock")
         {
-            var result = await StreamDockImporter.ImportAsync(source, store, cancellationToken: context.Shutdown).ConfigureAwait(false);
+            var replace = args.Flag("replace");
+            var options = new StreamDockImportOptions
+            {
+                IncludeOtherDevices = args.Flag("all"),
+                Replace = replace,
+                AppResourcesPath = context.StreamDockAppResources ?? StreamDockImportOptions.DefaultAppResourcesPath,
+                // A simulation writes nothing, not even the backup: it only reports what would be replaced.
+                BeforeReplace = !replace || dryRun
+                    ? null
+                    : async (ids, cancellationToken) =>
+                    {
+                        var saved = await ImportBackup.WriteAsync(
+                            store, ids, importPaths.BackupsDirectory, Api.AuthEndpoints.Version, context.Clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+                        backup = saved.Path;
+                        return saved.Error;
+                    },
+            };
+            if (dryRun)
+            {
+                await PrintCandidatesAsync(source, options, context).ConfigureAwait(false);
+            }
+
+            var result = await StreamDockImporter.ImportAsync(source, store, options, context.Shutdown).ConfigureAwait(false);
             (success, sensitive, profiles, messages, text) = (result.Success, result.SensitiveActionCount, result.Profiles, result.Messages, result.ToSummaryText());
             unsupported = result.Count(ActionStatus.Unsupported);
         }
@@ -709,11 +737,18 @@ internal static class CliCommands
         }
 
         context.Out.Write(text);
+        if (backup is not null)
+        {
+            context.Out.WriteLine($"Respaldo de los perfiles reemplazados: {Path.Combine(importPaths.Root, backup)}");
+        }
+
         foreach (var profile in profiles)
         {
             context.Out.WriteLine(profile.Renamed
                 ? $"  {profile.Id}  {profile.Name}  (renombrado: el id \"{profile.SourceId}\" ya estaba en uso)"
-                : $"  {profile.Id}  {profile.Name}");
+                : profile.Replaced
+                    ? $"  {profile.Id}  {profile.Name}  (reemplaza al perfil que ya existía)"
+                    : $"  {profile.Id}  {profile.Name}");
         }
 
         if (!dryRun && sensitive > 0)
@@ -723,6 +758,27 @@ internal static class CliCommands
 
         var failed = !success || messages.Any(m => m.Severity == MessageSeverity.Error) || unsupported > 0;
         return failed ? CliApp.ProblemsFound : CliApp.Ok;
+    }
+
+    /// <summary>What <c>--dry-run</c> shows first: every profile in the folder, its device and whether it would be imported.</summary>
+    private static async Task PrintCandidatesAsync(string source, StreamDockImportOptions options, CliContext context)
+    {
+        var analysis = await StreamDockImporter.AnalyzeAsync(source, options, context.Shutdown).ConfigureAwait(false);
+        if (analysis.Candidates.Count == 0)
+        {
+            return;
+        }
+
+        context.Out.WriteLine("Perfiles de StreamDock encontrados ([x] se importaría, [ ] se omitiría):");
+        foreach (var c in analysis.Candidates)
+        {
+            var imported = c.IsN4Family || options.IncludeOtherDevices;
+            var assigned = c.AssignedToN4E ? "  [asignado al N4E en StreamDock]" : "";
+            context.Out.WriteLine(
+                $"  [{(imported ? "x" : " ")}] {c.Name}  ({c.DeviceName}; {c.Pages} página(s), {c.Keys} tecla(s), {c.Knobs} perilla(s)){assigned}");
+        }
+
+        context.Out.WriteLine();
     }
 
     /// <summary>Reads from the real store, remembers writes in memory and never touches the disk.</summary>

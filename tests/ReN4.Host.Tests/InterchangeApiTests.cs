@@ -125,8 +125,8 @@ public class InterchangeApiTests
         var profile = Path.Combine(source, "AAAA0000-0000-0000-0000-000000000001.sdProfile");
         Directory.CreateDirectory(profile);
         await File.WriteAllTextAsync(Path.Combine(profile, "manifest.json"), """
-            { "Name": "Ejemplo", "DeviceModel": "N4E", "Actions": {
-                "0,0": { "Name": "Web", "UUID": "com.hotspot.streamdock.system.website", "Settings": { "path": "https://example.com" }, "Title": "Web" } } }
+            { "Name": "Ejemplo", "DeviceModel": "N4E", "DeviceUUID": "MBox-N4E", "Actions": {
+                "0,1": { "Name": "Web", "UUID": "com.hotspot.streamdock.system.website", "Settings": { "path": "https://example.com" }, "Title": "Web" } } }
             """);
         try
         {
@@ -172,6 +172,156 @@ public class InterchangeApiTests
         {
             Directory.Delete(empty);
         }
+    }
+
+    // ---- StreamDock 2: analizar, elegir y reemplazar -----------------------------------------
+
+    private sealed class SdFolder : IDisposable
+    {
+        public string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ren4-sd-api-" + Guid.NewGuid().ToString("N"));
+
+        public SdFolder(params (string Uuid, string Name, string Device)[] profiles)
+        {
+            Directory.CreateDirectory(Path);
+            foreach (var (uuid, name, device) in profiles)
+            {
+                var directory = System.IO.Path.Combine(Path, uuid + ".sdProfile");
+                Directory.CreateDirectory(directory);
+                File.WriteAllText(System.IO.Path.Combine(directory, "manifest.json"), $$"""
+                    { "Name": "{{name}}", "DeviceUUID": "{{device}}", "DeviceSerialNumber": "SERIE-0000",
+                      "AppIdentifier": "/Applications/Editor Ficticio.app", "Pages": { "Current": "P", "Pages": [] },
+                      "Actions": {
+                        "0,0": { "UUID": "com.hotspot.streamdock.page.change", "Name": "Cambio", "Controller": "", "States": [ { "Title": "P" } ], "Settings": {} },
+                        "0,1": { "UUID": "com.hotspot.streamdock.system.website", "Name": "Web", "Controller": "Keypad", "States": [ { "Title": "Web" } ], "Settings": { "path": "https://example.org/{{name.Replace(' ', '-')}}" } } } }
+                    """);
+            }
+        }
+
+        public void Dispose() => Directory.Delete(Path, recursive: true);
+    }
+
+    [Fact]
+    public async Task Analizar_lista_los_candidatos_con_su_equipo_y_no_escribe_nada()
+    {
+        await using var host = await TestHost.StartAsync();
+        var client = await host.LoginAsync();
+        using var folder = new SdFolder(("a1", "Para mi N4E", "MBox-N4E"), ("k1", "De fabrica", "K1ProUS "));
+
+        using var response = await client.PostJsonAsync("/api/import/streamdock/analyze", JsonSerializer.Serialize(new { path = folder.Path }));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await ApiClient.ReadAsync(response);
+        Assert.True(body.GetProperty("success").GetBoolean());
+        var candidates = body.GetProperty("candidates").EnumerateArray().ToList();
+        Assert.Equal(["a1", "k1"], candidates.Select(c => c.GetProperty("sourceId").GetString()));
+        Assert.True(candidates[0].GetProperty("isN4Family").GetBoolean());
+        Assert.Equal("N4E", candidates[0].GetProperty("deviceName").GetString());
+        Assert.Equal(1, candidates[0].GetProperty("pages").GetInt32());
+        Assert.Equal(1, candidates[0].GetProperty("keys").GetInt32());
+        Assert.Equal(1, candidates[0].GetProperty("knobs").GetInt32());
+        Assert.Equal("Editor Ficticio", candidates[0].GetProperty("apps")[0].GetString());
+        Assert.False(candidates[1].GetProperty("isN4Family").GetBoolean());
+        Assert.Equal("K1ProUS", candidates[1].GetProperty("deviceType").GetString());
+        Assert.False(candidates[0].GetProperty("assignedToN4E").GetBoolean());
+        Assert.DoesNotContain("SERIE-0000", JsonSerializer.Serialize(body));
+        Assert.Empty(Directory.GetDirectories(host.ProfilesDirectory));
+    }
+
+    [Fact]
+    public async Task Analizar_pide_una_ruta_absoluta_y_una_carpeta_sin_perfiles_no_es_un_error_del_servidor()
+    {
+        await using var host = await TestHost.StartAsync();
+        var client = await host.LoginAsync();
+        using var empty = new SdFolder();
+
+        using var none = await client.PostJsonAsync("/api/import/streamdock/analyze", """{"path":""}""");
+        using var relative = await client.PostJsonAsync("/api/import/streamdock/analyze", """{"path":"../otra"}""");
+        using var noProfiles = await client.PostJsonAsync("/api/import/streamdock/analyze", JsonSerializer.Serialize(new { path = empty.Path }));
+
+        Assert.Equal(HttpStatusCode.BadRequest, none.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, relative.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, noProfiles.StatusCode);
+        var body = await ApiClient.ReadAsync(noProfiles);
+        Assert.False(body.GetProperty("success").GetBoolean());
+        Assert.Contains("streamdock.not-found", body.GetProperty("messages").EnumerateArray().Select(m => m.GetProperty("code").GetString()));
+    }
+
+    [Fact]
+    public async Task Analizar_exige_la_sesion_y_el_token_como_cualquier_cambio()
+    {
+        await using var host = await TestHost.StartAsync();
+        using var folder = new SdFolder(("a1", "Uno", "MBox-N4E"));
+
+        using var anonymous = await host.Http.PostAsync("/api/import/streamdock/analyze",
+            new StringContent(JsonSerializer.Serialize(new { path = folder.Path }), Encoding.UTF8, "application/json"));
+
+        Assert.True(anonymous.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, anonymous.StatusCode.ToString());
+    }
+
+    [Fact]
+    public async Task Importar_sin_lista_trae_solo_la_familia_N4_y_con_la_lista_trae_lo_elegido()
+    {
+        await using var host = await TestHost.StartAsync();
+        var client = await host.LoginAsync();
+        using var folder = new SdFolder(("a1", "Para mi N4E", "MBox-N4E"), ("k1", "De fabrica", "K1ProUS"));
+
+        using var byDefault = await client.PostJsonAsync("/api/import/streamdock", JsonSerializer.Serialize(new { path = folder.Path }));
+        var first = await ApiClient.ReadAsync(byDefault);
+        Assert.Equal(["para-mi-n4e"], first.GetProperty("profiles").EnumerateArray().Select(p => p.GetProperty("id").GetString()));
+        Assert.Contains(first.GetProperty("messages").EnumerateArray(), m => m.GetProperty("code").GetString() == "streamdock.omitted");
+
+        using var chosen = await client.PostJsonAsync("/api/import/streamdock", JsonSerializer.Serialize(new { path = folder.Path, profiles = new[] { "k1" } }));
+        var second = await ApiClient.ReadAsync(chosen);
+        Assert.Equal(["de-fabrica"], second.GetProperty("profiles").EnumerateArray().Select(p => p.GetProperty("id").GetString()));
+        var counts = second.GetProperty("profiles")[0].GetProperty("actions");
+        Assert.Equal(2, counts.GetProperty("converted").GetInt32());
+    }
+
+    [Fact]
+    public async Task Importar_con_replace_reemplaza_guarda_un_respaldo_y_recarga_el_perfil()
+    {
+        await using var host = await TestHost.StartAsync(fakeRuntime: true);
+        var client = await host.LoginAsync();
+        using var folder = new SdFolder(("a1", "Para mi N4E", "MBox-N4E"));
+        using (await client.PostJsonAsync("/api/import/streamdock", JsonSerializer.Serialize(new { path = folder.Path }))) { }
+
+        using var again = await client.PostJsonAsync("/api/import/streamdock", JsonSerializer.Serialize(new { path = folder.Path, replace = true }));
+
+        var body = await ApiClient.ReadAsync(again);
+        Assert.True(body.GetProperty("success").GetBoolean());
+        var profile = Assert.Single(body.GetProperty("profiles").EnumerateArray());
+        Assert.Equal("para-mi-n4e", profile.GetProperty("id").GetString());
+        Assert.True(profile.GetProperty("replaced").GetBoolean());
+        var backup = body.GetProperty("backup").GetString()!;
+        Assert.StartsWith("backups/importacion-", backup);
+        var file = Path.Combine(host.Root, backup);
+        Assert.True(File.Exists(file));
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file));
+        }
+
+        using var zip = ZipFile.OpenRead(file);
+        Assert.Contains(zip.Entries, e => e.FullName == "profiles/para-mi-n4e/profile.json");
+        Assert.Equal(["para-mi-n4e"], Directory.GetDirectories(host.ProfilesDirectory).Select(d => Path.GetFileName(d)!));
+        Assert.Contains("reload:para-mi-n4e", host.Runtime!.Calls);
+        Assert.Contains(body.GetProperty("messages").EnumerateArray(), m => m.GetProperty("code").GetString() == "import.backup");
+    }
+
+    [Fact]
+    public async Task Importar_sin_replace_renombra_y_no_deja_respaldo()
+    {
+        await using var host = await TestHost.StartAsync();
+        var client = await host.LoginAsync();
+        using var folder = new SdFolder(("a1", "Para mi N4E", "MBox-N4E"));
+        using (await client.PostJsonAsync("/api/import/streamdock", JsonSerializer.Serialize(new { path = folder.Path }))) { }
+
+        using var again = await client.PostJsonAsync("/api/import/streamdock", JsonSerializer.Serialize(new { path = folder.Path }));
+
+        var body = await ApiClient.ReadAsync(again);
+        Assert.Equal("para-mi-n4e-2", body.GetProperty("profiles")[0].GetProperty("id").GetString());
+        Assert.False(body.TryGetProperty("backup", out _));
+        Assert.False(Directory.Exists(Path.Combine(host.Root, "backups")) && Directory.GetFiles(Path.Combine(host.Root, "backups")).Length > 0);
     }
 
     [Fact]
