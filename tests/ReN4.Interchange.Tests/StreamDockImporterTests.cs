@@ -405,6 +405,7 @@ public sealed class StreamDockImporterTests
 
         var action = Assert.IsType<AppOpenAction>(run.Key("mi-perfil", "1,1").OnPress);
         Assert.Equal("/Applications/App7.app", action.Path);
+        Assert.Null(action.Toggle);
         Assert.Equal(ActionStatus.Converted, run.Entry("system.openApps").Status);
     }
 

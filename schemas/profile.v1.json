@@ -197,6 +197,7 @@
       "anyOf": [{ "required": ["bundleId"] }, { "required": ["path"] }],
       "properties": {
         "type": { "const": "app.open" },
+        "toggle": { "type": "boolean", "default": false, "description": "Oculta la app si ya está al frente." },
         "bundleId": { "type": "string", "description": "Identificador de la app, por ejemplo com.apple.Safari." },
         "path": { "type": "string", "description": "Ruta de la app (.app)." }
       },

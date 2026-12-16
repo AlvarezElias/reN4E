@@ -18,6 +18,9 @@
                        ValueChanged="@(v => Set(a with { BundleId = N(v) }, "bundleId"))" />
             <TextField Label="Ruta de la app (opcional)" Value="@a.Path" Path="@P("path")" Mono="true"
                        Placeholder="/Applications/Safari.app" ValueChanged="@(v => Set(a with { Path = N(v) }, "path"))" />
+            <CheckField Label="Alternar visibilidad" Value="@(a.Toggle == true)"
+                        Help="Si la app está al frente, la oculta sin cerrarla. Vuelve a pulsar para mostrarla."
+                        ValueChanged="@(v => Set(a with { Toggle = v ? true : null }, "toggle"))" />
             break;
         case UrlOpenAction a:
             <TextField Label="Dirección" Value="@a.Url" Path="@P("url")" Mono="true" Placeholder="https://ejemplo.com"

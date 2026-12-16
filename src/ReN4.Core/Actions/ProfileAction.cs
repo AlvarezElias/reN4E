@@ -92,6 +92,7 @@ public sealed record AppOpenAction : ProfileAction
 {
     public override string Type => ActionTypes.AppOpen;
     public string? BundleId { get; init; }
+    public bool? Toggle { get; init; }
     public string? Path { get; init; }
 }
 

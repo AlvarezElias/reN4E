@@ -101,6 +101,7 @@ public static class ActionCatalog
             [
                 Text("bundleId", false, "Identificador de la app, por ejemplo com.apple.Safari. Indica este o path."),
                 Text("path", false, "Ruta de la app (.app), por ejemplo /Applications/Safari.app. Indica este o bundleId."),
+                Flag("toggle", "Si es true y la app ya está al frente, la oculta sin cerrarla. Por defecto es false."),
             ],
             Sensitivity.No,
             """{ "type": "app.open", "bundleId": "com.apple.Safari" }"""),

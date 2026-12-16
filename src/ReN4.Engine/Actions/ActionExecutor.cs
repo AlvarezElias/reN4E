@@ -88,7 +88,7 @@ internal sealed class ActionExecutor(ExecutorServices services, IEngineOps ops, 
             case AppOpenAction open:
             {
                 var target = open.BundleId is { Length: > 0 } bundle ? context.Text(bundle) : context.Path(open.Path, home);
-                return await Leaf(token => Platform(services.Apps.OpenAppAsync(target, token)), ct).ConfigureAwait(false);
+                return await Leaf(token => Platform(services.Apps.OpenAppAsync(target, token, toggle: open.Toggle == true)), ct).ConfigureAwait(false);
             }
 
             case UrlOpenAction url:

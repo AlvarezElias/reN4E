@@ -20,7 +20,7 @@ public static class ActionDescriber
         HotkeyAction h => "Atajo " + (h.Keys ?? "(sin definir)"),
         TextTypeAction => "Escribir texto",
         UrlOpenAction u => "Abrir " + Short(u.Url),
-        AppOpenAction a => "Abrir " + Short(a.BundleId ?? a.Path),
+        AppOpenAction a => (a.Toggle == true ? "Mostrar u ocultar " : "Abrir ") + Short(a.BundleId ?? a.Path),
         FileOpenAction f => "Abrir " + Short(f.Path),
         PageGotoAction g => "Ir a la página " + (g.Page ?? "?"),
         ProfileSwitchAction s => "Cambiar al perfil " + (s.Profile ?? "?"),

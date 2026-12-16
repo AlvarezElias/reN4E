@@ -27,6 +27,14 @@ public class ActionTests
     }
 
     [Fact]
+    public async Task App_toggle_expands_the_path_without_approval()
+    {
+        await using var h = await StartAsync(J.Act("app.open", "\"path\": \"~/Applications/Editor.app\", \"toggle\": true"), approve: false);
+        await PressAsync(h);
+        Assert.Equal(["toggle:/home/tester/Applications/Editor.app"], h.Calls.Lines);
+    }
+
+    [Fact]
     public async Task App_open_uses_the_bundle_id_or_the_expanded_path()
     {
         await using var byId = await StartAsync(J.Act("app.open", "\"bundleId\": \"com.apple.Safari\""));

@@ -41,7 +41,11 @@ Todo el P/Invoke vive en `src/ReN4.Platform.MacOS/Native/` (CoreFoundation, Core
 
 ### 3.1 `AppLauncher`
 
-`open -b <id>`, `open -a <ruta.app>`, `open -u <url>` y `open <archivo>`. Tiempo límite de 10 s. Si `open` falla, el mensaje incluye la primera línea de su `stderr`.
+`open -b <id>`, `open -a <ruta.app>`, `open -u <url>` y `open <archivo>`. Tiempo límite de 10 s. Si `open` falla se omite su salida para evitar registrar datos privados.
+
+`app.open` abre o activa la instancia existente. No se usa `open -n`. Los perfiles de StreamDock conservan este comportamiento, incluso si se eligió una app de un catálogo.
+
+Con `"toggle": true`, reN4 consulta el proceso en primer plano en el momento de pulsar mediante `GetFrontProcess` y `GetProcessPID`. Compara el identificador o la ruta completa de `NSRunningApplication.bundleURL` y comprueba otra vez el PID antes de llamar a `hide`. Oculta todas las ventanas de la app sin cerrarla. No se enumeran las apps instaladas ni se envían atajos. Si el sistema no identifica el proceso, se usa la apertura normal. Una ruta alternativa, por ejemplo un enlace simbólico, puede no coincidir. En ese caso conviene usar el identificador. La API de Process Manager es obsoleta y el comportamiento en el equipo real requiere prueba manual.
 
 ### 3.2 `ProcessRunner` y `LoginShellPath`
 

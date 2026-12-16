@@ -41,6 +41,8 @@ Al terminar se muestra el **informe**: cuántos perfiles se crearon (y si se ren
 
 Arriba: volver, nombre, estado (**Guardado**, **Cambios sin guardar**, **Guardando…**), **Activar en el equipo** (o la etiqueta **Activo en el equipo** si ya lo está; no se puede activar con errores), **Deshacer**, **Rehacer** y **Guardar**. Debajo, las páginas, la réplica del equipo y el panel de edición.
 
+**Alternar una app.** Elige una tecla y selecciona «Abrir o enfocar una app» en «Al presionar». Indica su identificador o la ruta del archivo `.app`. Marca **Alternar visibilidad** si quieres ocultarla cuando ya esté al frente. La siguiente pulsación vuelve a mostrarla. Si no está marcada, las pulsaciones siguientes mantienen la app al frente.
+
 **Páginas.** Pestañas con las páginas del perfil y `+` para agregar. La página activa se puede renombrar, mover a la izquierda o a la derecha, duplicar y borrar (con confirmación).
 
 **Réplica del N4E.** Dos filas de cinco teclas, la franja con cuatro zonas y cuatro perillas, y un botón para los deslizamientos de la franja. Cada tecla y zona se dibuja como en el equipo: fondo (color o degradado), imagen y título. Se elige con clic o con el teclado (Tab y Enter). Arrastrar una tecla sobre otra las intercambia.

@@ -5,7 +5,7 @@ namespace ReN4.Platform.MacOS;
 public interface IAppLauncher
 {
     /// <summary>Opens or focuses an app, given its bundle id (<c>com.apple.Safari</c>) or the path of its <c>.app</c>.</summary>
-    Task<PlatformResult> OpenAppAsync(string bundleIdOrPath, CancellationToken cancellationToken = default);
+    Task<PlatformResult> OpenAppAsync(string bundleIdOrPath, CancellationToken cancellationToken = default, bool toggle = false);
 
     /// <summary>Opens a URL, but only when its scheme is in <paramref name="allowedSchemes"/>.</summary>
     Task<PlatformResult> OpenUrlAsync(string url, IReadOnlyCollection<string> allowedSchemes, CancellationToken cancellationToken = default);
@@ -35,10 +35,31 @@ public sealed partial class AppLauncher : IAppLauncher
 
     private readonly IProcessRunner _runner;
 
-    public AppLauncher(IProcessRunner? runner = null) => _runner = runner ?? new ProcessRunner();
+    private readonly IActiveApplication _active;
 
-    public Task<PlatformResult> OpenAppAsync(string bundleIdOrPath, CancellationToken cancellationToken = default) =>
-        RunOpenAsync(BuildAppArguments(bundleIdOrPath), "la app", cancellationToken);
+    public AppLauncher(IProcessRunner? runner = null) : this(runner ?? new ProcessRunner(), new ActiveApplication()) { }
+
+    internal AppLauncher(IProcessRunner runner, IActiveApplication active) => (_runner, _active) = (runner, active);
+
+    public Task<PlatformResult> OpenAppAsync(string bundleIdOrPath, CancellationToken cancellationToken = default, bool toggle = false)
+    {
+        var built = BuildAppArguments(bundleIdOrPath);
+        if (toggle && built.Arguments is [var flag, var target])
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var front = _active.Read();
+            if (front is not null && (flag == "-b"
+                ? string.Equals(front.BundleId, target, StringComparison.OrdinalIgnoreCase)
+                : string.Equals(front.Path, Path.GetFullPath(target), StringComparison.Ordinal)))
+            {
+                return Task.FromResult(_active.Hide(front.Pid)
+                    ? PlatformResult.Ok()
+                    : PlatformResult.Fail("No se pudo ocultar la app. Comprueba que siga al frente."));
+            }
+        }
+
+        return RunOpenAsync(built, "la app", cancellationToken);
+    }
 
     public Task<PlatformResult> OpenUrlAsync(string url, IReadOnlyCollection<string> allowedSchemes, CancellationToken cancellationToken = default) =>
         RunOpenAsync(BuildUrlArguments(url, allowedSchemes), "la URL", cancellationToken);

@@ -50,6 +50,7 @@ Toda acción es un objeto con `type` y sus parámetros. Solo existen estos tipos
 
 - `bundleId` (opcional, texto): Identificador de la app, por ejemplo com.apple.Safari. Indica este o path.
 - `path` (opcional, texto): Ruta de la app (.app), por ejemplo /Applications/Safari.app. Indica este o bundleId.
+- `toggle` (opcional, verdadero o falso): Si es true y la app ya está al frente, la oculta sin cerrarla. Por defecto es false.
 
 ```json
 { "type": "app.open", "bundleId": "com.apple.Safari" }

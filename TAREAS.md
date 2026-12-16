@@ -32,6 +32,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T25 | Configurar en lenguaje natural: diseño en [docs/configurar-con-ia.md](docs/configurar-con-ia.md), fases T25a–d | Coordinador (Opus) | — | diseño acordado |
 | T25a | Configurar con IA desde cualquier chat: catálogo, guía, «Pegar JSON» y CLI | ren4-dev (Sonnet · medium) | T13, T14 | integrada |
 | T15+T16 | Indicador de macOS para el volumen y brillo de la pantalla del Mac | ren4-dev (Sonnet · medium) | T05 | integrada |
+| T17 | Abrir, enfocar o alternar la visibilidad de una app | Codex | T05 | integrada |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -126,6 +127,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 | 2026-12-16 | Lanzadas T25a y T15+T16 en paralelo (ren4-dev con Sonnet · medium). T15 y T16 van juntas porque comparten las teclas de sistema de `MediaKeys`. |
 | 2026-12-16 | T15+T16 integradas (`028a8bf`, `4d439c2`, `d3b5222`). Se rechaza el paso de brillo cero y se evita invertir el silencio si el estado es desconocido. Pendiente en el Mac y el N4E reales — probar indicador de volumen y silencio, brillo y nivel en la zona, y reimportar la perilla de brillo de StreamDock. |
 | 2026-12-16 | T25a integrada. Catálogo de 22 acciones, [guía](docs/guia-para-ia.md), editor, API y CLI. Compilación sin advertencias. De 2 048 pruebas, 2 036 pasan y 12 manuales se omiten. En Chrome con datos temporales y `--offline` se verificaron el diálogo, los errores, la réplica, el guardado y el reemplazo con respaldo. Se simuló el portapapeles. Siguen T17, T20 y T18. |
+| 2026-12-16 | T17 integrada. `app.open` admite `toggle: true`. StreamDock mantiene el enfoque normal. Se verificó el guardado en Chrome y se probaron las decisiones de foco con dobles. Pendiente en el Mac real — pulsar tres veces para abrir, ocultar y volver a mostrar la misma app. |
 
 ---
 
@@ -896,7 +898,7 @@ Salen de la prueba con el equipo. La idea es ir sumándolas de a una; cada una s
 - **T14 · Perillas y franja comunes a todas las páginas.** Hoy cada página define sus perillas y zonas, así que una página sin perillas deja al usuario sin forma de volver. Controles definidos en el perfil que valen para todas las páginas, y cada página puede reemplazar los que quiera. Que el importador de StreamDock y el editor lo usen. Opcional: que página siguiente dé la vuelta al llegar a la última.
 - **T15 · Indicador de macOS para volumen y brillo.** Al girar la perilla, macOS no muestra su indicador porque el volumen se cambia con AppleScript. Usar las teclas de sistema (subir, bajar y silenciar) para que aparezca, como opción de la acción. Usa el permiso "Device Control and Data Access", que ya está dado. Ojo: con las teclas, el paso lo decide macOS.
 - **T16 · Brillo de la pantalla del Mac.** Hoy solo existe el brillo del N4E. Nueva acción para el brillo de la pantalla del Mac, al menos la integrada (teclas de brillo o la API del sistema). Los monitores externos (DDC) quedan para después. Sumarla a una página de controles básicos en la pantalla táctil.
-- **T17 · Traer al frente una app ya abierta.** En StreamDock, una tecla con una app abría otra instancia de la app. `app.open` de reN4 usa `open -a` u `open -b`, que activan la instancia que ya corre: verificado con TextEdit el 2026-12-13. Sumar un modo "alternar": si la app ya está al frente, ocultarla o pasar a su siguiente ventana. Revisar que el importador de StreamDock use este comportamiento.
+- **T17 · Traer al frente una app ya abierta (integrada).** En StreamDock, una tecla con una app abría otra instancia de la app. `app.open` de reN4 usa `open -a` u `open -b`, que activan la instancia que ya corre: verificado con TextEdit el 2026-12-13. Sumar un modo "alternar": si la app ya está al frente, ocultarla o pasar a su siguiente ventana. Revisar que el importador de StreamDock use este comportamiento.
 - **T18 · GIF en teclas y zonas.** El render (T03) y el editor ya aceptan GIF. Falta verlo animado en el equipo, el límite de cuadros por segundo, el consumo de CPU, la pausa al suspender y los GIF en las zonas de la franja.
 - **T19 · Paquete inicial de perfiles.** Varios perfiles listos para usar, por ejemplo general, multimedia, desarrollo y reuniones, con teclas, perillas y franja. Se instalan desde el editor con algo como "Agregar perfiles de ejemplo". Depende de T14 y T16.
 - **T20 · Pasada de UI/UX del editor** con un agente experto en diseño e interfaz: crítica de cada pantalla, accesibilidad y consistencia. Entrega un informe con cambios priorizados, que se convierten en tareas.

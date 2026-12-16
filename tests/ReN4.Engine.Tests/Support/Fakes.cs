@@ -20,9 +20,9 @@ internal sealed class FakeAppLauncher(CallLog log) : IAppLauncher
 {
     public PlatformResult Result { get; set; } = PlatformResult.Ok();
 
-    public Task<PlatformResult> OpenAppAsync(string bundleIdOrPath, CancellationToken cancellationToken = default)
+    public Task<PlatformResult> OpenAppAsync(string bundleIdOrPath, CancellationToken cancellationToken = default, bool toggle = false)
     {
-        log.Add($"app:{bundleIdOrPath}");
+        log.Add(toggle ? $"toggle:{bundleIdOrPath}" : $"app:{bundleIdOrPath}");
         return Task.FromResult(Result);
     }
 
