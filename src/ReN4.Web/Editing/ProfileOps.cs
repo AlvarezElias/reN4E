@@ -31,7 +31,13 @@ public static class ProfileOps
         var root = ReadSlot(page, pointer.Control, pointer.Slot);
         var replaced = pointer.IsRoot ? action : ReplaceStep(root, pointer.Steps, 0, action);
         if (ReferenceEquals(replaced, root)) return profile;
-        return UpdatePage(profile, pointer.PageIndex, p => WriteSlot(p, pointer.Control, pointer.Slot, replaced));
+        var updated = UpdatePage(profile, pointer.PageIndex, p => WriteSlot(p, pointer.Control, pointer.Slot, replaced));
+        return pointer.Control.Kind switch
+        {
+            ControlKind.Knob => KeepBlankKnob(profile, updated, pointer.PageIndex, pointer.Control.Id),
+            ControlKind.Zone => KeepBlankZone(profile, updated, pointer.PageIndex, pointer.Control.Id),
+            _ => updated,
+        };
     }
 
     private static ProfileAction? ReplaceStep(ProfileAction? current, IReadOnlyList<int> path, int depth, ProfileAction? replacement)
@@ -152,19 +158,19 @@ public static class ProfileOps
     /// Edits a knob of a page, or of the profile with <see cref="ActionPointer.CommonIndex"/>. A page knob that ends up
     /// empty stays as <c>{}</c> when the profile has one with that number: it means "blank here", not "use the common one".
     /// </summary>
-    public static Profile UpdateKnob(Profile profile, int pageIndex, string id, Func<KnobSpec, KnobSpec> edit)
-    {
-        var updated = UpdatePage(profile, pageIndex, p => UpdateKnob(p, id, edit));
-        return KeepBlankOverride(profile, updated, pageIndex, p => p.Knobs?.ContainsKey(id) == true, profile.Knobs?.ContainsKey(id) == true,
-            p => p with { Knobs = new Dictionary<string, KnobSpec>(p.Knobs ?? new Dictionary<string, KnobSpec>()) { [id] = new KnobSpec() } });
-    }
+    public static Profile UpdateKnob(Profile profile, int pageIndex, string id, Func<KnobSpec, KnobSpec> edit) =>
+        KeepBlankKnob(profile, UpdatePage(profile, pageIndex, p => UpdateKnob(p, id, edit)), pageIndex, id);
 
-    public static Profile UpdateZone(Profile profile, int pageIndex, string id, Func<ZoneSpec, ZoneSpec> edit)
-    {
-        var updated = UpdatePage(profile, pageIndex, p => UpdateZone(p, id, edit));
-        return KeepBlankOverride(profile, updated, pageIndex, p => p.Strip?.Zones?.ContainsKey(id) == true, profile.Strip?.Zones?.ContainsKey(id) == true,
+    public static Profile UpdateZone(Profile profile, int pageIndex, string id, Func<ZoneSpec, ZoneSpec> edit) =>
+        KeepBlankZone(profile, UpdatePage(profile, pageIndex, p => UpdateZone(p, id, edit)), pageIndex, id);
+
+    private static Profile KeepBlankKnob(Profile before, Profile after, int pageIndex, string id) =>
+        KeepBlankOverride(before, after, pageIndex, p => p.Knobs?.ContainsKey(id) == true, before.Knobs?.ContainsKey(id) == true,
+            p => p with { Knobs = new Dictionary<string, KnobSpec>(p.Knobs ?? new Dictionary<string, KnobSpec>()) { [id] = new KnobSpec() } });
+
+    private static Profile KeepBlankZone(Profile before, Profile after, int pageIndex, string id) =>
+        KeepBlankOverride(before, after, pageIndex, p => p.Strip?.Zones?.ContainsKey(id) == true, before.Strip?.Zones?.ContainsKey(id) == true,
             p => UpdateStripKeepingEmpty(p, id));
-    }
 
     private static Page UpdateStripKeepingEmpty(Page page, string id)
     {
