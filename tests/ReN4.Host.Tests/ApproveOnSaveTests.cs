@@ -358,6 +358,26 @@ public class ApproveOnSaveTests
     }
 
     [Fact]
+    public async Task Una_perilla_comun_escrita_en_el_editor_se_aprueba_y_una_importada_no()
+    {
+        await using var host = await TestHost.StartAsync();
+        var client = await host.LoginAsync();
+        static string WithCommonKnobs(string knobs) =>
+            $$"""{ "schemaVersion": 1, "id": "demo", "name": "Demo", "knobs": { {{knobs}} }, "pages": [ { "id": "p1" }, { "id": "p2" } ] }""";
+        const string imported = "\"1\": { \"onPress\": { \"type\": \"terminal.run\", \"command\": \"echo importado\" } }";
+        const string mine = "\"2\": { \"onPress\": { \"type\": \"terminal.run\", \"command\": \"echo mio\" } }";
+        host.WriteProfile("demo", WithCommonKnobs(imported));
+        var revision = (await ApiClient.ReadAsync(await client.GetAsync("/api/profiles/demo"))).GetProperty("revision").GetString()!;
+
+        var (body, _) = await PutAsync(client, WithCommonKnobs(imported + ", " + mine), revision);
+
+        Assert.Equal("/knobs/2/onPress", Assert.Single(body.GetProperty("approved").EnumerateArray()).GetProperty("path").GetString());
+        var approvals = await ApprovalsAsync(client);
+        Assert.True(IsApproved(approvals, "/knobs/2/onPress"));
+        Assert.False(IsApproved(approvals, "/knobs/1/onPress"));
+    }
+
+    [Fact]
     public async Task Copiar_borrar_guardar_y_pegar_en_otra_tecla_no_la_aprueba()
     {
         await using var host = await TestHost.StartAsync();
