@@ -96,10 +96,12 @@ Con **Aprobar esta acción** o **Revocar aprobación** se decide. Una aprobació
 
 ## Calidad
 
+Ver la [revisión de interfaz y accesibilidad](revision-editor.md) con las pruebas de teclado y las mejoras priorizadas.
+
 - Todo el texto está en español.
 - Se maneja con teclado: enlace "Saltar al contenido", foco visible, diálogos que reciben el foco al abrirse y se cierran con Escape, estados con `aria-pressed`, `aria-selected` y `role="alert"`.
 - Tema **claro u oscuro** según el sistema (`prefers-color-scheme`), con contraste suficiente.
-- Sin estilos en línea ni scripts en línea (la política de seguridad solo permite `style-src 'self'`): los colores de las vistas previas van en atributos SVG. El único JavaScript propio es `wwwroot/js/shortcuts.js`, para Ctrl/Cmd+S y Z.
+- Sin estilos en línea ni scripts en línea (la política de seguridad solo permite `style-src 'self'`): los colores de las vistas previas van en atributos SVG. El único JavaScript propio es `wwwroot/js/shortcuts.js`, para los atajos y la apertura de diálogos modales. Al abrir un diálogo se suspenden los atajos del editor.
 
 ## Cómo está hecho
 
