@@ -47,6 +47,12 @@ public sealed record HostOptions
     /// the engine replaces it here. The host disposes the runtime it creates.
     /// </summary>
     public Func<HostServices, IDeckRuntime>? RuntimeFactory { get; init; }
+
+    /// <summary>
+    /// What the online icon search talks through. Null in production (a plain handler that refuses redirects); tests pass a
+    /// fake so nothing ever goes out to the network. Not disposed by the host.
+    /// </summary>
+    public HttpMessageHandler? OnlineIconsHandler { get; init; }
 }
 
 /// <summary>Services shared by the endpoints and handed to the runtime factory.</summary>

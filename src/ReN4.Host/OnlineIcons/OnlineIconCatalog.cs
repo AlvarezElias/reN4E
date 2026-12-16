@@ -1,0 +1,187 @@
+using ReN4.Rendering;
+
+namespace ReN4.Host.OnlineIcons;
+
+/// <summary>An icon ready to draw: its body and size, from an accepted collection.</summary>
+public sealed record OnlineIcon(RemoteCollection Collection, string Name, RemoteIcon Icon);
+
+/// <summary>
+/// What the editor may offer: collections with an accepted licence and no palette of their own, and icons that
+/// <see cref="SvgIconRasterizer"/> can draw. Collections are cached for 24 hours and icons for a while, in memory only.
+/// </summary>
+public sealed class OnlineIconCatalog(OnlineIconClient client, TimeProvider clock)
+{
+    public static readonly TimeSpan CollectionsLifetime = TimeSpan.FromHours(24);
+    private const int IconBatch = 40;
+    private const int MaxCachedIcons = 4_000;
+    private static readonly TimeSpan IconLifetime = TimeSpan.FromHours(1);
+
+    private static readonly HashSet<string> AllowedLicenses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "MIT", "Apache-2.0", "ISC", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0", "CC-BY-3.0", "CC-BY-4.0", "OFL-1.1", "Unlicense",
+    };
+
+    private readonly SemaphoreSlim _collectionsGate = new(1, 1);
+    private IReadOnlyList<RemoteCollection> _collections = [];
+    private DateTimeOffset _collectionsAt = DateTimeOffset.MinValue;
+    private readonly Dictionary<string, (DateTimeOffset At, RemoteIcon? Icon)> _icons = new(StringComparer.Ordinal);
+
+    public static bool IsAllowed(RemoteCollection collection) =>
+        collection.Palette == false && collection.LicenseSpdx is { } spdx && AllowedLicenses.Contains(spdx);
+
+    public async Task<OnlineResult<IReadOnlyList<RemoteCollection>>> GetCollectionsAsync(CancellationToken ct)
+    {
+        await _collectionsGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var now = clock.GetUtcNow();
+            if (_collections.Count > 0 && now - _collectionsAt < CollectionsLifetime)
+            {
+                return OnlineResult<IReadOnlyList<RemoteCollection>>.Ok(_collections);
+            }
+
+            var fetched = await client.GetCollectionsAsync(ct).ConfigureAwait(false);
+            if (fetched.Value is not { } all)
+            {
+                // An old list is better than none when the service is down.
+                return _collections.Count > 0 ? OnlineResult<IReadOnlyList<RemoteCollection>>.Ok(_collections) : fetched;
+            }
+
+            _collections = all.Where(IsAllowed).OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            _collectionsAt = now;
+            return OnlineResult<IReadOnlyList<RemoteCollection>>.Ok(_collections);
+        }
+        finally
+        {
+            _collectionsGate.Release();
+        }
+    }
+
+    /// <summary>Up to <paramref name="limit"/> icons the editor can draw. Collections with another licence never show up.</summary>
+    public async Task<OnlineResult<IReadOnlyList<(RemoteCollection Collection, string Name)>>> SearchAsync(
+        string query, string? prefix, int limit, CancellationToken ct)
+    {
+        var collections = await GetCollectionsAsync(ct).ConfigureAwait(false);
+        if (collections.Value is not { } known)
+        {
+            return OnlineResult<IReadOnlyList<(RemoteCollection, string)>>.Fail(collections.Failure, collections.Error!);
+        }
+
+        var byPrefix = known.ToDictionary(c => c.Prefix, StringComparer.Ordinal);
+        if (prefix is not null && !byPrefix.ContainsKey(prefix))
+        {
+            return OnlineResult<IReadOnlyList<(RemoteCollection, string)>>.Fail(OnlineFailure.NotFound, "Esa colección no está entre las disponibles.");
+        }
+
+        // Without a collection the service searches everything and most hits are filtered out here, so ask for more.
+        var hits = await client.SearchAsync(query, prefix, prefix is null ? Math.Min(limit * 3 + 20, 999) : limit, ct).ConfigureAwait(false);
+        if (hits.Value is not { } found)
+        {
+            return OnlineResult<IReadOnlyList<(RemoteCollection, string)>>.Fail(hits.Failure, hits.Error!);
+        }
+
+        var candidates = found.Where(h => byPrefix.ContainsKey(h.Prefix)).Take(limit + 20).ToList();
+        var result = new List<(RemoteCollection, string)>();
+        foreach (var group in candidates.GroupBy(c => c.Prefix))
+        {
+            foreach (var batch in group.Select(c => c.Name).Chunk(IconBatch))
+            {
+                var loaded = await EnsureAsync(group.Key, batch, ct).ConfigureAwait(false);
+                if (loaded.Error is not null)
+                {
+                    return OnlineResult<IReadOnlyList<(RemoteCollection, string)>>.Fail(loaded.Failure, loaded.Error);
+                }
+            }
+        }
+
+        foreach (var hit in candidates)
+        {
+            if (result.Count >= limit)
+            {
+                break;
+            }
+
+            if (Cached(hit.Prefix, hit.Name) is { } icon && !icon.Unsupported && SvgIconRasterizer.IsSupported(icon.Body, icon.Width, icon.Height))
+            {
+                result.Add((byPrefix[hit.Prefix], hit.Name));
+            }
+        }
+
+        return OnlineResult<IReadOnlyList<(RemoteCollection, string)>>.Ok(result);
+    }
+
+    public async Task<OnlineResult<OnlineIcon>> GetIconAsync(string prefix, string name, CancellationToken ct)
+    {
+        if (!OnlineIconClient.IsValidName(prefix) || !OnlineIconClient.IsValidName(name))
+        {
+            return OnlineResult<OnlineIcon>.Fail(OnlineFailure.Invalid, "El nombre del icono no es válido.");
+        }
+
+        var collections = await GetCollectionsAsync(ct).ConfigureAwait(false);
+        if (collections.Value is not { } known)
+        {
+            return OnlineResult<OnlineIcon>.Fail(collections.Failure, collections.Error!);
+        }
+
+        if (known.FirstOrDefault(c => c.Prefix == prefix) is not { } collection)
+        {
+            return OnlineResult<OnlineIcon>.Fail(OnlineFailure.NotFound, "Esa colección no está entre las disponibles (licencia no permitida o con colores propios).");
+        }
+
+        if (Cached(prefix, name) is null)
+        {
+            var loaded = await EnsureAsync(prefix, [name], ct).ConfigureAwait(false);
+            if (loaded.Error is not null)
+            {
+                return OnlineResult<OnlineIcon>.Fail(loaded.Failure, loaded.Error);
+            }
+        }
+
+        if (Cached(prefix, name) is not { } icon)
+        {
+            return OnlineResult<OnlineIcon>.Fail(OnlineFailure.NotFound, "No existe ese icono en la colección.");
+        }
+
+        return icon.Unsupported
+            ? OnlineResult<OnlineIcon>.Fail(OnlineFailure.Unsupported, SvgIconRasterizer.NotSupported)
+            : OnlineResult<OnlineIcon>.Ok(new OnlineIcon(collection, name, icon));
+    }
+
+    private RemoteIcon? Cached(string prefix, string name)
+    {
+        lock (_icons)
+        {
+            return _icons.TryGetValue(prefix + ":" + name, out var entry) && clock.GetUtcNow() - entry.At < IconLifetime ? entry.Icon : null;
+        }
+    }
+
+    private async Task<OnlineResult<bool>> EnsureAsync(string prefix, IReadOnlyList<string> names, CancellationToken ct)
+    {
+        var missing = names.Where(n => Cached(prefix, n) is null).ToList();
+        if (missing.Count == 0)
+        {
+            return OnlineResult<bool>.Ok(true);
+        }
+
+        var fetched = await client.GetIconsAsync(prefix, missing, ct).ConfigureAwait(false);
+        if (fetched.Value is not { } icons)
+        {
+            return OnlineResult<bool>.Fail(fetched.Failure, fetched.Error!);
+        }
+
+        lock (_icons)
+        {
+            if (_icons.Count + icons.Count > MaxCachedIcons)
+            {
+                _icons.Clear();
+            }
+
+            foreach (var (name, icon) in icons)
+            {
+                _icons[prefix + ":" + name] = (clock.GetUtcNow(), icon);
+            }
+        }
+
+        return OnlineResult<bool>.Ok(true);
+    }
+}
