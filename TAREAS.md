@@ -28,7 +28,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T24 | Packs de iconos: importar los `.sdIconPack` y elegir iconos desde el editor | ren4-dev (Sonnet · medium) | T08 | integrada |
 | T26 | Iconos desde una fuente pública (Iconify): buscar, elegir y guardar como pack local | ren4-dev (Sonnet · medium) | T24 | integrada |
 | T13 | Aprobar al guardar desde el editor | ren4-dev (Sonnet · medium) | T11 | integrada |
-| T14 | Perillas y franja comunes a todas las páginas | ren4-dev (Sonnet · medium) | T05, T08 | en curso |
+| T14 | Perillas y franja comunes a todas las páginas | ren4-dev (Sonnet · medium) | T05, T08 | integrada |
 | T25 | Configurar en lenguaje natural: diseño en [docs/configurar-con-ia.md](docs/configurar-con-ia.md), fases T25a–d | Coordinador (Opus) | — | diseño, a acordar con el usuario |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
@@ -116,6 +116,11 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
   - `left`/`top` del icono y `rotate`/`hFlip`/`vFlip` propios se ignoran (aspecto, no seguridad); atributos desconocidos como `display="none"` se ignoran;
   - el handler de red de producción no se libera al cerrar el host;
   - para el usuario: probar la pestaña "En internet" del selector de iconos (aspecto, teclado y miniaturas) con conexión real. |
+| 2026-12-16 | T14 integrada en `develop` (`8a16541`): 1 942 tests, 1 932 pasan y 10 manuales omitidos, con T13 y T26 ya fusionadas. La revisión con Opus la aprobó sin bloqueantes. Antes de fusionar se corrigió que "Usar en todas las páginas" pisaba sin aviso una perilla común existente: ahora hay "Usar la común" y "Reemplazar la común con esta", con confirmación. El coordinador sumó un test de T13 con T14: una perilla común escrita en el editor se aprueba al guardar, y una importada no. Pendientes:
+  - `ActionTests.Sequence_runs_steps_in_order_and_waits_for_delays_on_the_clock` falla a veces con la máquina cargada (carrera entre el reloj falso y el temporizador de la espera); viene de antes de T14;
+  - detalles del editor: `IssueIndex` muestra rutas crudas como `/knobs/7`; "Ver en la réplica" de una común redefinida muestra la de la página;
+  - el importador solo sube controles que están en todas las páginas: el perfil de prueba con la página 2 sin perillas se arregla en el editor con "Usar en todas las páginas";
+  - para el usuario: ver en el editor los botones de controles comunes y la marca "común", y probar en el equipo una perilla común y el cambio de página que da la vuelta. |
 
 ---
 
