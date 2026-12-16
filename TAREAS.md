@@ -21,7 +21,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T07b | Importador de StreamDock: atajos y rejillas de otros equipos | Sonnet · medium | T07 | integrada |
 | T08 | `ReN4.Web`: editor Blazor | Sonnet · medium | T01, T06 | integrada |
 | T09 | App de macOS, inicio con sesión y documentación de uso | Sonnet · low | T05, T06, T08 | pendiente |
-| T10 | Verificar con el usuario: deslizamiento, suspensión, regreso a StreamDock, cambio de app activa, permisos de macOS e importación de StreamDock | Coordinador + usuario | T00 | en curso |
+| T10 | Verificar con el usuario: deslizamiento, suspensión, regreso a StreamDock, cambio de app activa, permisos de macOS e importación de StreamDock | Coordinador + usuario | T00 | integrada |
 | T11 | Pendientes antes de verificar: aprobar vía API, JSON legible, eventos sin equipo, registros, importar desde la CLI y captura en tests | ren4-dev (Sonnet · medium) | T05–T08 | integrada |
 | T12 | Errores de la prueba con el equipo: motivo en el registro, registro del motor, cierre con SIGHUP, permisos en `doctor`, `import --dry-run` y lista de perfiles sin equipo | ren4-dev (Sonnet · medium) | T11 | integrada |
 | T23 | Importador de StreamDock 2: solo perfiles del N4E, rejilla real, imágenes de StreamDock (`.mbg` y de fábrica), acciones del sistema y elegir qué importar | ren4-dev (Sonnet · **high**) | T07b | integrada |
@@ -105,6 +105,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
     - con `replace` pueden quedar assets huérfanos, y un fallo justo a mitad de un perfil puede mezclar assets;
     - la ventana sin bloqueo entre el respaldo y la escritura;
     - `ConcurrencyTests` del motor falla a veces con toda la solución en paralelo y pasa 5 de 5 solo: tiempos ajustados bajo carga. |
+| 2026-12-16 | T10 cerrada con el usuario. La importación real de StreamDock funciona: las teclas que trajo andan. Las dos que no andan son esperables: la perilla 2 es el brillo de la pantalla del Mac (T16), y el registro lo explica ("no se reconoce en esta versión"); la perilla 4 cambia de página en un perfil de una sola página. "Activar en el equipo" funciona. Tocar una zona sin acción propia hace lo de presionar su perilla: en volumen muestra el nivel y silencia. Queda para el final del plan: dormir y despertar el Mac. El usuario no tiene packs de iconos, y pide buscarlos y descargarlos desde una fuente pública (T26). Además fija un objetivo: configurar el equipo en lenguaje natural, sin aprender la herramienta (T25). |
 
 ---
 
@@ -494,12 +495,19 @@ La hace el coordinador junto al usuario, con el N4E y `ren4 run` desde Terminal.
 - Cambio de app activa: según el registro, el perfil "textedit" se activa al pasar a TextEdit y "verificacion" vuelve al salir.
 - La tecla de TextEdit trae al frente la ventana que ya estaba abierta, sin abrir otra instancia. Es la mitad de T17.
 
-**Falta:**
+**Verificado el 2026-12-16 (después de T23 y T24):**
 
-1. Importar la configuración real de StreamDock desde el editor y revisar a la vista tres o cuatro perfiles. No hace falta exportar nada desde StreamDock: reN4 lee su carpeta (`~/Library/Application Support/HotSpot/StreamDock/profiles`) sin modificarla.
-2. Toque de zona sin acción propia y botón "Activar en el equipo".
-3. El motivo de una acción fallida en `logs/ren4.log`.
-4. Suspensión: dormir el Mac y despertarlo; el equipo vuelve a dibujar y responde. El usuario la deja para más adelante.
+- Importar la configuración real de StreamDock desde el editor: las teclas importadas funcionan (captura, apps, multimedia y silencio) y las perillas de volumen y de brillo del N4E también.
+- El motivo de una acción que no se ejecuta llega a `logs/ren4.log`: la perilla 2 importada es `com.hotspot.streamdock.touchbar.screen.brightness` ("no se reconoce en esta versión", T16), y una tecla sin aprobar dice cómo aprobarla (T13).
+- Tocar una zona sin acción propia hace lo de presionar la perilla de abajo: en la de volumen muestra el nivel y silencia; en la del brillo del N4E no pasa nada porque esa perilla no tiene acción al presionar.
+- El botón "Activar en el equipo" funciona.
+- La perilla 4 importada cambia de página, pero el perfil tiene una sola página: no es un error. Lo cubre la opción de dar la vuelta de T14.
+
+**Queda para el final del plan:**
+
+- Suspensión: dormir el Mac y despertarlo; el equipo vuelve a dibujar y responde.
+- Confirmar el orden de las filas (`N4KeyRowsSwapped`) con un perfil que use las dos filas de forma reconocible.
+- Packs de iconos reales: el usuario no tiene. Se prueba con T26.
 
 ---
 
@@ -698,4 +706,7 @@ Salen de la prueba con el equipo. La idea es ir sumándolas de a una; cada una s
 - **T21 · Sonidos de Discord (investigar).** Teclas que reproducen sonidos de la soundboard de Discord, o una integración configurable parecida. Primero investigar qué permite Discord: soundboard, atajos de teclado propios, API para bots o RPC local, y los límites de sus términos. Después, proponer cómo configurarlo desde el editor. Solo investigación hasta que el usuario elija un camino.
 - **T22 · Capas por app: cambio parcial al abrir una app.** Hoy un perfil ligado a una app reemplaza todo. La idea es una capa que cambia solo algunas teclas y deja fijo el resto, por ejemplo la pantalla táctil y las perillas. Ejemplo con VS Code: búsqueda general, buscar archivo, nueva terminal y abrir Claude Code. Evaluar el modelo: un perfil base más capas por app que heredan lo que no definen. Se apoya en T14, que trae los controles comunes a nivel de perfil. Primero un diseño corto para acordar con el usuario.
 
-Orden propuesto: T23 y T24 (paridad con StreamDock, pedido del 2026-12-14) → cerrar T10 → T13 y T14 (arreglos chicos que se notan en el uso diario) → T15 y T16 → T17 → T20 → T18 → T19 → T22. T21 cuando haya tiempo para investigar. T09 (empaquetado) puede ir antes o después: lo decide el usuario.
+- **T25 · Configurar en lenguaje natural (pedido del usuario, 2026-12-16).** Es uno de los motivos del proyecto: configurar el equipo diciendo lo que se quiere ("en la perilla 2 el brillo del Mac, y una página para reuniones con silenciar el micrófono") en lugar de aprender el editor y hacer clic en todo, como pasa con StreamDock. Primero un diseño corto para acordar con el usuario. Caminos a evaluar: un servidor MCP local que expone la API de `ren4` (listar perfiles, leer y escribir con validación, buscar acciones e iconos, vista previa) para que Claude u otro asistente configure; y comandos de la CLI pensados para eso. Lo que se cree así sigue la regla de aprobación de las acciones sensibles (§8 y T13). Toca seguridad: revisor con Opus.
+- **T26 · Iconos desde una fuente pública.** El usuario no tiene packs. Buscar iconos en un catálogo público con licencias abiertas (por ejemplo Iconify, Lucide, Tabler o Material Symbols), elegir y descargar desde el editor, y guardarlos como un pack local con su licencia. Son solicitudes de red, así que hay que definir el host permitido, el tamaño máximo, sanear los SVG y registrar el origen. Encaja con T25: "ponele un icono de micrófono".
+
+Orden propuesto: T23 y T24 (paridad con StreamDock, pedido del 2026-12-14) → cerrar T10 (hecho el 2026-12-16) → T13 y T14 (arreglos chicos que se notan en el uso diario) → T15 y T16 → T17 → T20 → T18 → T19 → T22. T25 y T26: el usuario decide dónde entran; el diseño de T25 puede hacerse en paralelo. T21 cuando haya tiempo para investigar. T09 (empaquetado) puede ir antes o después: lo decide el usuario.
