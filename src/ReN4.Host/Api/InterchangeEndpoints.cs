@@ -29,6 +29,8 @@ internal static class InterchangeEndpoints
             await ExportAsync(context, services, ids, "reN4-perfiles").ConfigureAwait(false);
         });
 
+        app.MapPost("/api/import/json", (HttpContext context) => JsonImports.HandleAsync(context, services));
+
         app.MapPost("/api/import/ren4", async (HttpContext context) =>
         {
             if (await ApiHelpers.ReadBodyAsync(context, services.Options.MaxPackageBytes).ConfigureAwait(false) is not { } body)

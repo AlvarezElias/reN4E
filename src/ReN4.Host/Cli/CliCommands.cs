@@ -13,7 +13,7 @@ using ReN4.Storage;
 
 namespace ReN4.Host.Cli;
 
-internal static class CliCommands
+internal static partial class CliCommands
 {
     private sealed record Data(DataPaths Paths, Ren4Database Db, UserContext User);
 
@@ -136,6 +136,19 @@ internal static class CliCommands
             return Usage(context, "Indica la carpeta de un perfil o un profile.json: ren4 validate <carpeta|profile.json>");
         }
 
+        var json = args.Flag("json");
+        var problems = new List<CliIssue>();
+        int Missing(string message)
+        {
+            if (json)
+            {
+                problems.Add(new("", IssueCodes.FileNotFound, "error", message));
+                context.Out.WriteLine(JsonSerializer.Serialize(problems, CliJson.Default.ListCliIssue));
+            }
+            else context.Error.WriteLine(message);
+            return CliApp.ProblemsFound;
+        }
+
         var target = Path.GetFullPath(args.Positionals[0]);
         List<string> folders;
         if (File.Exists(target))
@@ -158,14 +171,12 @@ internal static class CliCommands
         }
         else
         {
-            context.Error.WriteLine($"No existe \"{args.Positionals[0]}\".");
-            return CliApp.ProblemsFound;
+            return Missing($"No existe \"{args.Positionals[0]}\".");
         }
 
         if (folders.Count == 0)
         {
-            context.Error.WriteLine($"No se encontró ningún {ProfileSchema.FileName} en \"{args.Positionals[0]}\".");
-            return CliApp.ProblemsFound;
+            return Missing($"No se encontró ningún {ProfileSchema.FileName} en \"{args.Positionals[0]}\".");
         }
 
         var failed = 0;
@@ -174,7 +185,9 @@ internal static class CliCommands
             var id = Path.GetFileName(folder);
             if (!ProfileValidator.IsValidId(id))
             {
-                context.Out.WriteLine($"{id}: la carpeta no es un id de perfil válido (minúsculas, números, guion y guion bajo).");
+                var message = $"{id}: la carpeta no es un id de perfil válido (minúsculas, números, guion y guion bajo).";
+                if (json) problems.Add(new("/id", IssueCodes.IdInvalid, "error", message));
+                else context.Out.WriteLine(message);
                 failed++;
                 continue;
             }
@@ -182,13 +195,22 @@ internal static class CliCommands
             var store = new ProfileStore(new DiskProfileFileStore(Path.GetDirectoryName(folder)!));
             var load = await store.LoadAsync(id, context.Shutdown).ConfigureAwait(false);
             var errors = load.Issues.Count(i => i.Severity == IssueSeverity.Error);
-            var warnings = load.Issues.Count - errors;
-            context.Out.WriteLine(errors > 0
-                ? $"{id}: {errors} error(es), {warnings} aviso(s)"
-                : warnings > 0 ? $"{id}: correcto, con {warnings} aviso(s)" : $"{id}: correcto");
-            foreach (var issue in load.Issues.OrderByDescending(i => i.Severity))
+            if (json)
             {
-                context.Out.WriteLine("  " + FormatIssue(issue));
+                problems.AddRange(load.Issues.Select(i => new CliIssue(i.Path, i.Code,
+                    i.Severity == IssueSeverity.Error ? "error" : "warning",
+                    folders.Count > 1 ? $"{id}: {i.Message}" : i.Message)));
+            }
+            else
+            {
+                var warnings = load.Issues.Count - errors;
+                context.Out.WriteLine(errors > 0
+                    ? $"{id}: {errors} error(es), {warnings} aviso(s)"
+                    : warnings > 0 ? $"{id}: correcto, con {warnings} aviso(s)" : $"{id}: correcto");
+                foreach (var issue in load.Issues.OrderByDescending(i => i.Severity))
+                {
+                    context.Out.WriteLine("  " + FormatIssue(issue));
+                }
             }
 
             if (errors > 0)
@@ -197,6 +219,7 @@ internal static class CliCommands
             }
         }
 
+        if (json) context.Out.WriteLine(JsonSerializer.Serialize(problems, CliJson.Default.ListCliIssue));
         return failed == 0 ? CliApp.Ok : CliApp.ProblemsFound;
     }
 
@@ -623,8 +646,8 @@ internal static class CliCommands
 
     public static async Task<int> ImportAsync(ParsedArgs args, CliContext context)
     {
-        const string usage = "Uso: ren4 import streamdock <carpeta> [--dry-run] [--all] [--replace] | ren4 import ren4 <archivo.ren4> [--dry-run]";
-        if (args.Positionals.Count != 2 || args.Positionals[0] is not ("streamdock" or "ren4"))
+        const string usage = "Uso: ren4 import streamdock <carpeta> [--dry-run] [--all] [--replace] | ren4 import ren4 <archivo.ren4> [--dry-run] | ren4 import json <archivo> [--replace] [--dry-run]";
+        if (args.Positionals.Count != 2 || args.Positionals[0] is not ("streamdock" or "ren4" or "json"))
         {
             return Usage(context, usage);
         }
@@ -646,8 +669,29 @@ internal static class CliCommands
             return CliApp.ProblemsFound;
         }
 
+        if (kind == "json" && args.Flag("all")) return Usage(context, "--all solo sirve con StreamDock.");
+        JsonImportRequest? request = null;
+        Data? local = null;
         string profilesDirectory;
         var importPaths = DataPaths.Resolve(context.GetEnvironmentVariable);
+        if (kind == "json")
+        {
+            try
+            {
+                if (new FileInfo(source).Length > HostOptions.DefaultMaxProfileBytes)
+                {
+                    context.Error.WriteLine("La respuesta supera el máximo de 2 MiB.");
+                    return CliApp.ProblemsFound;
+                }
+                request = new(await File.ReadAllTextAsync(source, context.Shutdown).ConfigureAwait(false), args.Flag("replace"), dryRun);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                context.Error.WriteLine("No se pudo leer el archivo de la respuesta.");
+                return CliApp.ProblemsFound;
+            }
+            if (await TryRemoteJsonAsync(importPaths, args, context, request).ConfigureAwait(false) is { } remote) return remote;
+        }
         if (dryRun && !File.Exists(importPaths.DatabaseFile))
         {
             // A simulation must leave REN4_HOME as it found it: with no database yet there is nothing to open, and a
@@ -676,12 +720,20 @@ internal static class CliCommands
                 return exit;
             }
 
+            local = data;
             profilesDirectory = data.User.ProfilesDirectory;
         }
 
         // A dry run reads the real folder (so ids that would collide are reported) but keeps what it "writes" in memory.
         IProfileFileStore real = new DiskProfileFileStore(profilesDirectory);
         IProfileFileStore store = dryRun ? new DryRunFileStore(real) : real;
+
+        if (request is not null)
+        {
+            var response = await JsonImports.RunAsync(request, store, dryRun ? null : local?.Db,
+                local?.User.UserId ?? UserId.Owner, context.Clock.GetUtcNow(), context.Shutdown).ConfigureAwait(false);
+            return ReportJson(response, dryRun, context);
+        }
 
         bool success;
         int sensitive;

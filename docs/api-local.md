@@ -76,7 +76,7 @@ Con el parámetro, tras guardar con éxito (un 409 o un 422 no aprueban nada) se
 Límites conocidos:
 
 - El historial guarda las últimas 50 versiones. Una acción pendiente que se retiene en deshacer a lo largo de más de 50 guardados y se vuelve a poner sí se aprueba.
-- Importar y editar a mano no agregan entradas al historial; la versión externa entra como `file` recién cuando el editor guarda encima. El editor vacía su portapapeles cada vez que recarga el archivo, para que una acción copiada de una versión que nunca llegó al historial no se apruebe al pegarla.
+- Salvo al reemplazar con `/api/import/json`, importar y editar a mano no agregan entradas al historial; la versión externa entra como `file` recién cuando el editor guarda encima. El editor vacía su portapapeles cada vez que recarga el archivo, para que una acción copiada de una versión que nunca llegó al historial no se apruebe al pegarla.
 - Editar una acción pendiente en el editor la aprueba con el texto nuevo. En una secuencia, cualquier cambio (también reordenar pasos) aprueba la secuencia entera con sus pasos; el aviso del editor lista lo aprobado.
 
 En `POST` no hay versión anterior: se aprueban todas las aprobables. Las de tipo desconocido nunca. Si la versión anterior no se puede leer, no se aprueba nada. Importar, duplicar, restaurar del historial, `ren4 import` y los archivos editados a mano nunca aprueban: esos endpoints ignoran el parámetro.
@@ -152,11 +152,20 @@ Cada guardado agrega una entrada con `source: "editor"`. Antes de reemplazar un 
 |---|---|
 | `GET /api/profiles/{id}/export` | Descarga el perfil como `<id>.ren4` (ZIP; `Content-Disposition: attachment`). No incluye aprobaciones ni historial. |
 | `GET /api/export` | Todos los perfiles del usuario activo en un solo `.ren4`. |
+| `POST /api/import/json` | Cuerpo `{ text, replace?, dryRun? }`. Los dos indicadores valen `false` por defecto. Acepta hasta 2 MiB de texto UTF-8 (`MaxProfileBytes`, **413** si se supera). Devuelve **200** con `{ success, profiles, error?, backup? }`. |
 | `POST /api/import/ren4` | Cuerpo: los bytes del `.ren4` (hasta `MaxPackageBytes`). Si un perfil ya existe se importa con otro id (`id-2`…); un `.ren4` nunca reemplaza nada. Devuelve **200** con `ImportResponse`: `{ success, profiles: [{ id, name, renamed }], messages: [{ severity, code, text, location }], sensitiveActions }`. Si el paquete es inválido, `success` es `false` y los motivos van en `messages`. |
 | `POST /api/import/streamdock/analyze` | Cuerpo `{ path }` (ruta absoluta de este Mac; admite `~/`). **No escribe nada.** Devuelve **200** con `{ success, candidates, messages }`. Cada candidato: `{ sourceId, name, deviceType, deviceName, isN4Family, pages, keys, knobs, apps, assignedToN4E }`. `deviceType` es el `DeviceUUID` del manifiesto (el **tipo** de equipo, sin espacios sobrantes); `isN4Family` es cierto para `MBox-N4E`, `MBox-N4`, `N4ProE` y `N4Pro` (misma rejilla); `connected` es cierto si el tipo es de un equipo que el usuario conectó a StreamDock (los `DeviceUUID` de las secciones `...DeviceConfig` de `config/StreamDockConfig.plist`; si no se puede leer, `MBox-N4E`/`MBox-N4`, y `MBox-N4` cuenta como N4E): esos son los que se importan por defecto, y los N4 Pro que no lo son quedan como compatibles; `assignedToN4E` marca el perfil que StreamDock tiene asignado al N4E (sale de `config/StreamDockConfig.plist`; si no está, ninguno). Primero van los conectados. El número de serie nunca se lee. Sin perfiles: `success: false` y `streamdock.not-found` en `messages`. |
 | `POST /api/import/streamdock` | Cuerpo `{ path, reflow?, profiles?, replace? }`. `path` es una ruta absoluta de este Mac (admite `~/`) a la carpeta de perfiles de StreamDock o a un perfil. Los originales no se tocan. `profiles` es la lista de `sourceId` a importar (los del análisis); **sin lista solo se importan los perfiles del equipo conectado (`connected`)** y el resto se omite con un único mensaje (`streamdock.omitted`) agrupado por equipo. `reflow` (por defecto `true`) solo afecta a los perfiles de otros equipos. Con `replace: true`, si ya existe un perfil con el id que tocaría, se **reemplaza** en lugar de crear `id-2`: antes se guarda un `.ren4` de esos perfiles en `backups/importacion-<fecha y hora>.ren4` (permisos `0600`) y, si el respaldo falla, no se escribe nada. Si la conversión de un perfil falla, el perfil existente no se toca. Los avisos de la respuesta son como mucho 500 (los errores nunca se recortan; una línea final `import.messages-omitted` dice cuántos se dejaron fuera). Si la escritura falla a mitad, `success` es `false`, `profiles` lista solo los que sí se escribieron (y se recargan) y el mensaje apunta al respaldo. Devuelve `ImportResponse` y además `actions` (conteos), `actionDetails` (solo las que no se convirtieron limpiamente, hasta 2000; las no soportadas pueden traer `group`, por ejemplo "Integración no soportada: OBS") y `backup` (ruta relativa a la carpeta de datos) cuando hubo reemplazos. Cada perfil importado trae `replaced` y sus propios conteos en `actions`. |
 
 Las acciones sensibles importadas llegan **sin aprobar**.
+
+#### Revisar e importar JSON
+
+`text` admite un perfil, una lista o `{ "profiles": [...] }`, incluso en un bloque Markdown rodeado de texto. El límite es de 50 perfiles por respuesta. Cada elemento de `profiles` en la respuesta incluye `id`, `name`, `exists`, el perfil normalizado si se pudo leer (`profile`), `issues`, `pending` (ruta y resumen de cada acción pendiente) y los conteos `keys`, `knobs` y `zones`. Los controles comunes cuentan una sola vez.
+
+Con `dryRun: true` se revisa el lote sin guardar, respaldar ni recargar. Un id existente requiere `replace: true`, incluso al revisar. Si hay errores de validación en cualquier perfil, el lote entero queda sin guardar. Un tipo de acción desconocido bloquea la importación. Los campos desconocidos generan avisos.
+
+Al reemplazar, primero se crea un paquete `.ren4` en `backups/`. Si falla el respaldo se cancela la importación. El historial guarda la versión anterior como `file`. Cada escritura es atómica por perfil y el motor recarga cada perfil guardado. Si falla la escritura a mitad del lote, el mensaje indica cuáles se guardaron. La importación no concede aprobaciones. Las aprobaciones previas del usuario para acciones idénticas se conservan.
 
 ### Imágenes
 
@@ -244,7 +253,10 @@ El host no depende del motor: recibe un `IDeckRuntime` en `HostOptions.RuntimeFa
 
 ```text
 ren4 run [--user id] [--port n] [--no-browser] [--offline]
-ren4 validate <carpeta|profile.json>
+ren4 guide
+ren4 actions [--json]
+ren4 validate <carpeta|profile.json> [--json]
+ren4 import json <archivo> [--replace] [--dry-run]
 ren4 doctor [--port n]
 ren4 approve <perfil> [--list | --all | --path <puntero>]
 ren4 open
@@ -261,12 +273,18 @@ Si `ren4 run` está en marcha (`run/host.json` existe y su PID vive), `ren4 appr
 
 Sin el host en marcha escribe directo en la base, y el motor lee las aprobaciones cuando arranque. `--list`, `--all` y `--path` dan los mismos mensajes y códigos de salida por los dos caminos. Si indicas con `--user` a un usuario distinto del que sirve el host, también se escribe directo en la base: no afecta al perfil que está en pantalla. Al terminar cierra su sesión con `DELETE /api/session`. Si el host no responde o rechaza el secreto, sale con 2 sin tocar la base y sugiere cerrar `ren4 run` o borrar `run/host.json` (por ejemplo, si ese archivo es viejo y su PID lo reutilizó otro programa). Un `host.json` con un puerto fuera de 1–65535 se trata como si no hubiera host. Si `--all` falla a mitad de camino, el mensaje lista las acciones que sí quedaron aprobadas.
 
+### Configuración con IA
+
+`ren4 guide` imprime la [guía generada](guia-para-ia.md). `ren4 actions --json` entrega el catálogo. `ren4 validate --json` devuelve una lista de problemas con `path`, `code`, `severity` y `message`. Sale con 2 si hay errores de validación.
+
 ### `ren4 import`
 
+- `ren4 import json <archivo> [--dry-run] [--replace]` usa la API si el host está en marcha para el mismo usuario. En otro caso importa directamente. Conserva los ids y rechaza colisiones salvo con `--replace`.
+
 - `ren4 import streamdock <carpeta>` convierte los perfiles `.sdProfile` de esa carpeta con el mismo importador que `POST /api/import/streamdock`. **Por defecto importa solo los perfiles del equipo que conectaste a StreamDock** (normalmente el N4E; los N4 Pro de fábrica se ofrecen como compatibles pero no se importan) y avisa en una línea de cuántos de otros equipos omitió; `--all` importa todos. Muestra el informe resumido (perfiles, conteos de acciones, acciones no soportadas por tipo o integración y avisos, con los repetidos agrupados). El origen nunca se modifica.
-- `--replace` (solo con `streamdock`): si ya existe un perfil con el id que tocaría, lo reemplaza en lugar de crear `id-2`. Antes guarda un `.ren4` de esos perfiles en `backups/importacion-<fecha y hora>.ren4` (permisos `0600`) y muestra su ruta; si el respaldo falla, no escribe nada.
+- `--replace` (con `streamdock` y `json`): si ya existe un perfil con el id que tocaría, lo reemplaza en lugar de crear `id-2`. Antes guarda un `.ren4` de esos perfiles en `backups/importacion-<fecha y hora>.ren4` (permisos `0600`) y muestra su ruta; si el respaldo falla, no escribe nada.
 - `ren4 import ren4 <archivo.ren4>` importa un paquete exportado por reN4 (mismo importador que `POST /api/import/ren4`).
-- Importa en la carpeta de perfiles del usuario (`--user` para otro). Si un id ya existe se usa otro (`id-2`…): solo `--replace` reemplaza, y con respaldo. Las acciones sensibles llegan sin aprobar; `ren4 approve` las revisa.
+- Importa en la carpeta de perfiles del usuario (`--user` para otro). Con paquetes y StreamDock, si un id ya existe se usa otro (`id-2`…): solo `--replace` reemplaza, y con respaldo. Las acciones sensibles llegan sin aprobar; `ren4 approve` las revisa.
 - `--dry-run` hace todo el trabajo y muestra el mismo informe (con `streamdock`, antes lista cada perfil de la carpeta con su equipo y si se importaría o se omitiría; con `--replace` no escribe ni el respaldo), pero no escribe nada en `REN4_HOME` cuando todavía no existe `ren4.db`: entonces no lo crea ni abre, y una carpeta de perfiles que no existe cuenta como vacía (solo existe `owner`; otro `--user` sale con 1, igual que la importación real). Con una base existente puede abrirla.
 - Código de salida **0** si todo se convirtió; **1** por uso incorrecto o usuario desconocido; **2** si el origen no existe o no es válido, o si hubo errores o acciones no soportadas (en ese caso los perfiles igualmente se importan, salvo con `--dry-run`).
 

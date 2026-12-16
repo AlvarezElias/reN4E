@@ -127,6 +127,8 @@ public sealed record RunInfo(int Port, int Pid, string Secret, DateTimeOffset St
 [JsonSerializable(typeof(BrightnessRequest))]
 [JsonSerializable(typeof(TestActionRequest))]
 [JsonSerializable(typeof(DuplicateRequest))]
+[JsonSerializable(typeof(JsonImportRequest))]
+[JsonSerializable(typeof(JsonImportResponse))]
 [JsonSerializable(typeof(StreamDockImportRequest))]
 [JsonSerializable(typeof(ImportResponse))]
 [JsonSerializable(typeof(StreamDockAnalyzeRequest))]

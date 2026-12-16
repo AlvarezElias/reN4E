@@ -110,6 +110,11 @@ internal static class SecurityMiddleware
     private static long BodyLimit(HttpContext context, HostOptions options)
     {
         var path = context.Request.Path;
+        if (path.StartsWithSegments("/api/import/json"))
+        {
+            return JsonImports.BodyLimit(options);
+        }
+
         if (path.StartsWithSegments("/api/import/ren4"))
         {
             return options.MaxPackageBytes;
