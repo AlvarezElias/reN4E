@@ -118,11 +118,17 @@
                          Options="@(Ctx.State.Profile.Pages.Select(p => (p.Id, p.Name ?? p.Id)).ToList())"
                          ValueChanged="@(v => Set(a with { Page = v }, "page"))" />
             break;
-        case PageNextAction:
-            <p class="help">Avanza a la página siguiente y, desde la última, vuelve a la primera.</p>
+        case PageNextAction a:
+            <p class="help">Avanza a la página siguiente. Con una sola página no hace nada.</p>
+            <CheckField Label="Dar la vuelta" Value="@(a.Wrap != false)"
+                        Help="Desde la última página, vuelve a la primera."
+                        ValueChanged="@(v => Set(a with { Wrap = v ? null : false }, "wrap"))" />
             break;
-        case PagePreviousAction:
-            <p class="help">Retrocede a la página anterior y, desde la primera, salta a la última.</p>
+        case PagePreviousAction a:
+            <p class="help">Retrocede a la página anterior. Con una sola página no hace nada.</p>
+            <CheckField Label="Dar la vuelta" Value="@(a.Wrap != false)"
+                        Help="Desde la primera página, salta a la última."
+                        ValueChanged="@(v => Set(a with { Wrap = v ? null : false }, "wrap"))" />
             break;
         case ProfileNextAction:
             <p class="help">Activa el perfil siguiente, en el orden de sus ids. Después del último vuelve al primero.</p>

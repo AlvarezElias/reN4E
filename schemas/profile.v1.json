@@ -28,6 +28,16 @@
       "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
       "additionalProperties": { "type": "string" }
     },
+    "knobs": {
+      "type": "object",
+      "description": "Perillas comunes a todas las páginas, del \"1\" al \"4\". Una página reemplaza una perilla entera si define la del mismo número; con {} la deja vacía a propósito.",
+      "propertyNames": { "pattern": "^[1-4]$" },
+      "additionalProperties": { "$ref": "#/$defs/knob" }
+    },
+    "strip": {
+      "description": "Franja común a todas las páginas. Cada zona y cada deslizamiento se hereda por separado; una página reemplaza una zona definiendo la del mismo número.",
+      "$ref": "#/$defs/strip"
+    },
     "pages": {
       "type": "array",
       "minItems": 1,
@@ -312,16 +322,22 @@
     },
     "action-page.next": {
       "type": "object",
-      "description": "Va a la página siguiente.",
+      "description": "Va a la página siguiente. Con una sola página no hace nada.",
       "required": ["type"],
-      "properties": { "type": { "const": "page.next" } },
+      "properties": {
+        "type": { "const": "page.next" },
+        "wrap": { "type": "boolean", "default": true, "description": "En la última página vuelve a la primera. Con false se queda en la última." }
+      },
       "additionalProperties": false
     },
     "action-page.previous": {
       "type": "object",
-      "description": "Va a la página anterior.",
+      "description": "Va a la página anterior. Con una sola página no hace nada.",
       "required": ["type"],
-      "properties": { "type": { "const": "page.previous" } },
+      "properties": {
+        "type": { "const": "page.previous" },
+        "wrap": { "type": "boolean", "default": true, "description": "En la primera página salta a la última. Con false se queda en la primera." }
+      },
       "additionalProperties": false
     },
     "action-profile.switch": {

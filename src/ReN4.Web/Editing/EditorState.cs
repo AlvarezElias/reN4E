@@ -190,6 +190,14 @@ public sealed class EditorState
     public bool Reveal(string pointer)
     {
         var location = PointerLocation.Parse(pointer);
+        if (location is { IsCommon: true, Control: { } common })
+        {
+            // Shared controls show on every page: stay on the current one.
+            Selected = common;
+            Changed?.Invoke();
+            return true;
+        }
+
         if (location.PageIndex is not { } page || page >= Profile.Pages.Count) return false;
         PageIndex = page;
         Selected = location.Control;

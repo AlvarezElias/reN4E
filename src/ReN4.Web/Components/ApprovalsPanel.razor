@@ -30,7 +30,7 @@
                 <div class="approval-head">
                     <div>
                         <strong>@location</strong>
-                        <span class="muted">· página "@item.PageId"</span>
+                        <span class="muted">· @(item.PageId.Length == 0 ? "común a todas las páginas" : $"página \"{item.PageId}\"")</span>
                     </div>
                     @if (item.Approved)
                     {
