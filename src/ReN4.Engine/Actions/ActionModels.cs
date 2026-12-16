@@ -48,7 +48,7 @@ internal interface IEngineOps
     Task<RuntimeCommandResult> GotoPageAsync(string pageId, CancellationToken cancellationToken);
 
     /// <summary>Moves by <paramref name="delta"/> pages, wrapping around at both ends.</summary>
-    Task<RuntimeCommandResult> MovePageAsync(int delta, CancellationToken cancellationToken);
+    Task<RuntimeCommandResult> MovePageAsync(int delta, bool wrap, CancellationToken cancellationToken);
 
     Task<RuntimeCommandResult> SwitchProfileAsync(string profileId, CancellationToken cancellationToken);
 

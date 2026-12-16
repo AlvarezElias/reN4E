@@ -185,6 +185,11 @@ public sealed class ProfileStore(IProfileFileStore files, ProfileMigrator? migra
 
     private static IEnumerable<string> CollectAssets(Profile profile)
     {
+        foreach (var knob in profile.Knobs.OrEmpty().Select(kv => kv.Value))
+        {
+            if (knob.Icon?.File is { } f) yield return f;
+        }
+
         foreach (var page in profile.Pages)
         {
             foreach (var key in page.Keys.OrEmpty().Select(kv => kv.Value))

@@ -369,26 +369,31 @@ public sealed partial class DeckEngine
                 }
             }
 
-            foreach (var knob in page.Knobs?.Values ?? [])
-            {
-                foreach (var action in new[] { knob.OnRotateLeft, knob.OnRotateRight, knob.OnPress })
-                {
-                    if (action is not null) yield return action;
-                }
-            }
+            foreach (var action in ControlActions(page.Knobs, page.Strip)) yield return action;
+        }
 
-            if (page.Strip is { } strip)
-            {
-                foreach (var zone in strip.Zones?.Values ?? [])
-                {
-                    if (zone.OnTap is not null) yield return zone.OnTap;
-                }
+        foreach (var action in ControlActions(profile.Knobs, profile.Strip)) yield return action;
+    }
 
-                foreach (var action in new[] { strip.OnSwipeLeft, strip.OnSwipeRight })
-                {
-                    if (action is not null) yield return action;
-                }
+    private static IEnumerable<ProfileAction> ControlActions(IReadOnlyDictionary<string, KnobSpec>? knobs, StripSpec? strip)
+    {
+        foreach (var knob in knobs?.Values ?? [])
+        {
+            foreach (var action in new[] { knob.OnRotateLeft, knob.OnRotateRight, knob.OnPress })
+            {
+                if (action is not null) yield return action;
             }
+        }
+
+        if (strip is null) yield break;
+        foreach (var zone in strip.Zones?.Values ?? [])
+        {
+            if (zone.OnTap is not null) yield return zone.OnTap;
+        }
+
+        foreach (var action in new[] { strip.OnSwipeLeft, strip.OnSwipeRight })
+        {
+            if (action is not null) yield return action;
         }
     }
 
