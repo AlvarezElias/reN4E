@@ -25,6 +25,12 @@ public sealed record SaveResponse(
 
 public sealed record ApprovedAction(string Path, string Summary);
 
+public sealed record JsonImportRequest(string Text, bool Replace, bool DryRun);
+public sealed record JsonImportResponse(bool Success, IReadOnlyList<JsonPreview> Profiles, string? Error, string? Backup);
+public sealed record JsonPreview(
+    string Id, string Name, bool Exists, JsonElement? Profile, IReadOnlyList<ValidationIssue> Issues,
+    IReadOnlyList<ApprovedAction> Pending, int Keys, int Knobs, int Zones);
+
 public sealed record DeleteResponse(string Backup);
 
 public sealed record HistoryItem(long Id, string Revision, string Source, DateTimeOffset CreatedAt);
@@ -118,5 +124,7 @@ public sealed record StreamDockAnalyzeRequest(string Path);
 [JsonSerializable(typeof(RuntimeStatus))]
 [JsonSerializable(typeof(RuntimeCommandResult))]
 [JsonSerializable(typeof(IReadOnlyList<ProfileSummary>))]
+[JsonSerializable(typeof(JsonImportRequest))]
+[JsonSerializable(typeof(JsonImportResponse))]
 [JsonSerializable(typeof(ValidationIssue))]
 public sealed partial class WebJsonContext : JsonSerializerContext;

@@ -8,6 +8,7 @@
 <div class="page-head">
     <h1>Perfiles</h1>
     <div class="row">
+        <AssistantDialog />
         <button class="btn primary" @onclick="() => _dialog = Dialog.New">Nuevo perfil</button>
         <button class="btn" @onclick="() => _dialog = Dialog.Import">Importar…</button>
         @if (App.Profiles.Count > 0)

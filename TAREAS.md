@@ -30,8 +30,8 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T13 | Aprobar al guardar desde el editor | ren4-dev (Sonnet · medium) | T11 | integrada |
 | T14 | Perillas y franja comunes a todas las páginas | ren4-dev (Sonnet · medium) | T05, T08 | integrada |
 | T25 | Configurar en lenguaje natural: diseño en [docs/configurar-con-ia.md](docs/configurar-con-ia.md), fases T25a–d | Coordinador (Opus) | — | diseño acordado |
-| T25a | Configurar con IA desde cualquier chat: catálogo, guía, «Pegar JSON» y CLI | ren4-dev (Sonnet · medium) | T13, T14 | en curso |
-| T15+T16 | Indicador de macOS para el volumen y brillo de la pantalla del Mac | ren4-dev (Sonnet · medium) | T05 | en curso |
+| T25a | Configurar con IA desde cualquier chat: catálogo, guía, «Pegar JSON» y CLI | ren4-dev (Sonnet · medium) | T13, T14 | integrada |
+| T15+T16 | Indicador de macOS para el volumen y brillo de la pantalla del Mac | ren4-dev (Sonnet · medium) | T05 | integrada |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -124,6 +124,8 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
   - el importador solo sube controles que están en todas las páginas: el perfil de prueba con la página 2 sin perillas se arregla en el editor con "Usar en todas las páginas";
   - para el usuario: ver en el editor los botones de controles comunes y la marca "común", y probar en el equipo una perilla común y el cambio de página que da la vuelta. |
 | 2026-12-16 | Lanzadas T25a y T15+T16 en paralelo (ren4-dev con Sonnet · medium). T15 y T16 van juntas porque comparten las teclas de sistema de `MediaKeys`. |
+| 2026-12-16 | T15+T16 integradas (`028a8bf`, `4d439c2`, `d3b5222`). Se rechaza el paso de brillo cero y se evita invertir el silencio si el estado es desconocido. Pendiente en el Mac y el N4E reales — probar indicador de volumen y silencio, brillo y nivel en la zona, y reimportar la perilla de brillo de StreamDock. |
+| 2026-12-16 | T25a integrada. Catálogo de 22 acciones, [guía](docs/guia-para-ia.md), editor, API y CLI. Compilación sin advertencias. De 2 048 pruebas, 2 036 pasan y 12 manuales se omiten. En Chrome con datos temporales y `--offline` se verificaron el diálogo, los errores, la réplica, el guardado y el reemplazo con respaldo. Se simuló el portapapeles. Siguen T17, T20 y T18. |
 
 ---
 

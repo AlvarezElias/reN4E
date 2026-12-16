@@ -2,28 +2,28 @@
 @inject AppState App
 
 @{
-    var page = Ctx.State.CurrentPage;
-    var pageIndex = Ctx.State.PageIndex;
-    var profile = Ctx.State.Profile;
+    var page = State.CurrentPage;
+    var pageIndex = State.PageIndex;
+    var profile = State.Profile;
 }
 
-<div class="deck" role="group" aria-label="Réplica del N4E. Elige una tecla, zona o perilla para editarla.">
+<div class="deck" role="group" aria-label="@(Preview is null ? "Réplica del N4E. Elige una tecla, zona o perilla para editarla." : "Vista previa del N4E")">
     <div class="deck-keys">
         @foreach (var control in ControlRef.AllKeys())
         {
             var spec = page?.Keys?.GetValueOrDefault(control.Id);
             var preview = KeyPreview.ForKey(spec);
             var path = IssueIndex.ControlPointer(pageIndex, control);
-            var errors = Ctx.State.Issues.HasErrorsWithin(path);
-            var warnings = !errors && Ctx.State.Issues.HasWarningsWithin(path);
+            var errors = State.Issues.HasErrorsWithin(path);
+            var warnings = !errors && State.Issues.HasWarningsWithin(path);
             var pending = IsPending(control);
-            var selected = Ctx.State.Selected == control;
-            <button type="button"
-                    class="tile key @(selected ? "selected" : "") @(Ctx.IsLit(control) ? "lit" : "") @(dragOver == control.Id ? "drop" : "")"
+            var selected = State.Selected == control;
+            <button disabled="@(Preview is not null)" type="button"
+                    class="tile key @(selected ? "selected" : "") @(IsLit(control) ? "lit" : "") @(dragOver == control.Id ? "drop" : "")"
                     aria-pressed="@(selected ? "true" : "false")"
                     aria-label="@KeyLabel(control, spec, errors, pending)"
-                    draggable="true"
-                    @onclick="() => Ctx.State.Select(control)"
+                    draggable="@(Preview is null ? "true" : "false")"
+                    @onclick="() => State.Select(control)"
                     @ondragstart="() => dragging = control.Id"
                     @ondragend="() => { dragging = null; dragOver = null; }"
                     @ondragover="() => dragOver = control.Id"
@@ -47,11 +47,11 @@
             var errors = HasErrors(control);
             var pending = IsPending(control);
             var common = EffectiveControls.IsCommon(profile, pageIndex, control) || EffectiveControls.IsCommon(profile, pageIndex, ControlRef.Knob(n));
-            var selected = Ctx.State.Selected == control;
-            <button type="button" class="tile zone @(selected ? "selected" : "") @(Ctx.IsLit(control) ? "lit" : "")"
+            var selected = State.Selected == control;
+            <button disabled="@(Preview is not null)" type="button" class="tile zone @(selected ? "selected" : "") @(IsLit(control) ? "lit" : "")"
                     aria-pressed="@(selected ? "true" : "false")"
                     aria-label="@($"Zona {n} de la franja táctil{(knob?.Title is { } t ? $", muestra {t}" : "")}{(common ? ". Común a todas las páginas" : "")}{(errors ? ". Tiene errores" : "")}")"
-                    @onclick="() => Ctx.State.Select(control)" @key="control.Id">
+                    @onclick="() => State.Select(control)" @key="control.Id">
                 <TileSvg Preview="preview" IconUrl="@IconOf(knob?.Icon)" />
                 <span class="tile-id">@n</span>
                 @if (common)
@@ -71,12 +71,12 @@
             var errors = HasErrors(control);
             var pending = IsPending(control);
             var common = EffectiveControls.IsCommon(profile, pageIndex, control);
-            var selected = Ctx.State.Selected == control;
+            var selected = State.Selected == control;
             var configured = knob is not null && !ProfileOps.KnobIsEmpty(knob);
-            <button type="button" class="knob @(selected ? "selected" : "") @(Ctx.IsLit(control) ? "lit" : "") @(configured ? "configured" : "")"
+            <button disabled="@(Preview is not null)" type="button" class="knob @(selected ? "selected" : "") @(IsLit(control) ? "lit" : "") @(configured ? "configured" : "")"
                     aria-pressed="@(selected ? "true" : "false")"
                     aria-label="@($"Perilla {n}{(knob?.Title is { } t ? $", {t}" : "")}{(common ? ". Común a todas las páginas" : "")}{(errors ? ". Tiene errores" : "")}{(pending ? ". Requiere aprobación" : "")}")"
-                    @onclick="() => Ctx.State.Select(control)" @key="control.Id">
+                    @onclick="() => State.Select(control)" @key="control.Id">
                 <span class="knob-cap" aria-hidden="true">@n</span>
                 @if (common)
                 {
@@ -87,15 +87,20 @@
         }
     </div>
 
-    <button type="button" class="strip-swipe @(Ctx.State.Selected == ControlRef.Strip ? "selected" : "") @(Ctx.IsLit(ControlRef.Strip) ? "lit" : "")"
-            aria-pressed="@(Ctx.State.Selected == ControlRef.Strip ? "true" : "false")"
-            @onclick="() => Ctx.State.Select(ControlRef.Strip)">
+    <button disabled="@(Preview is not null)" type="button" class="strip-swipe @(State.Selected == ControlRef.Strip ? "selected" : "") @(IsLit(ControlRef.Strip) ? "lit" : "")"
+            aria-pressed="@(State.Selected == ControlRef.Strip ? "true" : "false")"
+            @onclick="() => State.Select(ControlRef.Strip)">
         ↔ Deslizamiento de la franja@(EffectiveControls.IsCommon(profile, pageIndex, ControlRef.Strip) ? " (común)" : "")
         <TileBadges Errors="HasErrors(ControlRef.Strip)" Warnings="false" Pending="IsPending(ControlRef.Strip)" />
     </button>
 </div>
 
 @code {
+    [Parameter] public EditorState? Preview { get; set; }
+    [Parameter] public IReadOnlyList<ApprovedAction> Pending { get; set; } = [];
+    private EditorState State => Preview ?? Ctx.State;
+    private bool IsLit(ControlRef control) => Preview is null && Ctx.IsLit(control);
+
     private string? dragging;
     private string? dragOver;
 
@@ -104,30 +109,38 @@
     // A control the page does not define comes from the profile, and so do its issues and approvals.
     private bool HasErrors(ControlRef control)
     {
-        var index = Ctx.State.PageIndex;
-        var profile = Ctx.State.Profile;
-        return Ctx.State.Issues.HasErrorsWithin(IssueIndex.ControlPointer(index, control))
-            || EffectiveControls.IsCommon(profile, index, control) && Ctx.State.Issues.HasErrorsWithin(IssueIndex.ControlPointer(ActionPointer.CommonIndex, control));
+        var index = State.PageIndex;
+        var profile = State.Profile;
+        return State.Issues.HasErrorsWithin(IssueIndex.ControlPointer(index, control))
+            || EffectiveControls.IsCommon(profile, index, control) && State.Issues.HasErrorsWithin(IssueIndex.ControlPointer(ActionPointer.CommonIndex, control));
     }
 
     private bool IsPending(ControlRef control)
     {
-        var page = Ctx.State.CurrentPage;
-        var common = EffectiveControls.IsCommon(Ctx.State.Profile, Ctx.State.PageIndex, control);
+        var page = State.CurrentPage;
+        var common = EffectiveControls.IsCommon(State.Profile, State.PageIndex, control);
+        if (Preview is not null)
+        {
+            var prefix = IssueIndex.ControlPointer(common ? ActionPointer.CommonIndex : State.PageIndex, control) + "/";
+            return Pending.Any(action => action.Path.StartsWith(prefix, StringComparison.Ordinal));
+        }
+
         return Ctx.Session.Approvals.Any(a => !a.Approved && a.Approvable && a.Control == control.Path
             && (a.PageId == page?.Id || common && a.PageId == ""));
     }
 
-    private string? IconOf(IconSpec? icon) => icon?.File is { Length: > 0 } file && ProfileValidator.IsSafeRelativePath(file) ? Ctx.AssetUrl(file) : null;
+    private string? IconOf(IconSpec? icon) => icon?.File is { Length: > 0 } file && ProfileValidator.IsSafeRelativePath(file) && ProfileValidator.IsValidId(State.Profile.Id)
+        ? Preview is null ? Ctx.AssetUrl(file) : ApiClient.AssetUrl(State.Profile.Id, file)
+        : null;
 
     private void Drop(string target)
     {
         var source = dragging;
         dragging = null;
         dragOver = null;
-        if (source is null || source == target) return;
-        Ctx.Edit(p => ProfileOps.SwapKeys(p, Ctx.State.PageIndex, source, target));
-        Ctx.State.Select(new ControlRef(ControlKind.Key, target));
+        if (Preview is not null || source is null || source == target) return;
+        Ctx.Edit(p => ProfileOps.SwapKeys(p, State.PageIndex, source, target));
+        State.Select(new ControlRef(ControlKind.Key, target));
     }
 
     private static string KeyLabel(ControlRef control, KeySpec? spec, bool errors, bool pending)

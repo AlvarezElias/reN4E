@@ -1,6 +1,6 @@
 # Configurar reN4 con un asistente de IA (diseño de T25)
 
-**Estado:** propuesta para acordar con el usuario (2026-12-16).
+**Estado:** T25a implementada (2026-12-16). La [guía generada](guia-para-ia.md) describe el formato disponible. T25b, T25c y T25d siguen pendientes.
 
 ## Objetivo
 
@@ -10,7 +10,7 @@ Configurar el N4E diciendo lo que se quiere, sin aprender el editor:
 
 El asistente puede ser **cualquier LLM en un chat**, no solo uno integrado. Por eso la pieza central es el **formato documentado**: si un modelo puede leer una guía y responder con un JSON válido, ya puede configurar el equipo. Las integraciones (CLI para agentes y servidor MCP) solo quitan pasos.
 
-## Qué ya tenemos
+## Punto de partida antes de T25a
 
 - Perfiles en JSON legible, con esquema (`schemas/profile.v1.json`) y descripciones en español en cada campo, más ejemplos en `examples/profiles`.
 - El lector acepta comentarios y comas finales, dos errores típicos de los modelos.
@@ -18,7 +18,7 @@ El asistente puede ser **cualquier LLM en un chat**, no solo uno integrado. Por 
 - Los perfiles son archivos: un agente con acceso a archivos (Claude Code, por ejemplo) ya puede escribir `profile.json`; `ren4 run` lo recarga solo.
 - **Seguridad:** lo que no se escribió en el editor (importado o editado a mano) pide aprobación antes de ejecutar comandos, teclas o texto (plan §8). Lo que genere una IA entra por ese mismo camino. T13 lo deja explícito: solo el editor aprueba al guardar.
 
-## Qué falta
+## Necesidades identificadas en el diseño
 
 1. **Una guía pensada para un modelo.** El esquema es correcto pero largo y técnico. Falta un documento corto y autocontenido que se pueda pegar en cualquier chat: geometría del N4E, reglas del formato, catálogo de acciones con un ejemplo cada una, límites y errores comunes.
 2. **Un catálogo de acciones único.** Hoy los nombres y las ayudas viven en el editor (`ReN4.Web/Editing/ActionKinds.cs`), el esquema y la documentación por separado, así que pueden desfasarse. La guía tiene que salir del código.
@@ -85,7 +85,7 @@ Riesgo principal: **inyección de instrucciones.** Un modelo que leyó una pági
 - **Iconos por nombre:** `"icon": { "iconify": "tabler:microphone", "color": "#ffffff" }`. Al importar o guardar, reN4 baja el icono con T26, lo guarda en los assets del perfil y reescribe el campo como `file`. Si la búsqueda en internet está desactivada o el icono no existe, queda un aviso y la tecla sin icono. El formato en disco sigue siendo el de siempre.
 - **Vista previa:** el render del equipo completo en una imagen, reutilizando `KeyRenderer`. La usan "Pegar JSON" y el MCP.
 
-## Fases propuestas
+## Fases
 
 | Fase | Contenido | Depende de |
 |---|---|---|

@@ -133,6 +133,15 @@ Desde aquí, los ejemplos usan `ren4` a secas.
 
    `ren4 doctor` revisa estos permisos y las herramientas del sistema que usa ren4 (`OK` o `AVISO` con cómo darlos). Solo los lee: nunca los pide. El permiso es de la app desde la que ejecutas `ren4` (por ejemplo Terminal). Si una acción falla, el editor muestra el aviso y `logs/ren4.log` registra el motivo.
 
+## Configurar con un asistente de IA
+
+1. En el editor, pulsa **Configurar con IA** y **Copiar instrucciones**. Si agregas el perfil abierto, revisa sus rutas, variables y comandos antes de compartirlos.
+2. Pega la [guía](docs/guia-para-ia.md) en tu chat y pide el cambio. Por ejemplo, «Quiero una perilla para volumen con indicador de macOS y otra para el brillo del Mac».
+3. Vuelve al editor, elige **Pegar JSON**, pega la respuesta completa y pulsa **Revisar**. Comprueba las páginas y las acciones. Si hay errores, puedes copiarlos al chat para que los corrija.
+4. Guarda el perfil o confirma el reemplazo. reN4 respalda los perfiles reemplazados en un archivo `.ren4`. Revisa las acciones pendientes en **Aprobaciones** antes de usarlas.
+
+El editor no envía el perfil a ningún chat. Tú eliges qué copiar. La importación nunca concede aprobaciones.
+
 ## Comandos
 
 | Comando | Para qué |
@@ -140,7 +149,10 @@ Desde aquí, los ejemplos usan `ren4` a secas.
 | `ren4 run` | Arranca el equipo y el editor. |
 | `ren4 open` | Abre el editor con una sesión (con `run` en marcha). |
 | `ren4 doctor` | Revisa carpeta de datos, base, registro, puerto, equipo, si StreamDock está abierto y los permisos de macOS. |
-| `ren4 validate <carpeta>` | Valida un perfil sin ejecutarlo. |
+| `ren4 guide` | Imprime las instrucciones para el chat. |
+| `ren4 actions [--json]` | Lista acciones, parámetros y ejemplos. |
+| `ren4 validate <carpeta> [--json]` | Valida perfiles sin ejecutarlos. También acepta un archivo `profile.json`. |
+| `ren4 import json <archivo> [--dry-run] [--replace]` | Revisa o importa la respuesta del chat. El reemplazo requiere `--replace`. |
 | `ren4 approve <perfil>` | Lista (`--list`) o aprueba (`--all`, `--path`) acciones sensibles. |
 | `ren4 import streamdock <carpeta>` | Importa perfiles de StreamDock. |
 | `ren4 import ren4 <archivo.ren4>` | Importa un paquete exportado por reN4. |

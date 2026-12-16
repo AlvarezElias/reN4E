@@ -174,6 +174,10 @@ public sealed partial class ApiClient(HttpClient http)
 
     public const string ExportAllUrl = "/api/export";
 
+    public Task<ApiResult<JsonImportResponse>> ImportJsonAsync(JsonImportRequest request, CancellationToken ct = default) =>
+        SendAsync("/api/import/json", HttpMethod.Post,
+            JsonContent(request, WebJsonContext.Default.JsonImportRequest), WebJsonContext.Default.JsonImportResponse, ct);
+
     public Task<ApiResult<ImportReport>> ImportRen4Async(Stream package, CancellationToken ct = default)
     {
         var content = new StreamContent(package);

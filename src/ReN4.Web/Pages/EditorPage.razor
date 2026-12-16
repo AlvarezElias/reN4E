@@ -60,6 +60,7 @@ else
                             title="@(state.Issues.Errors > 0 ? "Corrige los errores para activarlo" : "Mostrar este perfil en el N4E")">Activar en el equipo</button>
                 }
                 <span class="spacer"></span>
+                <AssistantDialog Current="state.Profile" HasUnsavedChanges="state.IsDirty" OnReplaced="Reload" />
                 <button class="btn" disabled="@(!state.CanUndo)" @onclick="Undo" title="Deshacer (Ctrl/Cmd+Z)">Deshacer</button>
                 <button class="btn" disabled="@(!state.CanRedo)" @onclick="Redo" title="Rehacer (Ctrl/Cmd+Mayús+Z)">Rehacer</button>
                 <button class="btn primary" disabled="@(Session.Saving || (!state.IsDirty && Session.LoadKind == LoadKind.Loaded))" @onclick="Save"
