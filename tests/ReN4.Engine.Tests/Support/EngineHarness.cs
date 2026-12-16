@@ -39,7 +39,7 @@ internal sealed class EngineHarness : IAsyncDisposable
             Terminal = Terminal = new FakeTerminal(Calls),
             Keyboard = Keyboard = new FakeKeyboard(Calls),
             MediaKeys = new FakeMediaKeys(Calls),
-            Audio = new FakeAudio(Calls),
+            Audio = Audio = new FakeAudio(Calls),
             ScreenBrightness = Screen = new FakeScreenBrightness(Calls),
             Shortcuts = Shortcuts = new FakeShortcuts(Calls),
             Frontmost = Frontmost,
@@ -87,6 +87,7 @@ internal sealed class EngineHarness : IAsyncDisposable
 
     public FakeShortcuts Shortcuts { get; }
 
+    public FakeAudio Audio { get; }
     public FakeScreenBrightness Screen { get; }
 
     public FakeFrontmost? Frontmost { get; }

@@ -147,6 +147,7 @@ public class ValidationTests
     [Theory]
     [InlineData("""{ "type": "screen.brightness", "value": 101 }""")]
     [InlineData("""{ "type": "screen.brightness", "value": -1 }""")]
+    [InlineData("""{ "type": "screen.brightness", "step": 0 }""")]
     [InlineData("""{ "type": "screen.brightness", "step": 101 }""")]
     [InlineData("""{ "type": "screen.brightness", "step": -101 }""")]
     public void Screen_brightness_out_of_range_is_reported(string action) =>

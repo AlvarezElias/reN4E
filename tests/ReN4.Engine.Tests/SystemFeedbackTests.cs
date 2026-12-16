@@ -76,6 +76,17 @@ public class SystemFeedbackTests
         Assert.Empty(off.Calls.Lines);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Explicit_mute_never_toggles_an_unknown_state(bool success)
+    {
+        await using var h = await StartAsync(J.Act("audio.mute", "\"mode\": \"on\", \"feedback\": \"system\""));
+        h.Audio.Reading = new(success, "", success ? new VolumeState(12, null) : null);
+        await PressAsync(h);
+        Assert.Empty(h.Calls.Lines);
+    }
+
     [Fact]
     public async Task Screen_brightness_step_presses_the_brightness_keys()
     {

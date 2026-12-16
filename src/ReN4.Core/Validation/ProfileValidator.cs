@@ -321,6 +321,7 @@ public static class ProfileValidator
                         Error(path, IssueCodes.ValueInvalid, "Indica exactamente uno de los dos: step o value.");
                     }
 
+                    if (sb.Step == 0) Error(path + "/step", IssueCodes.OutOfRange, "El cambio de brillo no puede ser 0.");
                     Range(sb.Step, -100, 100, path + "/step", "step");
                     Range(sb.Value, 0, 100, path + "/value", "value");
                     break;

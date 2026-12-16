@@ -320,7 +320,7 @@
       "oneOf": [{ "required": ["step"] }, { "required": ["value"] }],
       "properties": {
         "type": { "const": "screen.brightness" },
-        "step": { "type": "integer", "minimum": -100, "maximum": 100, "description": "Cambio relativo en puntos porcentuales; macOS lo traduce en pulsaciones (1/16 cada una)." },
+        "step": { "type": "integer", "minimum": -100, "maximum": 100, "not": { "const": 0 }, "description": "Cambio relativo en puntos porcentuales; macOS lo traduce en pulsaciones (1/16 cada una)." },
         "value": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Brillo absoluto de 0 a 100." }
       },
       "additionalProperties": false

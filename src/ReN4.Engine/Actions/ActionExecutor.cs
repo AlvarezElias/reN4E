@@ -236,7 +236,12 @@ internal sealed class ActionExecutor(ExecutorServices services, IEngineOps ops, 
             if (mute.Mode is "on" or "off")
             {
                 var current = await services.Audio.GetAsync(token).ConfigureAwait(false);
-                if (current.Success && current.State?.Muted == (mute.Mode == "on"))
+                if (!current.Success || current.State?.Muted is not { } muted)
+                {
+                    return StepResult.Fail("No se pudo leer el estado de silencio del Mac. No se cambió el audio.");
+                }
+
+                if (muted == (mute.Mode == "on"))
                 {
                     return FromAudio(current, context);
                 }
@@ -253,40 +258,38 @@ internal sealed class ActionExecutor(ExecutorServices services, IEngineOps ops, 
 
     private StepResult ChangeScreenBrightness(ScreenBrightnessAction action, ExecContext context)
     {
+        var exact = services.ScreenBrightness;
+        if (action.Value is { } value)
         {
-            var exact = services.ScreenBrightness;
-            if (action.Value is { } value)
+            if (exact is null)
             {
-                if (exact is null)
-                {
-                    return StepResult.Fail(ScreenBrightness.UnavailableMessage);
-                }
-
-                var set = exact.Set(value);
-                if (!set.Success)
-                {
-                    return FromPlatform(set);
-                }
-            }
-            else
-            {
-                var step = action.Step ?? 0;
-                var pressed = SystemKeySteps.Press(
-                    services.Media, step < 0 ? MediaKey.BrightnessDown : MediaKey.BrightnessUp, SystemKeySteps.PressesFor(step));
-                if (!pressed.Success)
-                {
-                    return FromPlatform(pressed);
-                }
+                return StepResult.Fail(ScreenBrightness.UnavailableMessage);
             }
 
-            // Without a readable level the zone shows nothing rather than a made-up number.
-            if (exact?.Get() is { } level)
+            var set = exact.Set(value);
+            if (!set.Success)
             {
-                ops.ShowLevel(context.Control, "Pantalla", level, muted: false);
+                return FromPlatform(set);
             }
-
-            return StepResult.Ok();
         }
+        else
+        {
+            var step = action.Step ?? 0;
+            var pressed = SystemKeySteps.Press(
+                services.Media, step < 0 ? MediaKey.BrightnessDown : MediaKey.BrightnessUp, SystemKeySteps.PressesFor(step));
+            if (!pressed.Success)
+            {
+                return FromPlatform(pressed);
+            }
+        }
+
+        // Without a readable level the zone shows nothing rather than a made-up number.
+        if (exact?.Get() is { } level)
+        {
+            ops.ShowLevel(context.Control, "Pantalla", level, muted: false);
+        }
+
+        return StepResult.Ok();
     }
 
     private async Task<StepResult> RunProcessAsync(ProcessRunAction process, ExecContext context, CancellationToken ct)
