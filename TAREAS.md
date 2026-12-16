@@ -29,7 +29,9 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T26 | Iconos desde una fuente pública (Iconify): buscar, elegir y guardar como pack local | ren4-dev (Sonnet · medium) | T24 | integrada |
 | T13 | Aprobar al guardar desde el editor | ren4-dev (Sonnet · medium) | T11 | integrada |
 | T14 | Perillas y franja comunes a todas las páginas | ren4-dev (Sonnet · medium) | T05, T08 | integrada |
-| T25 | Configurar en lenguaje natural: diseño en [docs/configurar-con-ia.md](docs/configurar-con-ia.md), fases T25a–d | Coordinador (Opus) | — | diseño, a acordar con el usuario |
+| T25 | Configurar en lenguaje natural: diseño en [docs/configurar-con-ia.md](docs/configurar-con-ia.md), fases T25a–d | Coordinador (Opus) | — | diseño acordado |
+| T25a | Configurar con IA desde cualquier chat: catálogo, guía, «Pegar JSON» y CLI | ren4-dev (Sonnet · medium) | T13, T14 | en curso |
+| T15+T16 | Indicador de macOS para el volumen y brillo de la pantalla del Mac | ren4-dev (Sonnet · medium) | T05 | en curso |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -121,6 +123,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
   - detalles del editor: `IssueIndex` muestra rutas crudas como `/knobs/7`; "Ver en la réplica" de una común redefinida muestra la de la página;
   - el importador solo sube controles que están en todas las páginas: el perfil de prueba con la página 2 sin perillas se arregla en el editor con "Usar en todas las páginas";
   - para el usuario: ver en el editor los botones de controles comunes y la marca "común", y probar en el equipo una perilla común y el cambio de página que da la vuelta. |
+| 2026-12-16 | Lanzadas T25a y T15+T16 en paralelo (ren4-dev con Sonnet · medium). T15 y T16 van juntas porque comparten las teclas de sistema de `MediaKeys`. |
 
 ---
 
@@ -800,6 +803,78 @@ Hoy cada página define sus perillas y su franja, y una página sin perillas dej
   - acción sensible en una perilla común: aparece en la lista de aprobaciones con su ruta, se aprueba y se ejecuta; sin aprobar, se bloquea;
   - importador: perillas iguales en todas las páginas suben al perfil, y distintas se quedan en cada página;
   - un perfil sin campos nuevos se lee y se guarda igual que antes.
+
+## T15 y T16 · Indicador de macOS para el volumen y brillo de la pantalla del Mac
+
+Van juntas porque las dos usan las teclas de sistema de `MediaKeys`.
+
+**Alcance:** `src/ReN4.Platform.MacOS/` (`MediaKeys` y un control de brillo nuevo), `src/ReN4.Core/` (acciones y validación), `schemas/profile.v1.json`, `src/ReN4.Engine/` (ejecutor y nivel en la zona), `src/ReN4.Interchange/StreamDock/` (brillo de la pantalla), el editor en `src/ReN4.Web/` (`ActionKinds`, `ActionForm` y `ActionDescriber`), `src/ReN4.Host/Profiles/ActionSummary.cs` si hace falta, los tests y `docs/macos-integracion.md`. T25a corre en paralelo y mueve el catálogo de acciones del editor a Core: agrega las acciones nuevas en `ActionKinds` como hasta ahora; el coordinador las pasa al catálogo al fusionar.
+
+1. **Teclas de sistema en `MediaKeys`:** `SoundUp` (0), `SoundDown` (1), `Mute` (7), `BrightnessUp` (2) y `BrightnessDown` (3) de `ev_keymap.h`, por el mismo camino de `NSEvent` que Play/Pausa.
+2. **T15, indicador de volumen:** `audio.volume` y `audio.mute` suman `feedback`: `"silent"` (por defecto, el AppleScript de hoy) o `"system"` (teclas de sistema; macOS muestra su indicador y su sonido).
+   - Con `system`, el paso lo decide macOS (1/16 por pulsación). `step` se traduce en pulsaciones: `round(|step| / 6.25)`, al menos 1, como mucho 16.
+   - Después de las pulsaciones se lee el volumen con `AudioControl.GetAsync`, para que la zona siga mostrando el nivel.
+   - Sin el permiso de Accesibilidad, el mismo mensaje claro que las teclas multimedia.
+3. **T16, acción `screen.brightness`:** brillo de la pantalla del Mac, con `step` (±1 a ±100) o `value` (0 a 100), igual que `device.brightness`.
+   - Mecanismo principal: las teclas de brillo de sistema (muestran el indicador de macOS). Funcionan con la pantalla integrada y con los monitores de Apple; `step` se traduce en pulsaciones como en el punto 2.
+   - Leer y fijar un valor exacto: el framework privado `DisplayServices` (`DisplayServicesGetBrightness` y `DisplayServicesSetBrightness`), cargado con `NativeLibrary.TryLoad` y sin fallar si no está. Si no responde, `value` da un mensaje claro ("Este Mac no permite fijar el brillo exacto; usa un paso") y la zona no muestra nivel. Documentarlo como interfaz privada en `docs/macos-integracion.md`.
+   - Los monitores externos que no son de Apple (DDC) quedan fuera: mensaje claro si no hay pantalla compatible.
+   - No es sensible: no pide aprobación, como `device.brightness`.
+   - El nivel se muestra en la zona al girar, como el volumen.
+4. **Importador de StreamDock:** `touchbar.screen.brightness` (perilla), `touchbar.increasescreenbrightness` y `touchbar.decreasescreenbrightness` se convierten a `screen.brightness`; se quita `ScreenBrightnessMessage`.
+5. **Editor:** "Brillo de la pantalla" en el grupo Sistema, y en volumen y silencio una casilla "Mostrar el indicador de macOS" (`feedback: system`).
+6. `docs/macos-integracion.md` con los mecanismos, el permiso y los límites.
+
+**Aceptación:**
+
+- Build sin warnings y todos los tests en verde; al menos 15 tests nuevos.
+- **Los tests no envían teclas ni cambian el volumen ni el brillo:** todo pasa por interfaces falsas. Lo que necesita el Mac real lleva `[Trait("Category", "Manual")]` y `Skip`.
+- Casos: traducción de `step` a pulsaciones (1, 6, 7, 100, negativo); `feedback` por defecto y `system` en el ejecutor; `screen.brightness` con `step` y con `value` sin `DisplayServices`; validación de rangos; esquema y ejemplo; importación de las tres acciones de StreamDock; nivel en la zona tras girar.
+
+## T25a · Configurar con IA desde cualquier chat
+
+Primera fase del diseño en [docs/configurar-con-ia.md](docs/configurar-con-ia.md): léelo entero antes de empezar.
+
+**Alcance:** `src/ReN4.Core/` (catálogo de acciones y guía), `src/ReN4.Web/Editing/ActionKinds.cs` (pasa a usar el catálogo), `src/ReN4.Host/Cli/` (comandos nuevos), un endpoint nuevo de importación de JSON en `src/ReN4.Host/Api/` con sus DTO, `src/ReN4.Interchange/` si hace falta para escribir los perfiles, el editor (diálogos nuevos), los tests, `docs/guia-para-ia.md` (generado), `docs/api-local.md` y `README.md` (una sección corta). T15 y T16 corren en paralelo y suman acciones a `ActionKinds`: el coordinador las pasa al catálogo al fusionar.
+
+1. **Catálogo de acciones en Core** (`ActionCatalog`): para cada tipo, el nombre y la ayuda en español, el grupo, los parámetros (nombre, tipo, obligatorio, rango o valores permitidos, descripción), si es sensible y un ejemplo en JSON. `ActionKinds` del editor pasa a leer nombres, grupos y ayudas del catálogo. Un test compara el catálogo con `schemas/profile.v1.json`: cada tipo del esquema está en el catálogo y viceversa, con los mismos parámetros.
+2. **Guía para el asistente** (`AssistantGuide.Build()` en Core) genera un Markdown autocontenido:
+   - qué es reN4 y la geometría del N4E (10 teclas en 2 filas por 5, 4 perillas, 4 zonas; coordenadas `fila,columna` desde `1,1`; qué eventos tiene cada control);
+   - las reglas del formato, incluidas las perillas comunes (T14), `wrap`, variables y rutas de iconos;
+   - el catálogo, con un ejemplo por acción;
+   - que las acciones sensibles quedan pendientes hasta que el usuario las apruebe (T13), y por qué;
+   - cómo responder: un solo bloque de código JSON, un perfil o `{ "profiles": [...] }`, con ids en minúsculas; preguntar si falta un dato, como el `bundleId` de una app;
+   - un ejemplo completo.
+   Menos de 4 000 palabras. `docs/guia-para-ia.md` es la salida de `Build()`, y un test falla si el archivo del repositorio no coincide.
+3. **Leer la respuesta de un chat** (`AssistantResponse.Extract` en Core): acepta JSON suelto, un bloque ```json (o sin lenguaje) con texto alrededor, un perfil, una lista de perfiles o `{ "profiles": [...] }`. Si hay varios bloques, toma el último que sea JSON válido. Comentarios y comas finales ya se aceptan.
+4. **CLI:**
+   - `ren4 guide`: imprime la guía;
+   - `ren4 actions [--json]`: el catálogo;
+   - `ren4 validate ... --json`: los problemas como JSON (`path`, `code`, `severity`, `message`), con código de salida distinto de cero si hay errores;
+   - `ren4 import json <archivo> [--replace] [--dry-run]`: con `ren4 run` en marcha usa la API; si no, escribe directo, como `ren4 import`.
+5. **API:** `POST /api/import/json` con `{ text, replace?, dryRun? }` (`text` es lo que el usuario pegó, hasta `MaxProfileBytes`):
+   - extrae, valida y devuelve una vista previa por perfil: nuevo o reemplaza, problemas, acciones sensibles que quedarán pendientes y cuántas teclas, perillas y zonas define;
+   - con `dryRun` no escribe nada; sin `replace`, un id existente es un error con mensaje claro;
+   - con `replace`, guarda antes un respaldo `.ren4` como la importación de StreamDock, y la versión reemplazada entra al historial como `file`;
+   - **nunca aprueba nada**; recarga el runtime al terminar.
+6. **Editor:**
+   - **"Configurar con IA"** en la barra o en la lista de perfiles: un diálogo que explica el flujo en tres pasos y un botón "Copiar instrucciones" (la guía; con una casilla, también el JSON del perfil abierto).
+   - **"Pegar JSON"**: un área de texto, "Revisar" (llama a `dryRun`) y la vista previa: para cada perfil, la réplica del equipo (`DeckView`) con lo que quedará, los problemas y las acciones sensibles que quedarán pendientes; después "Guardar" o "Reemplazar" con confirmación.
+   - **"Copiar errores para el asistente"**: un texto listo para pegar en el chat, con ruta, problema y lo esperado.
+   - Accesible con teclado, textos en español.
+7. `docs/api-local.md` con el endpoint, `README.md` con una sección corta "Configurar con un asistente de IA", y la guía generada.
+
+**Aceptación:**
+
+- Build sin warnings y todos los tests en verde; al menos 30 tests nuevos.
+- Casos que deben cubrir:
+  - catálogo frente al esquema (los dos sentidos);
+  - la guía generada coincide con `docs/guia-para-ia.md` y tiene menos de 4 000 palabras;
+  - el ejemplo completo de la guía se importa sin errores;
+  - extracción: JSON suelto, bloque con texto alrededor, varios bloques, lista, `{ profiles }`, nada de JSON (mensaje claro);
+  - `dryRun` no escribe; id existente sin `replace` da error; `replace` deja el respaldo y la entrada de historial; un perfil con errores no se escribe;
+  - las acciones sensibles importadas quedan pendientes, aunque el editor guarde después (T13);
+  - `ren4 validate --json` y `ren4 import json` con y sin `ren4 run`.
 
 ---
 
