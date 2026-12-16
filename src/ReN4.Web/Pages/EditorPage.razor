@@ -286,6 +286,7 @@ else
             case SaveKind.Saved:
                 App.Live.Notify(NoticeKind.Info, "Perfil guardado.");
                 App.Live.Notify(NoticeKind.Info, "El equipo ya usa la versión nueva.");
+                NotifyApproved(outcome);
                 await App.RefreshProfilesAsync();
                 break;
             case SaveKind.Conflict:
@@ -301,13 +302,18 @@ else
         }
     }
 
+    private void NotifyApproved(SaveOutcome outcome)
+    {
+        if (outcome.Approved is { Count: > 0 } approved) App.Live.Notify(NoticeKind.Info, ApprovedNotice.Format(approved));
+    }
+
     private async Task Overwrite()
     {
         _showConflict = false;
         var outcome = await Session.OverwriteAsync();
         if (outcome.IsSaved)
         {
-            App.Live.Notify(NoticeKind.Info, "Guardado: tu versión reemplazó a la del disco.");
+            App.Live.Notify(NoticeKind.Info, "Guardado: tu versión reemplazó a la del disco. No se aprobó ninguna acción: revisa el panel de aprobaciones.");
             await App.RefreshProfilesAsync();
         }
         else if (outcome.Kind == SaveKind.Conflict)

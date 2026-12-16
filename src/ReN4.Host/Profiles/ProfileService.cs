@@ -75,7 +75,7 @@ public sealed class ProfileService(HostServices services)
     }
 
     /// <summary>Creates a new profile from the JSON body. The id comes from the body.</summary>
-    public async Task<ServiceResult<SaveResponse>> CreateAsync(byte[] body, CancellationToken ct = default)
+    public async Task<ServiceResult<SaveResponse>> CreateAsync(byte[] body, bool approveEdited = false, CancellationToken ct = default)
     {
         var parsed = Parse(body);
         if (parsed.Profile is null)
@@ -94,10 +94,12 @@ public sealed class ProfileService(HostServices services)
             return ServiceResult<SaveResponse>.Fail(ServiceStatus.Conflict, $"Ya existe un perfil con el id \"{parsed.Profile.Id}\".");
         }
 
-        return await SaveCoreAsync(parsed.Profile, null, ct).ConfigureAwait(false);
+        return await SaveCoreAsync(parsed.Profile, null, ct, approveEdited).ConfigureAwait(false);
     }
 
-    public async Task<ServiceResult<SaveResponse>> UpdateAsync(string id, byte[] body, string expectedRevision, CancellationToken ct = default)
+    /// <param name="approveEdited">Only the editor sends this; see <see cref="SaveApprovals"/>.</param>
+    public async Task<ServiceResult<SaveResponse>> UpdateAsync(
+        string id, byte[] body, string expectedRevision, bool approveEdited = false, CancellationToken ct = default)
     {
         if (!ProfileValidator.IsValidId(id))
         {
@@ -120,7 +122,7 @@ public sealed class ProfileService(HostServices services)
             return ServiceResult<SaveResponse>.Fail(ServiceStatus.NotFound, $"No existe el perfil \"{id}\".");
         }
 
-        return await SaveCoreAsync(parsed.Profile, expectedRevision, ct).ConfigureAwait(false);
+        return await SaveCoreAsync(parsed.Profile, expectedRevision, ct, approveEdited).ConfigureAwait(false);
     }
 
     public async Task<ServiceResult<ValidateResponse>> ValidateAsync(string id, byte[] body, CancellationToken ct = default)
@@ -339,10 +341,10 @@ public sealed class ProfileService(HostServices services)
         return false;
     }
 
-    private async Task<ServiceResult<SaveResponse>> SaveCoreAsync(Profile profile, string? expectedRevision, CancellationToken ct)
+    private async Task<ServiceResult<SaveResponse>> SaveCoreAsync(
+        Profile profile, string? expectedRevision, CancellationToken ct, bool approveEdited = false)
     {
         var workspace = Current;
-        var before = await workspace.Files.ReadAsync(profile.Id, ProfileSchema.FileName, ct).ConfigureAwait(false);
         var result = await workspace.Store.SaveAsync(profile, expectedRevision, ct).ConfigureAwait(false);
 
         switch (result.Status)
@@ -352,6 +354,9 @@ public sealed class ProfileService(HostServices services)
             case SaveStatus.Conflict:
                 return ServiceResult<SaveResponse>.Fail(ServiceStatus.Conflict, result.Issues[0].Message, result.Issues);
         }
+
+        // The store read this under the same lock as the write, so it is exactly the version that was replaced.
+        var before = result.Previous;
 
         // Keep the version that was just replaced so it can be restored, even if it was edited by hand.
         if (before is not null)
@@ -363,8 +368,66 @@ public sealed class ProfileService(HostServices services)
             }
         }
 
-        Db.History.Add(workspace.UserId, profile.Id, result.Revision!, Encoding.UTF8.GetString(ProfileJson.ToFileBytes(profile)), HistorySource.Editor);
-        return ServiceResult<SaveResponse>.Ok(new SaveResponse(profile.Id, result.Revision!, result.Issues));
+        var savedEntry = Db.History.Add(workspace.UserId, profile.Id, result.Revision!, Encoding.UTF8.GetString(ProfileJson.ToFileBytes(profile)), HistorySource.Editor);
+        var approved = approveEdited ? ApproveEdited(workspace, profile, before, savedEntry.Id) : [];
+        return ServiceResult<SaveResponse>.Ok(new SaveResponse(profile.Id, result.Revision!, result.Issues, approved));
+    }
+
+    // Runs only after the save succeeded, so a conflict or an invalid profile approves nothing.
+    private IReadOnlyList<ApprovedAction> ApproveEdited(Workspace workspace, Profile saved, byte[]? before, long savedEntryId)
+    {
+        Profile? previous = before is null ? null : ParseStored(before);
+        var userId = workspace.UserId;
+        var previousRevision = before is null ? null : ProfileStore.ComputeRevision(before);
+
+        // Lazy and newest first: only read if some candidate survives the comparison with the previous version. The
+        // entry just added and the version just replaced were already compared, so they are skipped. The entry is
+        // skipped by id, not by revision: undoing back to an older file gives the same bytes, and that older entry,
+        // where the action was still pending, must count.
+        IEnumerable<Profile> Older()
+        {
+            foreach (var entry in Db.History.List(userId, saved.Id))
+            {
+                if (entry.Id == savedEntryId || entry.Revision == previousRevision)
+                {
+                    continue;
+                }
+
+                if (ParseStored(Encoding.UTF8.GetBytes(entry.Json)) is { } version)
+                {
+                    yield return version;
+                }
+            }
+        }
+
+        var selected = SaveApprovals.Select(saved, previous, previousUnreadable: before is not null && previous is null,
+            key => Db.Approvals.IsApproved(userId, key), Older);
+        var approved = new List<ApprovedAction>();
+        foreach (var action in selected)
+        {
+            Db.Approvals.Approve(userId, action.Key, action.Summary);
+            // No summary here: it carries commands and URLs, which can hold secrets (plan §8).
+            services.Log($"Acción aprobada al guardar (origen: editor; perfil \"{saved.Id}\"; ruta {action.Path}; tipo {action.Action.Type}).");
+            approved.Add(new ApprovedAction(action.Path, action.Summary));
+        }
+
+        return approved;
+    }
+
+    // Same pipeline as loading a profile (migrate, then deserialize), so older versions are read too.
+    private static Profile? ParseStored(byte[] bytes)
+    {
+        if (!ProfileJson.TryParseNode(bytes, out var node, out _) || node is not System.Text.Json.Nodes.JsonObject root)
+        {
+            return null;
+        }
+
+        if (!new ReN4.Core.Migration.ProfileMigrator().Migrate(root).IsSuccess)
+        {
+            return null;
+        }
+
+        return ProfileJson.TryDeserialize(root, out var profile, out _) ? profile : null;
     }
 
     private static (Profile? Profile, IReadOnlyList<ValidationIssue> Issues) Parse(byte[] body)

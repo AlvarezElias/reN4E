@@ -19,7 +19,12 @@ public sealed record AuthCodeResponse(string Code, int ExpiresInSeconds);
 public sealed record ProfileResponse(
     string Id, string Status, string? Revision, JsonElement? Profile, IReadOnlyList<ValidationIssue> Issues, string? Raw);
 
-public sealed record SaveResponse(string Id, string Revision, IReadOnlyList<ValidationIssue> Issues);
+/// <param name="Approved">Sensitive actions approved by this save (only with <c>?approveEdited=true</c>); empty otherwise.</param>
+public sealed record SaveResponse(
+    string Id, string Revision, IReadOnlyList<ValidationIssue> Issues, IReadOnlyList<ApprovedAction>? Approved = null);
+
+/// <summary>A sensitive action approved while saving: its JSON Pointer and the same summary the approval list shows.</summary>
+public sealed record ApprovedAction(string Path, string Summary);
 
 public sealed record ValidateResponse(bool Valid, IReadOnlyList<ValidationIssue> Issues);
 
@@ -108,6 +113,8 @@ public sealed record RunInfo(int Port, int Pid, string Secret, DateTimeOffset St
 [JsonSerializable(typeof(AuthCodeResponse))]
 [JsonSerializable(typeof(ProfileResponse))]
 [JsonSerializable(typeof(SaveResponse))]
+[JsonSerializable(typeof(ApprovedAction))]
+[JsonSerializable(typeof(IReadOnlyList<ApprovedAction>))]
 [JsonSerializable(typeof(ValidateResponse))]
 [JsonSerializable(typeof(DeleteResponse))]
 [JsonSerializable(typeof(IReadOnlyList<HistoryItem>))]

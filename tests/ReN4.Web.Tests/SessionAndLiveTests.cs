@@ -107,6 +107,23 @@ public class ProfileSessionTests
     }
 
     [Fact]
+    public async Task Guardar_desde_el_editor_pide_aprobar_lo_escrito_y_devuelve_lo_aprobado()
+    {
+        var (session, handler) = Make();
+        Load(handler);
+        await session.LoadAsync("demo");
+        session.State!.Apply(p => ProfileOps.SetName(p, "Otro nombre"));
+
+        handler.Json(HttpStatusCode.OK, Csrf)
+            .Json(HttpStatusCode.OK, """{"id":"demo","revision":"r2","issues":[],"approved":[{"path":"/pages/0/keys/1,1/onPress","summary":"Ejecuta en Terminal: ls"}]}""")
+            .Json(HttpStatusCode.OK, "[]").Json(HttpStatusCode.OK, "[]");
+        var outcome = await session.SaveAsync();
+
+        Assert.Contains("approveEdited=true", handler.Requests.Single(r => r.Method == "PUT").Url);
+        Assert.Equal(1, outcome.ApprovedCount);
+    }
+
+    [Fact]
     public async Task No_envia_un_perfil_con_errores()
     {
         var (session, handler) = Make();
@@ -161,6 +178,20 @@ public class ProfileSessionTests
         Assert.Equal("\"r-disco\"", puts[1].Headers["If-Match"]);
         Assert.Contains("Mi version", puts[1].Body);
         Assert.Equal("r-final", session.State.Revision);
+        Assert.DoesNotContain("approveEdited", puts[1].Url);
+        Assert.Contains("approveEdited=true", puts[0].Url);
+    }
+
+    [Fact]
+    public void El_aviso_lista_los_primeros_cinco_resumenes_y_cuenta_el_resto()
+    {
+        var items = Enumerable.Range(1, 7).Select(i => new ReN4.Web.Api.ApprovedAction($"/p/{i}", $"Resumen {i}")).ToList();
+        Assert.Equal("Se aprobó 1 acción: Resumen 1.", ApprovedNotice.Format(items.Take(1).ToList()));
+        var text = ApprovedNotice.Format(items);
+        Assert.StartsWith("Se aprobaron 7 acciones: Resumen 1; Resumen 2;", text);
+        Assert.Contains("Resumen 5", text);
+        Assert.DoesNotContain("Resumen 6", text);
+        Assert.EndsWith("y 2 más.", text);
     }
 
     [Fact]

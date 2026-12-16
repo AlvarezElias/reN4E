@@ -84,10 +84,14 @@ public sealed partial class ApiClient(HttpClient http)
     public Task<ApiResult<SaveResponse>> CreateProfileAsync(Profile profile, CancellationToken ct = default) =>
         SendAsync("/api/profiles", HttpMethod.Post, JsonContent(profile), WebJsonContext.Default.SaveResponse, ct);
 
-    /// <summary>Saves with <c>If-Match</c>. A 409 means the file changed on disk since <paramref name="revision"/>.</summary>
-    public Task<ApiResult<SaveResponse>> SaveProfileAsync(string id, Profile profile, string revision, CancellationToken ct = default) =>
+    /// <summary>
+    /// Saves with <c>If-Match</c>. A 409 means the file changed on disk since <paramref name="revision"/>.
+    /// <paramref name="approveEdited"/> approves the sensitive actions the user wrote in this editor; only the editor sets it.
+    /// </summary>
+    public Task<ApiResult<SaveResponse>> SaveProfileAsync(
+        string id, Profile profile, string revision, bool approveEdited = false, CancellationToken ct = default) =>
         SendAsync(
-            $"/api/profiles/{Uri.EscapeDataString(id)}",
+            $"/api/profiles/{Uri.EscapeDataString(id)}" + (approveEdited ? "?approveEdited=true" : ""),
             HttpMethod.Put,
             JsonContent(profile),
             WebJsonContext.Default.SaveResponse,

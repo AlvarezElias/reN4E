@@ -256,4 +256,13 @@ public class EditorStateTests
         state.CopyKey("5,5");
         Assert.Null(state.Clipboard);
     }
+
+    [Fact]
+    public void Recargar_el_perfil_vacia_el_portapapeles()
+    {
+        var state = New();
+        state.CopyKey("1,2");
+        state.Reset(state.Profile, "otra-revision");
+        Assert.Null(state.Clipboard);
+    }
 }

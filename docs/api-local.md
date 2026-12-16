@@ -61,8 +61,27 @@ La aprobación vive en la base (`approvals`), **fuera del perfil**, ligada a `Ap
 - Es por usuario: lo aprobado por `owner` no vale para `ana`.
 - Una secuencia con pasos sensibles se aprueba como **una sola** acción (la que dispara el control).
 - Las acciones de tipo desconocido se listan, pero no se pueden aprobar.
-- Guardar un perfil **no** aprueba nada, tampoco desde el editor: el editor llama a `POST /api/approvals` después de mostrar al usuario lo que hará la acción.
+- Guardar un perfil **no** aprueba nada, salvo con `?approveEdited=true` (abajo), que solo envía el editor. Los demás clientes aprueban con `POST /api/approvals` después de mostrar al usuario lo que hará la acción.
 - El resumen guardado no incluye el texto de `text.type`.
+
+#### Aprobar al guardar (`approveEdited`)
+
+`PUT /api/profiles/{id}?approveEdited=true` y `POST /api/profiles?approveEdited=true` existen para una sola cosa: que **el editor** apruebe al guardar lo que el usuario acaba de escribir en él, sin pedirle un segundo paso por una acción que él mismo creó (plan §8). **Ningún otro cliente debe usarlo**: ni scripts, ni la CLI, ni un asistente que configure por el usuario (T25). Esos aprueban con `POST /api/approvals`, después de mostrar al usuario lo que hará cada acción. Un valor distinto de `true`, o sin el parámetro, no aprueba nada.
+
+Con el parámetro, tras guardar con éxito (un 409 o un 422 no aprueban nada) se aprueban las acciones sensibles aprobables del perfil nuevo que cumplan **las dos** condiciones:
+
+- su clave de aprobación no está aprobada y no existía en la versión anterior del archivo (la que coincide con `If-Match`, leída bajo el mismo bloqueo que el guardado);
+- su JSON, sin expandir variables, no coincide con el de ninguna acción sensible **pendiente** de la versión anterior ni de las versiones del historial del perfil (cuya clave, con las variables de esa versión, no esté aprobada hoy). Así, mover una acción importada o editada a mano a otra tecla, copiarla, cambiar una variable que usa, o borrarla y volver a ponerla con deshacer en otro guardado, no la aprueba.
+
+Límites conocidos:
+
+- El historial guarda las últimas 50 versiones. Una acción pendiente que se retiene en deshacer a lo largo de más de 50 guardados y se vuelve a poner sí se aprueba.
+- Importar y editar a mano no agregan entradas al historial; la versión externa entra como `file` recién cuando el editor guarda encima. El editor vacía su portapapeles cada vez que recarga el archivo, para que una acción copiada de una versión que nunca llegó al historial no se apruebe al pegarla.
+- Editar una acción pendiente en el editor la aprueba con el texto nuevo. En una secuencia, cualquier cambio (también reordenar pasos) aprueba la secuencia entera con sus pasos; el aviso del editor lista lo aprobado.
+
+En `POST` no hay versión anterior: se aprueban todas las aprobables. Las de tipo desconocido nunca. Si la versión anterior no se puede leer, no se aprueba nada. Importar, duplicar, restaurar del historial, `ren4 import` y los archivos editados a mano nunca aprueban: esos endpoints ignoran el parámetro.
+
+La respuesta trae `approved: [{ path, summary }]` y cada aprobación queda en `logs/ren4.log` con el perfil, la ruta, el tipo de acción y el origen "editor", sin el resumen (que puede traer comandos o URL con secretos).
 
 ## Errores
 
@@ -117,8 +136,8 @@ Los perfiles son los del usuario activo (`users/<id>/profiles/<perfil>/profile.j
 |---|---|
 | `GET /api/profiles` | Lista de `ProfileSummary`: `id`, `name`, `revision`, `errors`, `warnings`, `pendingApprovals`. |
 | `GET /api/profiles/{id}` | `{ id, status, revision, profile, issues, raw }`. `status` es `loaded`, `usingLastValid` (el archivo en disco tiene errores y se muestra la última versión válida) o `failed` (sin versión válida; `profile` no viene). En los dos últimos casos `raw` trae el texto del archivo para poder repararlo. Lleva `ETag` con la revisión (SHA-256 del archivo). |
-| `POST /api/profiles` | Crea un perfil (el `id` va en el cuerpo). **201** con `Location`; 409 si ya existe; 422 si tiene errores. |
-| `PUT /api/profiles/{id}` | Guarda. Exige `If-Match: <revisión>` (con o sin comillas). **409** si el archivo cambió en disco desde esa revisión, **422** si tiene errores (no se escribe nada), **428** si falta `If-Match`. Devuelve `{ id, revision, issues }` con los avisos. |
+| `POST /api/profiles` | Crea un perfil (el `id` va en el cuerpo). **201** con `Location`; 409 si ya existe; 422 si tiene errores. Acepta `?approveEdited=true` (ver [Aprobar al guardar](#aprobar-al-guardar-approveedited)). |
+| `PUT /api/profiles/{id}` | Guarda. Exige `If-Match: <revisión>` (con o sin comillas). **409** si el archivo cambió en disco desde esa revisión, **422** si tiene errores (no se escribe nada), **428** si falta `If-Match`. Devuelve `{ id, revision, issues, approved }` con los avisos y las acciones aprobadas al guardar (vacío si no hubo). Acepta `?approveEdited=true` (ver [Aprobar al guardar](#aprobar-al-guardar-approveedited)). |
 | `DELETE /api/profiles/{id}` | **Mueve** la carpeta a `<REN4_HOME>/backups/profiles-eliminados/<usuario>-<id>-<fecha>/`. Nunca borra. Devuelve `{ backup }`. |
 | `POST /api/profiles/{id}/duplicate` | Copia el perfil. Cuerpo `{ id, name? }`: `id` es el id del perfil nuevo (obligatorio y válido) y `name` su nombre (si falta, el original más " (copia)"). Copia `profile.json` y las imágenes; **no copia aprobaciones ni historial**: la copia empieza sin acciones aprobadas. **201** con `Location`; 409 si el id existe. |
 | `POST /api/profiles/{id}/validate` | Valida el cuerpo sin guardar. Devuelve `{ valid, issues }` (siempre 200). |

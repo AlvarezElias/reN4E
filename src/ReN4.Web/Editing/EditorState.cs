@@ -143,6 +143,9 @@ public sealed class EditorState
     {
         _undo.Clear();
         _redo.Clear();
+        // A copied key could carry an action from a version that never reached the history (for example, two
+        // external edits in a row); pasting it later must not look like something typed in the editor.
+        Clipboard = null;
         _current = new Snapshot(_nextId++, profile);
         _savedId = _current.Id;
         Saved = profile;
