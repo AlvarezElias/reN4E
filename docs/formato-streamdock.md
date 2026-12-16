@@ -90,8 +90,8 @@ El importador usa una **tabla de mapeo por `DeviceModel`** (coordenada y control
 | `system.multimedia` | 8 | `actionIdx` (0, 1, 2, 3 y 18) | `media`. Índices sin confirmar: informar |
 | `touchbar.volumeup` / `volumedown` / `mute` | ~15 c/u | `{}` | `audio.volume` +2 o −2, `audio.mute` toggle |
 | `touchbar.playpause` / `nexttrack` / `previoustrack` | ~13 c/u | `{}` | `media` |
-| `touchbar.volume`, `touchbar.screen.brightness` | 17 y 6 | `{}` | perilla: volumen o brillo |
-| `touchbar.screenshot`, `launchpad`, `siri`, `dispatchcenter`, `desktopsaver`, `sleep`, `increase…`/`decreasescreenbrightness` | ~11–17 c/u | `{}` | sin equivalente: `UnknownAction` e informe |
+| `touchbar.volume`, `touchbar.screen.brightness` | 17 y 6 | `{}` | perilla: `audio.volume` o `screen.brightness` (±6) |
+| `touchbar.screenshot`, `launchpad`, `siri`, `dispatchcenter`, `desktopsaver`, `sleep` | ~11–17 c/u | `{}` | sin equivalente: `UnknownAction` e informe |
 | `page.indicator` | 16 | `{}` | ignorar (indicador visual) |
 | `touchbar` (contenedor) | 8 | `touchbarBackgroundImageName`, `widgetCurrX`; tiene `Actions[]` | recorrer sus `Actions` como acciones de la franja |
 | Complementos: `com.mirabox.streamdock.time.*`, `weather`, `calendar`, `memo`, `obsstudio.*`, `emoticons`, `pr` | 2–26 | varios | no soportados: se conservan el icono y el título, y se informa |
@@ -174,14 +174,14 @@ No importes la serie.
 | `system.openApps` | `applications[]` es el **catálogo de apps instaladas** (~100 entradas) y `appId` el índice, desde 0, de la elegida | **un** `app.open` con `applications[appId].path`. Antes se abrían todas |
 | `system.hotkey` | Las 3 casillas, en una perilla, son: 0 = girar a la izquierda, 1 = girar a la derecha y 2 = presionar. Ejemplos: `alt+←` / `alt+→` / `cmd+1`; `↓` / `↑` / `F1` | perilla: `onRotateLeft`, `onRotateRight` y `onPress`. Tecla: casilla 0 |
 | `touchbar.volume` (perilla) | — | giro ±2 y presionar alterna el silencio |
-| `touchbar.screen.brightness` (perilla) | brillo de la **pantalla del Mac** | sin equivalente hasta T16 |
+| `touchbar.screen.brightness` (perilla) | brillo de la **pantalla del Mac** | `screen.brightness` ±6 al girar (una pulsación de la tecla de brillo) |
 | `touchbar.dispatchcenter` | Mission Control | `app.open` `/System/Applications/Mission Control.app` |
 | `touchbar.launchpad` | — | `app.open` de `Apps.app` (macOS 26 o posterior) o `Launchpad.app` |
 | `touchbar.siri` | — | `app.open` `/System/Applications/Siri.app` |
 | `touchbar.desktopsaver` | protector de pantalla | `app.open` `/System/Library/CoreServices/ScreenSaverEngine.app` |
 | `touchbar.screenshot` | — | `hotkey` `cmd+shift+5` (con aviso) |
 | `touchbar.sleep`, `quickcontrol.sleep` | dormir el Mac | `applescript`: `tell application "System Events" to sleep` |
-| `touchbar.increasescreenbrightness` / `decrease…` | brillo de la pantalla del Mac | sin equivalente hasta T16 |
+| `touchbar.increasescreenbrightness` / `decrease…` | brillo de la pantalla del Mac | `screen.brightness` ±12 |
 | `obsstudio.*` | integración con OBS | sin equivalente (el usuario la deja para después) |
 
 Otras acciones de fábrica que no aparecen en la copia y no se convierten todavía: `profile.openchild` y `profile.backtoparent` (carpetas), `system.text`, `system.password`, `system.super.hotkey`, `system.hotkeySwitch`, `multiactions.toggle`, `multiactions.LunBo`, `mouse.event`, `soundboard.*`, `network.udp`, `quickcontrol.microphone`.
