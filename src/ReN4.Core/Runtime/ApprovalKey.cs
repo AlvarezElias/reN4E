@@ -15,9 +15,13 @@ namespace ReN4.Core.Runtime;
 /// </summary>
 public static class ApprovalKey
 {
+    /// <summary>The action's JSON with variables left as written: what the hash covers before adding their values.</summary>
+    public static string ActionJson(ProfileAction action) =>
+        JsonSerializer.Serialize(action, ProfileJsonContext.Default.ProfileAction);
+
     public static string Compute(ProfileAction action, IReadOnlyDictionary<string, string>? variables)
     {
-        var json = JsonSerializer.Serialize(action, ProfileJsonContext.Default.ProfileAction);
+        var json = ActionJson(action);
 
         var text = new StringBuilder(json);
         foreach (var name in VariableExpander.FindReferences(json).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))

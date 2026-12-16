@@ -20,7 +20,10 @@ public sealed record ProfileDocument(
     public const string Failed = "failed";
 }
 
-public sealed record SaveResponse(string Id, string Revision, IReadOnlyList<ValidationIssue> Issues);
+public sealed record SaveResponse(
+    string Id, string Revision, IReadOnlyList<ValidationIssue> Issues, IReadOnlyList<ApprovedAction>? Approved = null);
+
+public sealed record ApprovedAction(string Path, string Summary);
 
 public sealed record DeleteResponse(string Backup);
 
@@ -95,6 +98,8 @@ public sealed record StreamDockAnalyzeRequest(string Path);
 [JsonSerializable(typeof(SessionInfo))]
 [JsonSerializable(typeof(ProfileDocument))]
 [JsonSerializable(typeof(SaveResponse))]
+[JsonSerializable(typeof(ApprovedAction))]
+[JsonSerializable(typeof(IReadOnlyList<ApprovedAction>))]
 [JsonSerializable(typeof(DeleteResponse))]
 [JsonSerializable(typeof(IReadOnlyList<HistoryItem>))]
 [JsonSerializable(typeof(IReadOnlyList<ApprovalItem>))]
