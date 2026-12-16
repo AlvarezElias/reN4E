@@ -8,7 +8,7 @@ public readonly record struct Effective<T>(T Value, bool IsCommon) where T : cla
 /// <summary>
 /// Resolves the knobs and strip of a page. The profile defines controls shared by every page; a page replaces one
 /// whole by defining the same number (an empty <c>{}</c> leaves it blank on purpose). Zones follow the same rule, and
-/// each swipe is inherited on its own. The engine, the editor and the validator all go through here.
+/// each swipe is inherited on its own. The engine and the editor go through here; the validator walks both levels on its own.
 /// </summary>
 public static class ProfileControls
 {

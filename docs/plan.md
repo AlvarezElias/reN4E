@@ -199,7 +199,7 @@ Ejemplo del formato propuesto:
 - **Perillas y franja comunes:** el perfil también acepta `knobs` y `strip` (con la misma forma que en una página) y valen para todas las páginas, así una página sin perillas no deja al usuario sin forma de volver. Reglas, iguales en el motor, el editor y la validación:
   - una perilla de la página reemplaza **entera** a la del perfil con el mismo número; si la página no la define, vale la del perfil;
   - para dejar una perilla vacía en una página se define como `{}`;
-  - las zonas siguen la misma regla, zona por zona;
+  - las zonas siguen la misma regla, zona por zona. Una zona en `{}` no tiene acción propia, así que tocarla hace lo que hace presionar la perilla de abajo (regla de más arriba), si esa perilla tiene acción;
   - `onSwipeLeft` y `onSwipeRight` se heredan cada uno por separado (una página puede reemplazarlos, no dejarlos vacíos);
   - las acciones comunes se aprueban como las de las páginas, con rutas `/knobs/<n>/<evento>` y `/strip/...`.
   Ejemplo en [examples/profiles/comun](../examples/profiles/comun).

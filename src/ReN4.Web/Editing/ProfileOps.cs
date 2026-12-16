@@ -227,6 +227,19 @@ public static class ProfileOps
         }
     }
 
+    /// <summary>"Use the common one": drops the page's own version of the control, including a blank <c>{}</c>.</summary>
+    public static Profile UseCommon(Profile profile, int pageIndex, ControlRef control)
+    {
+        if (!EffectiveControls.PageDefines(profile, pageIndex, control)) return profile;
+        return control.Kind switch
+        {
+            ControlKind.Knob => UpdatePage(profile, pageIndex, p => p with { Knobs = Without(p.Knobs, control.Id) }),
+            ControlKind.Zone => UpdatePage(profile, pageIndex, p => UpdateStrip(p, s => s with { Zones = Without(s.Zones, control.Id) })),
+            ControlKind.Strip => UpdatePage(profile, pageIndex, p => UpdateStrip(p, s => s with { OnSwipeLeft = null, OnSwipeRight = null })),
+            _ => profile,
+        };
+    }
+
     /// <summary>"Only on this page": gives the page its own copy of the common control, to edit apart from the rest.</summary>
     public static Profile MakeLocal(Profile profile, int pageIndex, ControlRef control)
     {

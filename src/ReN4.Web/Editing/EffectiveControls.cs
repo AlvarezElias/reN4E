@@ -36,4 +36,18 @@ public static class EffectiveControls
         ControlKind.Strip => profile.Strip is { OnSwipeLeft: not null } or { OnSwipeRight: not null },
         _ => false,
     };
+
+    /// <summary>True when the page itself defines the control (a blank <c>{}</c> counts).</summary>
+    public static bool PageDefines(Profile profile, int pageIndex, ControlRef control)
+    {
+        if (pageIndex < 0 || pageIndex >= profile.Pages.Count) return false;
+        var page = profile.Pages[pageIndex];
+        return control.Kind switch
+        {
+            ControlKind.Knob => page.Knobs?.ContainsKey(control.Id) == true,
+            ControlKind.Zone => page.Strip?.Zones?.ContainsKey(control.Id) == true,
+            ControlKind.Strip => page.Strip is { OnSwipeLeft: not null } or { OnSwipeRight: not null },
+            _ => false,
+        };
+    }
 }

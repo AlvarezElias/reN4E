@@ -72,7 +72,7 @@
         },
         "knobs": {
           "type": "object",
-          "description": "Perillas del \"1\" al \"4\".",
+          "description": "Perillas del \"1\" al \"4\". Una perilla definida aquí reemplaza entera a la del perfil con el mismo número; con {} la página la deja vacía a propósito.",
           "propertyNames": { "pattern": "^[1-4]$" },
           "additionalProperties": { "$ref": "#/$defs/knob" }
         },
@@ -111,7 +111,7 @@
       "properties": {
         "zones": {
           "type": "object",
-          "description": "Zonas del \"1\" al \"4\".",
+          "description": "Zonas del \"1\" al \"4\". En una página, una zona reemplaza a la del perfil con el mismo número; con {} queda sin acción propia (tocarla hace lo que hace presionar la perilla de abajo).",
           "propertyNames": { "pattern": "^[1-4]$" },
           "additionalProperties": {
             "type": "object",

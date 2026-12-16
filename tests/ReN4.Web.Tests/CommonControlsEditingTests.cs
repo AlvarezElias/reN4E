@@ -238,4 +238,52 @@ public class CommonControlsEditingTests
         Assert.Equal(1, state.PageIndex);
         Assert.Equal(ControlRef.Knob(2), state.Selected);
     }
+
+    [Fact]
+    public void Use_the_common_one_drops_the_page_version_including_a_blank()
+    {
+        var common = ProfileOps.MakeCommon(TwoPages(), 0, Knob1);
+        var blank = ProfileOps.BlankHere(common, 1, Knob1);
+
+        var back = ProfileOps.UseCommon(blank, 1, Knob1);
+
+        Assert.Null(back.Pages[1].Knobs);
+        Assert.True(EffectiveControls.IsCommon(back, 1, Knob1));
+        Assert.Equal("Volumen", back.Knobs!["1"].Title);
+    }
+
+    [Fact]
+    public void Use_the_common_one_works_for_zones_and_swipes()
+    {
+        var profile = ProfileOps.MakeCommon(ProfileOps.MakeCommon(TwoPages(), 0, ControlRef.Zone(1)), 0, ControlRef.Strip);
+        profile = ProfileOps.MakeLocal(ProfileOps.MakeLocal(profile, 1, ControlRef.Zone(1)), 1, ControlRef.Strip);
+        Assert.True(EffectiveControls.PageDefines(profile, 1, ControlRef.Zone(1)));
+        Assert.True(EffectiveControls.PageDefines(profile, 1, ControlRef.Strip));
+
+        profile = ProfileOps.UseCommon(ProfileOps.UseCommon(profile, 1, ControlRef.Zone(1)), 1, ControlRef.Strip);
+
+        Assert.Null(profile.Pages[1].Strip);
+        Assert.True(EffectiveControls.IsCommon(profile, 1, ControlRef.Zone(1)));
+    }
+
+    [Fact]
+    public void Replace_the_common_one_with_the_page_version_and_the_page_defines_it_only_when_present()
+    {
+        var common = ProfileOps.MakeCommon(TwoPages(), 0, Knob1);
+        var own = ProfileOps.UpdateKnob(ProfileOps.MakeLocal(common, 1, Knob1), 1, "1", k => k with { Title = "Nueva" });
+        Assert.True(EffectiveControls.PageDefines(own, 1, Knob1));
+        Assert.False(EffectiveControls.PageDefines(common, 1, Knob1));
+
+        var replaced = ProfileOps.MakeCommon(own, 1, Knob1);
+
+        Assert.Equal("Nueva", replaced.Knobs!["1"].Title);
+        Assert.False(EffectiveControls.PageDefines(replaced, 1, Knob1));
+    }
+
+    [Fact]
+    public void Use_the_common_one_without_a_page_version_changes_nothing()
+    {
+        var common = ProfileOps.MakeCommon(TwoPages(), 0, Knob1);
+        Assert.Same(common, ProfileOps.UseCommon(common, 1, Knob1));
+    }
 }

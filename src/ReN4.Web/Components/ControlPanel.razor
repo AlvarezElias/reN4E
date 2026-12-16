@@ -33,16 +33,30 @@
                     <button type="button" class="btn small" @onclick="() => Ctx.Edit(p => ProfileOps.MakeLocal(p, pageIndex, control))">Solo en esta página</button>
                     @if (control.Kind != ControlKind.Strip)
                     {
-                        <button type="button" class="btn small" @onclick="() => Ctx.Edit(p => ProfileOps.BlankHere(p, pageIndex, control))">Dejar vacía en esta página</button>
+                        <button type="button" class="btn small" @onclick="() => Ctx.Edit(p => ProfileOps.BlankHere(p, pageIndex, control))"
+                                title="@(control.Kind == ControlKind.Zone ? "Tocar la zona seguirá ejecutando lo que hace presionar la perilla de abajo, si tiene acción." : null)">Dejar vacía en esta página</button>
                     }
                 </div>
+                @if (control.Kind == ControlKind.Zone)
+                {
+                    <p class="help">Una zona vacía en esta página sigue haciendo lo que hace presionar la perilla de abajo, si esa perilla tiene acción.</p>
+                }
             }
-            else
+            else if (EffectiveControls.PageDefines(profile, pageIndex, control))
             {
+                var profileDefines = EffectiveControls.ProfileDefines(profile, control);
                 <div class="panel-foot">
-                    <button type="button" class="btn small" @onclick="() => Ctx.Edit(p => ProfileOps.MakeCommon(p, pageIndex, control))">Usar en todas las páginas</button>
+                    @if (profileDefines)
+                    {
+                        <button type="button" class="btn small" @onclick="() => Ctx.Edit(p => ProfileOps.UseCommon(p, pageIndex, control))">Usar la común</button>
+                        <button type="button" class="btn small" @onclick="() => confirmReplace = true">Reemplazar la común con esta</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn small" @onclick="() => Ctx.Edit(p => ProfileOps.MakeCommon(p, pageIndex, control))">Usar en todas las páginas</button>
+                    }
                 </div>
-                @if (EffectiveControls.ProfileDefines(profile, control))
+                @if (profileDefines)
                 {
                     <p class="help">Esta página tiene su propia versión; el perfil define una común que las demás páginas usan.</p>
                 }
@@ -113,7 +127,24 @@
     }
 </div>
 
+@if (confirmReplace)
+{
+    <ConfirmDialog Title="Reemplazar la común" ConfirmText="Reemplazar" Danger="true"
+                   OnCancel="() => confirmReplace = false" OnConfirm="ReplaceCommon">
+        <p>El control común de todas las páginas se reemplaza con el de esta página. Las demás páginas que lo usan cambiarán.</p>
+    </ConfirmDialog>
+}
+
 @code {
+    private bool confirmReplace;
+
+    private void ReplaceCommon()
+    {
+        confirmReplace = false;
+        var control = Ctx.State.Selected!.Value;
+        Ctx.Edit(p => ProfileOps.MakeCommon(p, Ctx.State.PageIndex, control));
+    }
+
     [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
     [Parameter] public EventCallback<string> OnReviewApproval { get; set; }
 
