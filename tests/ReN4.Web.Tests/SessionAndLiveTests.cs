@@ -107,6 +107,23 @@ public class ProfileSessionTests
     }
 
     [Fact]
+    public async Task Guardar_desde_el_editor_pide_aprobar_lo_escrito_y_devuelve_lo_aprobado()
+    {
+        var (session, handler) = Make();
+        Load(handler);
+        await session.LoadAsync("demo");
+        session.State!.Apply(p => ProfileOps.SetName(p, "Otro nombre"));
+
+        handler.Json(HttpStatusCode.OK, Csrf)
+            .Json(HttpStatusCode.OK, """{"id":"demo","revision":"r2","issues":[],"approved":[{"path":"/pages/0/keys/1,1/onPress","summary":"Ejecuta en Terminal: ls"}]}""")
+            .Json(HttpStatusCode.OK, "[]").Json(HttpStatusCode.OK, "[]");
+        var outcome = await session.SaveAsync();
+
+        Assert.Contains("approveEdited=true", handler.Requests.Single(r => r.Method == "PUT").Url);
+        Assert.Equal(1, outcome.ApprovedCount);
+    }
+
+    [Fact]
     public async Task No_envia_un_perfil_con_errores()
     {
         var (session, handler) = Make();

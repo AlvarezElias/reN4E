@@ -20,8 +20,10 @@ public enum SaveKind
     Failed,
 }
 
-public sealed record SaveOutcome(SaveKind Kind, string? Message = null)
+public sealed record SaveOutcome(SaveKind Kind, string? Message = null, IReadOnlyList<ApprovedAction>? Approved = null)
 {
+    public int ApprovedCount => Approved?.Count ?? 0;
+
     public bool IsSaved => Kind == SaveKind.Saved;
 }
 
@@ -156,7 +158,7 @@ public sealed class ProfileSession(ApiClient api, TimeProvider? clock = null)
         Changed?.Invoke();
         try
         {
-            var result = await api.SaveProfileAsync(id, state.Profile, state.Revision, ct).ConfigureAwait(false);
+            var result = await api.SaveProfileAsync(id, state.Profile, state.Revision, approveEdited: true, ct).ConfigureAwait(false);
             return await AfterSaveAsync(state, result, ct).ConfigureAwait(false);
         }
         finally
@@ -196,7 +198,7 @@ public sealed class ProfileSession(ApiClient api, TimeProvider? clock = null)
                 DiskIssues = [];
                 await RefreshApprovalsAsync(ct).ConfigureAwait(false);
                 await RefreshHistoryAsync(ct).ConfigureAwait(false);
-                return new SaveOutcome(SaveKind.Saved);
+                return new SaveOutcome(SaveKind.Saved, Approved: result.Value.Approved);
             case ApiStatus.Conflict:
                 ConflictMessage = result.Message ?? "El archivo del perfil cambió en el disco desde que lo abriste.";
                 return new SaveOutcome(SaveKind.Conflict, ConflictMessage);
