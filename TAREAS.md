@@ -27,7 +27,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T23 | Importador de StreamDock 2: solo perfiles del N4E, rejilla real, imágenes de StreamDock (`.mbg` y de fábrica), acciones del sistema y elegir qué importar | ren4-dev (Sonnet · **high**) | T07b | integrada |
 | T24 | Packs de iconos: importar los `.sdIconPack` y elegir iconos desde el editor | ren4-dev (Sonnet · medium) | T08 | integrada |
 | T26 | Iconos desde una fuente pública (Iconify): buscar, elegir y guardar como pack local | ren4-dev (Sonnet · medium) | T24 | en curso |
-| T13 | Aprobar al guardar desde el editor | ren4-dev (Sonnet · medium) | T11 | en curso |
+| T13 | Aprobar al guardar desde el editor | ren4-dev (Sonnet · medium) | T11 | integrada |
 | T14 | Perillas y franja comunes a todas las páginas | ren4-dev (Sonnet · medium) | T05, T08 | en curso |
 | T25 | Configurar en lenguaje natural: diseño en [docs/configurar-con-ia.md](docs/configurar-con-ia.md), fases T25a–d | Coordinador (Opus) | — | diseño, a acordar con el usuario |
 
@@ -111,6 +111,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
     - `ConcurrencyTests` del motor falla a veces con toda la solución en paralelo y pasa 5 de 5 solo: tiempos ajustados bajo carga. |
 | 2026-12-16 | T10 cerrada con el usuario. La importación real de StreamDock funciona: las teclas que trajo andan. Las dos que no andan son esperables: la perilla 2 es el brillo de la pantalla del Mac (T16), y el registro lo explica ("no se reconoce en esta versión"); la perilla 4 cambia de página en un perfil de una sola página. "Activar en el equipo" funciona. Tocar una zona sin acción propia hace lo de presionar su perilla: en volumen muestra el nivel y silencia. Queda para el final del plan: dormir y despertar el Mac. El usuario no tiene packs de iconos, y pide buscarlos y descargarlos desde una fuente pública (T26). Además fija un objetivo: configurar el equipo en lenguaje natural, sin aprender la herramienta (T25). |
 | 2026-12-16 | Lanzadas T26, T13 y T14 en paralelo (ren4-dev con Sonnet · medium), cada una en su worktree. El usuario sube la prioridad de T26. El coordinador diseña T25 en [docs/configurar-con-ia.md](docs/configurar-con-ia.md). |
+| 2026-12-16 | T13 integrada en `develop` (`9a6c48c`): 1 743 tests, 1 733 pasan y 10 manuales omitidos. La revisión con Opus pidió dos rondas. Primera: «reemplazar tras un conflicto» aprobaba una pendiente editada a mano, y borrar-guardar-deshacer-guardar (o copiar y pegar en dos guardados) aprobaba una importada; se corrigió comparando también con el historial. Segunda: si el archivo lo había escrito el importador, deshacer daba los mismos bytes y la entrada vieja del historial se saltaba por revisión; lo corrigió el coordinador saltando solo la entrada nueva por id, y el editor vacía el portapapeles al recargar. El registro ya no guarda comandos ni URL. Límites documentados en `docs/api-local.md`: historial de 50 versiones, importar y editar a mano no agregan entradas, y editar una secuencia pendiente la aprueba entera. |
 
 ---
 
