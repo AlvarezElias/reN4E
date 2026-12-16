@@ -41,33 +41,45 @@ public static class ProfileActions
                         OnLongPress = Slot(k.Value.OnLongPress, p + "/onLongPress", map),
                     };
                 }),
-                Knobs = page.Knobs?.ToDictionary(k => k.Key, k =>
-                {
-                    var p = JsonPointer.Append(pagePath + "/knobs", k.Key);
-                    return k.Value with
-                    {
-                        OnRotateLeft = Slot(k.Value.OnRotateLeft, p + "/onRotateLeft", map),
-                        OnRotateRight = Slot(k.Value.OnRotateRight, p + "/onRotateRight", map),
-                        OnPress = Slot(k.Value.OnPress, p + "/onPress", map),
-                    };
-                }),
-                Strip = page.Strip is { } strip
-                    ? strip with
-                    {
-                        Zones = strip.Zones?.ToDictionary(z => z.Key, z =>
-                            z.Value with
-                            {
-                                OnTap = Slot(z.Value.OnTap, JsonPointer.Append(pagePath + "/strip/zones", z.Key) + "/onTap", map),
-                            }),
-                        OnSwipeLeft = Slot(strip.OnSwipeLeft, pagePath + "/strip/onSwipeLeft", map),
-                        OnSwipeRight = Slot(strip.OnSwipeRight, pagePath + "/strip/onSwipeRight", map),
-                    }
-                    : null,
+                Knobs = RewriteKnobs(page.Knobs, pagePath, map),
+                Strip = RewriteStrip(page.Strip, pagePath, map),
             });
         }
 
-        return profile with { Pages = pages };
+        return profile with
+        {
+            Knobs = RewriteKnobs(profile.Knobs, "", map),
+            Strip = RewriteStrip(profile.Strip, "", map),
+            Pages = pages,
+        };
     }
+
+    private static Dictionary<string, KnobSpec>? RewriteKnobs(
+        IReadOnlyDictionary<string, KnobSpec>? knobs, string ownerPath, Func<string, ProfileAction, ProfileAction> map) =>
+        knobs?.ToDictionary(k => k.Key, k =>
+        {
+            var p = JsonPointer.Append(ownerPath + "/knobs", k.Key);
+            return k.Value with
+            {
+                OnRotateLeft = Slot(k.Value.OnRotateLeft, p + "/onRotateLeft", map),
+                OnRotateRight = Slot(k.Value.OnRotateRight, p + "/onRotateRight", map),
+                OnPress = Slot(k.Value.OnPress, p + "/onPress", map),
+            };
+        });
+
+    private static StripSpec? RewriteStrip(StripSpec? strip, string ownerPath, Func<string, ProfileAction, ProfileAction> map) =>
+        strip is null
+            ? null
+            : strip with
+            {
+                Zones = strip.Zones?.ToDictionary(z => z.Key, z =>
+                    z.Value with
+                    {
+                        OnTap = Slot(z.Value.OnTap, JsonPointer.Append(ownerPath + "/strip/zones", z.Key) + "/onTap", map),
+                    }),
+                OnSwipeLeft = Slot(strip.OnSwipeLeft, ownerPath + "/strip/onSwipeLeft", map),
+                OnSwipeRight = Slot(strip.OnSwipeRight, ownerPath + "/strip/onSwipeRight", map),
+            };
 
     private static ProfileAction? Slot(ProfileAction? action, string path, Func<string, ProfileAction, ProfileAction> map) =>
         action is null ? null : map(path, action);
@@ -76,6 +88,11 @@ public static class ProfileActions
     public static IReadOnlyList<string> IconFiles(Profile profile)
     {
         var files = new List<string>();
+        foreach (var knob in profile.Knobs?.Values ?? [])
+        {
+            if (knob.Icon?.File is { } f) files.Add(f);
+        }
+
         foreach (var page in profile.Pages)
         {
             foreach (var key in page.Keys?.Values ?? [])

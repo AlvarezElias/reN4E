@@ -1,4 +1,6 @@
 using System.Text.Json.Nodes;
+using ReN4.Core.Actions;
+using ReN4.Core.Json;
 using ReN4.Core.Model;
 
 namespace ReN4.Interchange.StreamDock;
@@ -66,13 +68,116 @@ internal sealed class StreamDockProfileBuilder(
                 $"El perfil parece de un equipo de {_widestColumns}×{_widestRows} teclas: {_reflowedKeys} teclas se repartieron en {_reflowedPages} páginas de hasta {PageSize} teclas, en orden de lectura.");
         }
 
+        var common = LiftCommonControls(pages);
+
         return new Profile
         {
             Id = profileId,
             Name = J.Str(manifest["Name"]) is { Length: > 0 } n && !string.IsNullOrWhiteSpace(n) ? n.Trim() : "Perfil importado",
             ActivateWhen = ActivateWhen(manifest),
-            Pages = pages,
+            Knobs = common.Knobs,
+            Strip = common.Strip,
+            Pages = common.Pages,
         };
+    }
+
+    /// <summary>
+    /// Knobs, zones and swipes that every page defines identically move to the profile, so the pages inherit them.
+    /// Needs two pages or more: with one there is nothing to share. The report locations follow the moved actions.
+    /// </summary>
+    private (IReadOnlyDictionary<string, KnobSpec>? Knobs, StripSpec? Strip, List<Page> Pages) LiftCommonControls(List<Page> pages)
+    {
+        if (pages.Count < 2) return (null, null, pages);
+
+        static string Same<T>(T spec) => spec switch
+        {
+            KnobSpec k => ProfileJson.Serialize(new Profile { Knobs = new Dictionary<string, KnobSpec> { ["0"] = k } }),
+            ZoneSpec z => ProfileJson.Serialize(new Profile { Strip = new StripSpec { Zones = new Dictionary<string, ZoneSpec> { ["0"] = z } } }),
+            ProfileAction a => ProfileJson.Serialize(new Profile { Strip = new StripSpec { OnSwipeLeft = a } }),
+            _ => "",
+        };
+
+        bool AllEqual<T>(Func<Page, T?> get, out T? first) where T : class
+        {
+            first = get(pages[0]);
+            if (first is null) return false;
+            var key = Same(first);
+            return pages.All(p => get(p) is { } other && Same(other) == key);
+        }
+
+        var knobs = new Dictionary<string, KnobSpec>();
+        var zones = new Dictionary<string, ZoneSpec>();
+        StripSpec strip = new();
+        var movedKnobs = new HashSet<string>();
+        var movedZones = new HashSet<string>();
+        var movedSlots = new HashSet<string>();
+
+        foreach (var id in pages.SelectMany(p => p.Knobs?.Keys ?? []).Distinct())
+        {
+            if (AllEqual(p => p.Knobs?.GetValueOrDefault(id), out var knob)) { knobs[id] = knob!; movedKnobs.Add(id); }
+        }
+
+        foreach (var id in pages.SelectMany(p => p.Strip?.Zones?.Keys ?? []).Distinct())
+        {
+            if (AllEqual(p => p.Strip?.Zones?.GetValueOrDefault(id), out var zone)) { zones[id] = zone!; movedZones.Add(id); }
+        }
+
+        if (AllEqual(p => p.Strip?.OnSwipeLeft, out var left)) { strip = strip with { OnSwipeLeft = left }; movedSlots.Add("onSwipeLeft"); }
+        if (AllEqual(p => p.Strip?.OnSwipeRight, out var right)) { strip = strip with { OnSwipeRight = right }; movedSlots.Add("onSwipeRight"); }
+
+        if (movedKnobs.Count == 0 && movedZones.Count == 0 && movedSlots.Count == 0) return (null, null, pages);
+
+        var rewritten = pages.Select(page =>
+        {
+            var remainingKnobs = page.Knobs?.Where(k => !movedKnobs.Contains(k.Key)).ToDictionary();
+            var remainingZones = page.Strip?.Zones?.Where(z => !movedZones.Contains(z.Key)).ToDictionary();
+            var pageStrip = page.Strip is null
+                ? null
+                : page.Strip with
+                {
+                    Zones = remainingZones is { Count: > 0 } ? remainingZones : null,
+                    OnSwipeLeft = movedSlots.Contains("onSwipeLeft") ? null : page.Strip.OnSwipeLeft,
+                    OnSwipeRight = movedSlots.Contains("onSwipeRight") ? null : page.Strip.OnSwipeRight,
+                };
+            return page with
+            {
+                Knobs = remainingKnobs is { Count: > 0 } ? remainingKnobs : null,
+                Strip = pageStrip is { Zones: null, OnSwipeLeft: null, OnSwipeRight: null } ? null : pageStrip,
+            };
+        }).ToList();
+
+        RelocateReport(movedKnobs, movedZones, movedSlots);
+
+        strip = strip with { Zones = zones.Count > 0 ? zones : null };
+        return (
+            knobs.Count > 0 ? knobs : null,
+            strip is { Zones: null, OnSwipeLeft: null, OnSwipeRight: null } ? null : strip,
+            rewritten);
+    }
+
+    private void RelocateReport(HashSet<string> knobs, HashSet<string> zones, HashSet<string> slots)
+    {
+        var prefix = $"{profileId}/pages/";
+        for (var i = 0; i < ctx.Entries.Count; i++)
+        {
+            var entry = ctx.Entries[i];
+            if (entry.TargetLocation is not { } target || !target.StartsWith(prefix, StringComparison.Ordinal)) continue;
+
+            var rest = target[prefix.Length..];
+            var slash = rest.IndexOf('/');
+            if (slash < 0 || !int.TryParse(rest[..slash], out _)) continue;
+
+            var inner = rest[slash..];
+            var parts = inner.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            var moved = parts switch
+            {
+                ["knobs", var k, ..] => knobs.Contains(k),
+                ["strip", "zones", var z, ..] => zones.Contains(z),
+                ["strip", var slot, ..] => slots.Contains(slot),
+                _ => false,
+            };
+            if (moved) ctx.Entries[i] = entry with { TargetLocation = profileId + inner };
+        }
     }
 
     private void Warn(string code, string text) =>

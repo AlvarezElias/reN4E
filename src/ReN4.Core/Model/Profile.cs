@@ -15,6 +15,10 @@ public sealed record Profile
     public string Name { get; init; } = "";
     public ActivateWhen? ActivateWhen { get; init; }
     public IReadOnlyDictionary<string, string>? Variables { get; init; }
+    /// <summary>Knobs shared by every page; a page replaces one by defining the same number. See <see cref="ProfileControls"/>.</summary>
+    public IReadOnlyDictionary<string, KnobSpec>? Knobs { get; init; }
+    /// <summary>Strip shared by every page, zone by zone and swipe by swipe.</summary>
+    public StripSpec? Strip { get; init; }
     public IReadOnlyList<Page> Pages { get; init; } = [];
 }
 

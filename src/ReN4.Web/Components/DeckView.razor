@@ -4,6 +4,7 @@
 @{
     var page = Ctx.State.CurrentPage;
     var pageIndex = Ctx.State.PageIndex;
+    var profile = Ctx.State.Profile;
 }
 
 <div class="deck" role="group" aria-label="Réplica del N4E. Elige una tecla, zona o perilla para editarla.">
@@ -15,7 +16,7 @@
             var path = IssueIndex.ControlPointer(pageIndex, control);
             var errors = Ctx.State.Issues.HasErrorsWithin(path);
             var warnings = !errors && Ctx.State.Issues.HasWarningsWithin(path);
-            var pending = Ctx.Session.Approvals.Any(a => !a.Approved && a.Approvable && a.PageId == page?.Id && a.Control == control.Path);
+            var pending = IsPending(control);
             var selected = Ctx.State.Selected == control;
             <button type="button"
                     class="tile key @(selected ? "selected" : "") @(Ctx.IsLit(control) ? "lit" : "") @(dragOver == control.Id ? "drop" : "")"
@@ -41,18 +42,22 @@
         @for (var n = 1; n <= 4; n++)
         {
             var control = ControlRef.Zone(n);
-            var knob = page?.Knobs?.GetValueOrDefault(n.ToString());
+            var knob = EffectiveControls.Knob(profile, pageIndex, n.ToString());
             var preview = KeyPreview.ForZone(knob);
-            var path = IssueIndex.ControlPointer(pageIndex, control);
-            var errors = Ctx.State.Issues.HasErrorsWithin(path);
-            var pending = Ctx.Session.Approvals.Any(a => !a.Approved && a.Approvable && a.PageId == page?.Id && a.Control == control.Path);
+            var errors = HasErrors(control);
+            var pending = IsPending(control);
+            var common = EffectiveControls.IsCommon(profile, pageIndex, control) || EffectiveControls.IsCommon(profile, pageIndex, ControlRef.Knob(n));
             var selected = Ctx.State.Selected == control;
             <button type="button" class="tile zone @(selected ? "selected" : "") @(Ctx.IsLit(control) ? "lit" : "")"
                     aria-pressed="@(selected ? "true" : "false")"
-                    aria-label="@($"Zona {n} de la franja táctil{(knob?.Title is { } t ? $", muestra {t}" : "")}{(errors ? ". Tiene errores" : "")}")"
+                    aria-label="@($"Zona {n} de la franja táctil{(knob?.Title is { } t ? $", muestra {t}" : "")}{(common ? ". Común a todas las páginas" : "")}{(errors ? ". Tiene errores" : "")}")"
                     @onclick="() => Ctx.State.Select(control)" @key="control.Id">
                 <TileSvg Preview="preview" IconUrl="@IconOf(knob?.Icon)" />
                 <span class="tile-id">@n</span>
+                @if (common)
+                {
+                    <span class="tile-common" aria-hidden="true" title="Común a todas las páginas">común</span>
+                }
                 <TileBadges Errors="errors" Warnings="false" Pending="pending" />
             </button>
         }
@@ -62,17 +67,21 @@
         @for (var n = 1; n <= 4; n++)
         {
             var control = ControlRef.Knob(n);
-            var knob = page?.Knobs?.GetValueOrDefault(n.ToString());
-            var path = IssueIndex.ControlPointer(pageIndex, control);
-            var errors = Ctx.State.Issues.HasErrorsWithin(path);
-            var pending = Ctx.Session.Approvals.Any(a => !a.Approved && a.Approvable && a.PageId == page?.Id && a.Control == control.Path);
+            var knob = EffectiveControls.Knob(profile, pageIndex, n.ToString());
+            var errors = HasErrors(control);
+            var pending = IsPending(control);
+            var common = EffectiveControls.IsCommon(profile, pageIndex, control);
             var selected = Ctx.State.Selected == control;
             var configured = knob is not null && !ProfileOps.KnobIsEmpty(knob);
             <button type="button" class="knob @(selected ? "selected" : "") @(Ctx.IsLit(control) ? "lit" : "") @(configured ? "configured" : "")"
                     aria-pressed="@(selected ? "true" : "false")"
-                    aria-label="@($"Perilla {n}{(knob?.Title is { } t ? $", {t}" : "")}{(errors ? ". Tiene errores" : "")}{(pending ? ". Requiere aprobación" : "")}")"
+                    aria-label="@($"Perilla {n}{(knob?.Title is { } t ? $", {t}" : "")}{(common ? ". Común a todas las páginas" : "")}{(errors ? ". Tiene errores" : "")}{(pending ? ". Requiere aprobación" : "")}")"
                     @onclick="() => Ctx.State.Select(control)" @key="control.Id">
                 <span class="knob-cap" aria-hidden="true">@n</span>
+                @if (common)
+                {
+                    <span class="tile-common" aria-hidden="true" title="Común a todas las páginas">común</span>
+                }
                 <TileBadges Errors="errors" Warnings="false" Pending="pending" />
             </button>
         }
@@ -81,9 +90,8 @@
     <button type="button" class="strip-swipe @(Ctx.State.Selected == ControlRef.Strip ? "selected" : "") @(Ctx.IsLit(ControlRef.Strip) ? "lit" : "")"
             aria-pressed="@(Ctx.State.Selected == ControlRef.Strip ? "true" : "false")"
             @onclick="() => Ctx.State.Select(ControlRef.Strip)">
-        ↔ Deslizamiento de la franja
-        <TileBadges Errors="Ctx.State.Issues.HasErrorsWithin(IssueIndex.ControlPointer(pageIndex, ControlRef.Strip))" Warnings="false"
-                    Pending="@(Ctx.Session.Approvals.Any(a => !a.Approved && a.Approvable && a.PageId == page?.Id && a.Control == "strip"))" />
+        ↔ Deslizamiento de la franja@(EffectiveControls.IsCommon(profile, pageIndex, ControlRef.Strip) ? " (común)" : "")
+        <TileBadges Errors="HasErrors(ControlRef.Strip)" Warnings="false" Pending="IsPending(ControlRef.Strip)" />
     </button>
 </div>
 
@@ -92,6 +100,23 @@
     private string? dragOver;
 
     [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
+
+    // A control the page does not define comes from the profile, and so do its issues and approvals.
+    private bool HasErrors(ControlRef control)
+    {
+        var index = Ctx.State.PageIndex;
+        var profile = Ctx.State.Profile;
+        return Ctx.State.Issues.HasErrorsWithin(IssueIndex.ControlPointer(index, control))
+            || EffectiveControls.IsCommon(profile, index, control) && Ctx.State.Issues.HasErrorsWithin(IssueIndex.ControlPointer(ActionPointer.CommonIndex, control));
+    }
+
+    private bool IsPending(ControlRef control)
+    {
+        var page = Ctx.State.CurrentPage;
+        var common = EffectiveControls.IsCommon(Ctx.State.Profile, Ctx.State.PageIndex, control);
+        return Ctx.Session.Approvals.Any(a => !a.Approved && a.Approvable && a.Control == control.Path
+            && (a.PageId == page?.Id || common && a.PageId == ""));
+    }
 
     private string? IconOf(IconSpec? icon) => icon?.File is { Length: > 0 } file && ProfileValidator.IsSafeRelativePath(file) ? Ctx.AssetUrl(file) : null;
 

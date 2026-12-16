@@ -2,10 +2,13 @@
 @{
     var control = Ctx.State.Selected!.Value;
     var pageIndex = Ctx.State.PageIndex;
-    var basePath = IssueIndex.ControlPointer(pageIndex, control);
-    var key = control.Kind == ControlKind.Key ? ProfileOps.GetKey(Ctx.State.Profile, pageIndex, control.Id) : null;
+    var profile = Ctx.State.Profile;
+    var owner = EffectiveControls.OwnerIndex(profile, pageIndex, control);
+    var common = owner == ActionPointer.CommonIndex;
+    var basePath = IssueIndex.ControlPointer(owner, control);
+    var key = control.Kind == ControlKind.Key ? ProfileOps.GetKey(profile, pageIndex, control.Id) : null;
     var knob = control.Kind is ControlKind.Knob or ControlKind.Zone
-        ? Ctx.State.CurrentPage?.Knobs?.GetValueOrDefault(control.Kind == ControlKind.Knob ? control.Id : control.Id)
+        ? EffectiveControls.Knob(profile, pageIndex, control.Id)
         : null;
     var live = Ctx.IsLit(control);
 }
@@ -19,6 +22,47 @@
         }
         <button type="button" class="btn small" @onclick="() => Ctx.State.Select(null)">Cerrar</button>
     </div>
+
+    @if (control.Kind != ControlKind.Key)
+    {
+        <div class="scope" role="group" aria-label="Alcance del control">
+            @if (common)
+            {
+                <p class="help"><span class="badge ok">Común</span> Vale en todas las páginas que no definan la suya. Lo que cambies aquí cambia en todas ellas.</p>
+                <div class="panel-foot">
+                    <button type="button" class="btn small" @onclick="() => Ctx.Edit(p => ProfileOps.MakeLocal(p, pageIndex, control))">Solo en esta página</button>
+                    @if (control.Kind != ControlKind.Strip)
+                    {
+                        <button type="button" class="btn small" @onclick="() => Ctx.Edit(p => ProfileOps.BlankHere(p, pageIndex, control))"
+                                title="@(control.Kind == ControlKind.Zone ? "Tocar la zona seguirá ejecutando lo que hace presionar la perilla de abajo, si tiene acción." : null)">Dejar vacía en esta página</button>
+                    }
+                </div>
+                @if (control.Kind == ControlKind.Zone)
+                {
+                    <p class="help">Una zona vacía en esta página sigue haciendo lo que hace presionar la perilla de abajo, si esa perilla tiene acción.</p>
+                }
+            }
+            else if (EffectiveControls.PageDefines(profile, pageIndex, control))
+            {
+                var profileDefines = EffectiveControls.ProfileDefines(profile, control);
+                <div class="panel-foot">
+                    @if (profileDefines)
+                    {
+                        <button type="button" class="btn small" @onclick="() => Ctx.Edit(p => ProfileOps.UseCommon(p, pageIndex, control))">Usar la común</button>
+                        <button type="button" class="btn small" @onclick="() => confirmReplace = true">Reemplazar la común con esta</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn small" @onclick="() => Ctx.Edit(p => ProfileOps.MakeCommon(p, pageIndex, control))">Usar en todas las páginas</button>
+                    }
+                </div>
+                @if (profileDefines)
+                {
+                    <p class="help">Esta página tiene su propia versión; el perfil define una común que las demás páginas usan.</p>
+                }
+            }
+        </div>
+    }
 
     @switch (control.Kind)
     {
@@ -34,7 +78,7 @@
                 <h3>Acciones</h3>
                 @foreach (var slot in control.Slots)
                 {
-                    <ActionSlot Pointer="ActionPointer.Of(pageIndex, control, slot.Name)" Label="@slot.Label" OnReview="OnReviewApproval" @key="@(control.Path + slot.Name)" />
+                    <ActionSlot Pointer="ActionPointer.Of(EffectiveControls.OwnerIndex(profile, pageIndex, control, slot.Name), control, slot.Name)" Label="@slot.Label" OnReview="OnReviewApproval" @key="@(control.Path + slot.Name)" />
                 }
             </div>
             <div class="panel-foot">
@@ -54,7 +98,7 @@
                 <h3>Acciones</h3>
                 @foreach (var slot in control.Slots)
                 {
-                    <ActionSlot Pointer="ActionPointer.Of(pageIndex, control, slot.Name)" Label="@slot.Label" OnReview="OnReviewApproval" @key="@(control.Path + slot.Name)" />
+                    <ActionSlot Pointer="ActionPointer.Of(EffectiveControls.OwnerIndex(profile, pageIndex, control, slot.Name), control, slot.Name)" Label="@slot.Label" OnReview="OnReviewApproval" @key="@(control.Path + slot.Name)" />
                 }
             </div>
             <p class="help">En una perilla, la acción de girar se repite en cada clic de giro.</p>
@@ -66,7 +110,7 @@
                 <h3>Acciones</h3>
                 @foreach (var slot in control.Slots)
                 {
-                    <ActionSlot Pointer="ActionPointer.Of(pageIndex, control, slot.Name)" Label="@slot.Label" OnReview="OnReviewApproval" @key="@(control.Path + slot.Name)" />
+                    <ActionSlot Pointer="ActionPointer.Of(EffectiveControls.OwnerIndex(profile, pageIndex, control, slot.Name), control, slot.Name)" Label="@slot.Label" OnReview="OnReviewApproval" @key="@(control.Path + slot.Name)" />
                 }
             </div>
             break;
@@ -76,14 +120,31 @@
                 <h3>Acciones</h3>
                 @foreach (var slot in control.Slots)
                 {
-                    <ActionSlot Pointer="ActionPointer.Of(pageIndex, control, slot.Name)" Label="@slot.Label" OnReview="OnReviewApproval" @key="@(control.Path + slot.Name)" />
+                    <ActionSlot Pointer="ActionPointer.Of(EffectiveControls.OwnerIndex(profile, pageIndex, control, slot.Name), control, slot.Name)" Label="@slot.Label" OnReview="OnReviewApproval" @key="@(control.Path + slot.Name)" />
                 }
             </div>
             break;
     }
 </div>
 
+@if (confirmReplace)
+{
+    <ConfirmDialog Title="Reemplazar la común" ConfirmText="Reemplazar" Danger="true"
+                   OnCancel="() => confirmReplace = false" OnConfirm="ReplaceCommon">
+        <p>El control común de todas las páginas se reemplaza con el de esta página. Las demás páginas que lo usan cambiarán.</p>
+    </ConfirmDialog>
+}
+
 @code {
+    private bool confirmReplace;
+
+    private void ReplaceCommon()
+    {
+        confirmReplace = false;
+        var control = Ctx.State.Selected!.Value;
+        Ctx.Edit(p => ProfileOps.MakeCommon(p, Ctx.State.PageIndex, control));
+    }
+
     [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
     [Parameter] public EventCallback<string> OnReviewApproval { get; set; }
 
@@ -96,7 +157,8 @@
     private void UpdateKnob(Func<KnobSpec, KnobSpec> edit, string? coalesce = null)
     {
         var control = Ctx.State.Selected!.Value;
-        Ctx.Edit(p => ProfileOps.UpdateKnob(p, Ctx.State.PageIndex, control.Id, edit), coalesce);
+        var owner = EffectiveControls.OwnerIndex(Ctx.State.Profile, Ctx.State.PageIndex, control);
+        Ctx.Edit(p => ProfileOps.UpdateKnob(p, owner, control.Id, edit), coalesce);
     }
 
     private void Paste()

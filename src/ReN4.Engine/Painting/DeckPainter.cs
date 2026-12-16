@@ -1,3 +1,4 @@
+using ReN4.Core.Model;
 using ReN4.Engine.Actions;
 using ReN4.Engine.Device;
 using ReN4.Rendering;
@@ -51,7 +52,7 @@ internal sealed class DeckPainter
 
         for (var i = 0; i < geometry.Zones; i++)
         {
-            var knob = view?.Page.Knobs?.GetValueOrDefault((i + 1).ToString());
+            var knob = view is null ? null : ProfileControls.Knob(view.Profile, view.Page, (i + 1).ToString())?.Value;
             plan.Add((new Surface(DeckSurfaceKind.Zone, i), await _art.BuildZoneAsync(view, knob, ct).ConfigureAwait(false)));
         }
 

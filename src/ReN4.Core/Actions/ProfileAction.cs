@@ -182,11 +182,15 @@ public sealed record PageGotoAction : ProfileAction
 public sealed record PageNextAction : ProfileAction
 {
     public override string Type => ActionTypes.PageNext;
+    /// <summary>After the last page, go back to the first. Defaults to true; with false it stays on the last page.</summary>
+    public bool? Wrap { get; init; }
 }
 
 public sealed record PagePreviousAction : ProfileAction
 {
     public override string Type => ActionTypes.PagePrevious;
+    /// <summary>Before the first page, go to the last. Defaults to true; with false it stays on the first page.</summary>
+    public bool? Wrap { get; init; }
 }
 
 public sealed record ProfileSwitchAction : ProfileAction

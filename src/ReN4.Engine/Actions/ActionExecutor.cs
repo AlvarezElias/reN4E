@@ -155,11 +155,11 @@ internal sealed class ActionExecutor(ExecutorServices services, IEngineOps ops, 
             case PageGotoAction goTo:
                 return FromCommand(await ops.GotoPageAsync(goTo.Page ?? "", ct).ConfigureAwait(false));
 
-            case PageNextAction:
-                return FromCommand(await ops.MovePageAsync(1, ct).ConfigureAwait(false));
+            case PageNextAction next:
+                return FromCommand(await ops.MovePageAsync(1, next.Wrap ?? true, ct).ConfigureAwait(false));
 
-            case PagePreviousAction:
-                return FromCommand(await ops.MovePageAsync(-1, ct).ConfigureAwait(false));
+            case PagePreviousAction previous:
+                return FromCommand(await ops.MovePageAsync(-1, previous.Wrap ?? true, ct).ConfigureAwait(false));
 
             case ProfileSwitchAction switchProfile:
                 return FromCommand(await ops.SwitchProfileAsync(switchProfile.Profile ?? "", ct).ConfigureAwait(false));

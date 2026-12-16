@@ -13,8 +13,8 @@ public static class ProfileOps
 
     public static ProfileAction? GetAction(Profile profile, ActionPointer pointer)
     {
-        if (pointer.PageIndex < 0 || pointer.PageIndex >= profile.Pages.Count) return null;
-        var action = ReadSlot(profile.Pages[pointer.PageIndex], pointer.Control, pointer.Slot);
+        if (Owner(profile, pointer.PageIndex) is not { } owner) return null;
+        var action = ReadSlot(owner, pointer.Control, pointer.Slot);
         foreach (var step in pointer.Steps)
         {
             if (action is not SequenceAction { Steps: { } steps } || step < 0 || step >= steps.Count) return null;
@@ -27,12 +27,17 @@ public static class ProfileOps
     /// <summary>Replaces (or, with null, clears) the action at <paramref name="pointer"/>. A missing target leaves the profile as is.</summary>
     public static Profile SetAction(Profile profile, ActionPointer pointer, ProfileAction? action)
     {
-        if (pointer.PageIndex < 0 || pointer.PageIndex >= profile.Pages.Count) return profile;
-        var page = profile.Pages[pointer.PageIndex];
+        if (Owner(profile, pointer.PageIndex) is not { } page) return profile;
         var root = ReadSlot(page, pointer.Control, pointer.Slot);
         var replaced = pointer.IsRoot ? action : ReplaceStep(root, pointer.Steps, 0, action);
         if (ReferenceEquals(replaced, root)) return profile;
-        return UpdatePage(profile, pointer.PageIndex, p => WriteSlot(p, pointer.Control, pointer.Slot, replaced));
+        var updated = UpdatePage(profile, pointer.PageIndex, p => WriteSlot(p, pointer.Control, pointer.Slot, replaced));
+        return pointer.Control.Kind switch
+        {
+            ControlKind.Knob => KeepBlankKnob(profile, updated, pointer.PageIndex, pointer.Control.Id),
+            ControlKind.Zone => KeepBlankZone(profile, updated, pointer.PageIndex, pointer.Control.Id),
+            _ => updated,
+        };
     }
 
     private static ProfileAction? ReplaceStep(ProfileAction? current, IReadOnlyList<int> path, int depth, ProfileAction? replacement)
@@ -126,11 +131,21 @@ public static class ProfileOps
 
     // ---- controls ----
 
+    /// <summary>
+    /// The page at <paramref name="index"/> or, for <see cref="ActionPointer.CommonIndex"/>, a stand-in holding the
+    /// knobs and strip shared by every page, so the same edits work on both.
+    /// </summary>
+    private static Page? Owner(Profile profile, int index) =>
+        index == ActionPointer.CommonIndex ? new Page { Id = "", Knobs = profile.Knobs, Strip = profile.Strip }
+        : index >= 0 && index < profile.Pages.Count ? profile.Pages[index]
+        : null;
+
     public static Profile UpdatePage(Profile profile, int index, Func<Page, Page> edit)
     {
-        if (index < 0 || index >= profile.Pages.Count) return profile;
-        var page = edit(profile.Pages[index]);
-        if (ReferenceEquals(page, profile.Pages[index])) return profile;
+        if (Owner(profile, index) is not { } current) return profile;
+        var page = edit(current);
+        if (ReferenceEquals(page, current)) return profile;
+        if (index == ActionPointer.CommonIndex) return profile with { Knobs = page.Knobs, Strip = page.Strip };
         var pages = profile.Pages.ToList();
         pages[index] = page;
         return profile with { Pages = pages };
@@ -139,8 +154,146 @@ public static class ProfileOps
     public static Profile UpdateKey(Profile profile, int pageIndex, string coordinate, Func<KeySpec, KeySpec> edit) =>
         UpdatePage(profile, pageIndex, p => UpdateKey(p, coordinate, edit));
 
+    /// <summary>
+    /// Edits a knob of a page, or of the profile with <see cref="ActionPointer.CommonIndex"/>. A page knob that ends up
+    /// empty stays as <c>{}</c> when the profile has one with that number: it means "blank here", not "use the common one".
+    /// </summary>
     public static Profile UpdateKnob(Profile profile, int pageIndex, string id, Func<KnobSpec, KnobSpec> edit) =>
-        UpdatePage(profile, pageIndex, p => UpdateKnob(p, id, edit));
+        KeepBlankKnob(profile, UpdatePage(profile, pageIndex, p => UpdateKnob(p, id, edit)), pageIndex, id);
+
+    public static Profile UpdateZone(Profile profile, int pageIndex, string id, Func<ZoneSpec, ZoneSpec> edit) =>
+        KeepBlankZone(profile, UpdatePage(profile, pageIndex, p => UpdateZone(p, id, edit)), pageIndex, id);
+
+    private static Profile KeepBlankKnob(Profile before, Profile after, int pageIndex, string id) =>
+        KeepBlankOverride(before, after, pageIndex, p => p.Knobs?.ContainsKey(id) == true, before.Knobs?.ContainsKey(id) == true,
+            p => p with { Knobs = new Dictionary<string, KnobSpec>(p.Knobs ?? new Dictionary<string, KnobSpec>()) { [id] = new KnobSpec() } });
+
+    private static Profile KeepBlankZone(Profile before, Profile after, int pageIndex, string id) =>
+        KeepBlankOverride(before, after, pageIndex, p => p.Strip?.Zones?.ContainsKey(id) == true, before.Strip?.Zones?.ContainsKey(id) == true,
+            p => UpdateStripKeepingEmpty(p, id));
+
+    private static Page UpdateStripKeepingEmpty(Page page, string id)
+    {
+        var zones = new Dictionary<string, ZoneSpec>(page.Strip?.Zones ?? new Dictionary<string, ZoneSpec>()) { [id] = new ZoneSpec() };
+        return page with { Strip = (page.Strip ?? new StripSpec()) with { Zones = zones } };
+    }
+
+    private static Profile KeepBlankOverride(
+        Profile before, Profile after, int pageIndex, Func<Page, bool> has, bool commonHas, Func<Page, Page> restore)
+    {
+        if (pageIndex == ActionPointer.CommonIndex || !commonHas || pageIndex >= after.Pages.Count) return after;
+        if (!has(before.Pages[pageIndex]) || has(after.Pages[pageIndex])) return after;
+        return UpdatePage(after, pageIndex, restore);
+    }
+
+    // ---- common controls ----
+
+    /// <summary>
+    /// Moves a knob or zone of the page to the profile so every page uses it. Pages that define their own keep it.
+    /// For the strip it moves both swipes.
+    /// </summary>
+    public static Profile MakeCommon(Profile profile, int pageIndex, ControlRef control)
+    {
+        if (pageIndex < 0 || pageIndex >= profile.Pages.Count) return profile;
+        var page = profile.Pages[pageIndex];
+        switch (control.Kind)
+        {
+            case ControlKind.Knob when page.Knobs?.GetValueOrDefault(control.Id) is { } knob:
+            {
+                var common = new Dictionary<string, KnobSpec>(profile.Knobs ?? new Dictionary<string, KnobSpec>()) { [control.Id] = knob };
+                var without = UpdatePage(profile, pageIndex, p => p with { Knobs = Without(p.Knobs, control.Id) });
+                return without with { Knobs = common };
+            }
+            case ControlKind.Zone when page.Strip?.Zones?.GetValueOrDefault(control.Id) is { } zone:
+            {
+                var commonStrip = profile.Strip ?? new StripSpec();
+                var zones = new Dictionary<string, ZoneSpec>(commonStrip.Zones ?? new Dictionary<string, ZoneSpec>()) { [control.Id] = zone };
+                var without = UpdatePage(profile, pageIndex, p => UpdateStrip(p, s => s with { Zones = Without(s.Zones, control.Id) }));
+                return without with { Strip = commonStrip with { Zones = zones } };
+            }
+            case ControlKind.Strip when page.Strip is { } strip && (strip.OnSwipeLeft is not null || strip.OnSwipeRight is not null):
+            {
+                var commonStrip = profile.Strip ?? new StripSpec();
+                commonStrip = commonStrip with
+                {
+                    OnSwipeLeft = strip.OnSwipeLeft ?? commonStrip.OnSwipeLeft,
+                    OnSwipeRight = strip.OnSwipeRight ?? commonStrip.OnSwipeRight,
+                };
+                var without = UpdatePage(profile, pageIndex, p => UpdateStrip(p, s => s with { OnSwipeLeft = null, OnSwipeRight = null }));
+                return without with { Strip = commonStrip };
+            }
+            default:
+                return profile;
+        }
+    }
+
+    /// <summary>"Use the common one": drops the page's own version of the control, including a blank <c>{}</c>.</summary>
+    public static Profile UseCommon(Profile profile, int pageIndex, ControlRef control)
+    {
+        if (!EffectiveControls.PageDefines(profile, pageIndex, control)) return profile;
+        return control.Kind switch
+        {
+            ControlKind.Knob => UpdatePage(profile, pageIndex, p => p with { Knobs = Without(p.Knobs, control.Id) }),
+            ControlKind.Zone => UpdatePage(profile, pageIndex, p => UpdateStrip(p, s => s with { Zones = Without(s.Zones, control.Id) })),
+            ControlKind.Strip => UpdatePage(profile, pageIndex, p => UpdateStrip(p, s => s with { OnSwipeLeft = null, OnSwipeRight = null })),
+            _ => profile,
+        };
+    }
+
+    /// <summary>"Only on this page": gives the page its own copy of the common control, to edit apart from the rest.</summary>
+    public static Profile MakeLocal(Profile profile, int pageIndex, ControlRef control)
+    {
+        if (pageIndex < 0 || pageIndex >= profile.Pages.Count) return profile;
+        return control.Kind switch
+        {
+            ControlKind.Knob when profile.Knobs?.GetValueOrDefault(control.Id) is { } knob =>
+                UpdatePage(profile, pageIndex, p => p.Knobs?.ContainsKey(control.Id) == true
+                    ? p
+                    : p with { Knobs = new Dictionary<string, KnobSpec>(p.Knobs ?? new Dictionary<string, KnobSpec>()) { [control.Id] = knob } }),
+            ControlKind.Zone when profile.Strip?.Zones?.GetValueOrDefault(control.Id) is { } zone =>
+                UpdatePage(profile, pageIndex, p => p.Strip?.Zones?.ContainsKey(control.Id) == true
+                    ? p
+                    : p with
+                    {
+                        Strip = (p.Strip ?? new StripSpec()) with
+                        {
+                            Zones = new Dictionary<string, ZoneSpec>(p.Strip?.Zones ?? new Dictionary<string, ZoneSpec>()) { [control.Id] = zone },
+                        },
+                    }),
+            ControlKind.Strip when profile.Strip is { } common =>
+                UpdatePage(profile, pageIndex, p => UpdateStrip(p, s => s with
+                {
+                    OnSwipeLeft = s.OnSwipeLeft ?? common.OnSwipeLeft,
+                    OnSwipeRight = s.OnSwipeRight ?? common.OnSwipeRight,
+                })),
+            _ => profile,
+        };
+    }
+
+    /// <summary>Leaves the common knob or zone empty on this page by defining it as <c>{}</c>.</summary>
+    public static Profile BlankHere(Profile profile, int pageIndex, ControlRef control)
+    {
+        if (pageIndex < 0 || pageIndex >= profile.Pages.Count) return profile;
+        return control.Kind switch
+        {
+            ControlKind.Knob when profile.Knobs?.ContainsKey(control.Id) == true =>
+                UpdatePage(profile, pageIndex, p => p with
+                {
+                    Knobs = new Dictionary<string, KnobSpec>(p.Knobs ?? new Dictionary<string, KnobSpec>()) { [control.Id] = new KnobSpec() },
+                }),
+            ControlKind.Zone when profile.Strip?.Zones?.ContainsKey(control.Id) == true =>
+                UpdatePage(profile, pageIndex, p => UpdateStripKeepingEmpty(p, control.Id)),
+            _ => profile,
+        };
+    }
+
+    private static Dictionary<string, T>? Without<T>(IReadOnlyDictionary<string, T>? map, string key)
+    {
+        if (map is null) return null;
+        var copy = new Dictionary<string, T>(map);
+        copy.Remove(key);
+        return copy.Count == 0 ? null : copy;
+    }
 
     public static Page UpdateKey(Page page, string coordinate, Func<KeySpec, KeySpec> edit) =>
         UpdateMap(page, page.Keys, coordinate, edit, KeyIsEmpty, (p, map) => p with { Keys = map });

@@ -29,7 +29,7 @@ public static class ActionKinds
         new(ActionTypes.AudioMute, "Silencio", System, "Activa, desactiva o alterna el silencio.", () => new AudioMuteAction { Mode = "toggle" }),
         new(ActionTypes.DeviceBrightness, "Brillo del equipo", System, "Cambia el brillo de las pantallas del N4E.", () => new DeviceBrightnessAction { Step = 10 }),
         new(ActionTypes.PageGoto, "Ir a una página", Navigation, "Salta a otra página del mismo perfil.", () => new PageGotoAction()),
-        new(ActionTypes.PageNext, "Página siguiente", Navigation, "Avanza una página, y vuelve a la primera después de la última.", () => new PageNextAction()),
+        new(ActionTypes.PageNext, "Página siguiente", Navigation, "Avanza una página; después de la última vuelve a la primera, salvo que lo desactives.", () => new PageNextAction()),
         new(ActionTypes.PagePrevious, "Página anterior", Navigation, "Retrocede una página.", () => new PagePreviousAction()),
         new(ActionTypes.ProfileSwitch, "Cambiar de perfil", Navigation, "Activa otro perfil en el equipo.", () => new ProfileSwitchAction()),
         new(ActionTypes.ProfileNext, "Perfil siguiente", Navigation, "Activa el perfil siguiente y, después del último, vuelve al primero.", () => new ProfileNextAction()),

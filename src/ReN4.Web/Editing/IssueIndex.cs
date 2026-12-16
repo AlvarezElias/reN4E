@@ -44,7 +44,9 @@ public sealed class IssueIndex
         All.Any(i => i.Severity == IssueSeverity.Warning && Pointers.IsWithin(i.Path, prefix));
 
     public static string ControlPointer(int pageIndex, ControlRef control) =>
-        Pointers.Join(["pages", pageIndex.ToString(), .. control.Path.Split('/')]);
+        pageIndex == ActionPointer.CommonIndex
+            ? Pointers.Join(control.Path.Split('/'))
+            : Pointers.Join(["pages", pageIndex.ToString(), .. control.Path.Split('/')]);
 
     /// <summary>
     /// A readable place for a problem: <c>Página "Principal" · Tecla 1,2 · Al presionar</c>.
@@ -58,6 +60,12 @@ public sealed class IssueIndex
         if (parts[0] == "variables") return "Variables" + (parts.Length > 1 ? $" · {parts[1]}" : "");
         if (parts[0] == "activateWhen") return "Perfil · apps que lo activan";
         var location = PointerLocation.Parse(pointer);
+        if (location.IsCommon && location.Control is { } common)
+        {
+            return "Común a todas las páginas · " + common.Label
+                + (location.Slot is { } commonSlot ? " · " + ControlRef.SlotLabel(commonSlot) : "");
+        }
+
         if (location.PageIndex is not { } page) return pointer;
         var pageName = profile is not null && page < profile.Pages.Count
             ? profile.Pages[page].Name ?? profile.Pages[page].Id

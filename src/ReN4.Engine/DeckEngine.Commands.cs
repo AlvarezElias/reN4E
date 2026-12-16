@@ -133,7 +133,7 @@ public sealed partial class DeckEngine
             return RuntimeCommandResult.Success;
         }, cancellationToken);
 
-    Task<RuntimeCommandResult> IEngineOps.MovePageAsync(int delta, CancellationToken cancellationToken) =>
+    Task<RuntimeCommandResult> IEngineOps.MovePageAsync(int delta, bool wrap, CancellationToken cancellationToken) =>
         CommandAsync(async () =>
         {
             if (Volatile.Read(ref _view) is not { } view)
@@ -144,7 +144,11 @@ public sealed partial class DeckEngine
             var count = view.Profile.Pages.Count;
             if (count > 1)
             {
-                await SetPageAsync(((view.PageIndex + delta) % count + count) % count).ConfigureAwait(false);
+                var target = wrap ? ((view.PageIndex + delta) % count + count) % count : Math.Clamp(view.PageIndex + delta, 0, count - 1);
+                if (target != view.PageIndex)
+                {
+                    await SetPageAsync(target).ConfigureAwait(false);
+                }
             }
 
             return RuntimeCommandResult.Success;

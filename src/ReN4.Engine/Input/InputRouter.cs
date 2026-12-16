@@ -217,7 +217,7 @@ internal sealed class InputRouter : IDisposable
     {
         public required bool Left { get; init; }
         public required ActiveView? View { get; init; }
-        public required KnobSpec? Spec { get; init; }
+        public required Effective<KnobSpec>? Effective { get; init; }
         public int Count { get; set; } = 1;
         public ITimer? Timer { get; set; }
     }
@@ -242,7 +242,7 @@ internal sealed class InputRouter : IDisposable
         var id = (index + 1).ToString();
         var control = "knobs/" + id;
         _emit(new ControlInputEvent { At = _time.GetUtcNow(), Control = control, Input = ControlInput.Down });
-        if (view?.Page.Knobs?.GetValueOrDefault(id)?.OnPress is { } press)
+        if (view is not null && ProfileControls.Knob(view.Profile, view.Page, id) is { } effective && effective.Value.OnPress is { } press)
         {
             _submit(new ActionRequest
             {
@@ -250,7 +250,7 @@ internal sealed class InputRouter : IDisposable
                 Control = control,
                 UserId = view.UserId,
                 ProfileId = view.ProfileId,
-                Pointer = $"/pages/{view.PageIndex}/knobs/{id}/onPress",
+                Pointer = ProfileControls.KnobPointer(view.PageIndex, id, "onPress", effective.IsCommon),
                 Trigger = "press",
                 Action = press,
                 Variables = view.Variables,
@@ -287,7 +287,7 @@ internal sealed class InputRouter : IDisposable
             {
                 Left = left,
                 View = view,
-                Spec = view?.Page.Knobs?.GetValueOrDefault((index + 1).ToString()),
+                Effective = view is null ? null : ProfileControls.Knob(view.Profile, view.Page, (index + 1).ToString()),
             };
             _knobs[index] = group;
             group.Timer = _time.CreateTimer(_ => FlushKnob(index, group), null, _knobWindow, Timeout.InfiniteTimeSpan);
@@ -327,7 +327,7 @@ internal sealed class InputRouter : IDisposable
             Count = group.Count,
         });
 
-        var action = group.Left ? group.Spec?.OnRotateLeft : group.Spec?.OnRotateRight;
+        var action = group.Left ? group.Effective?.Value.OnRotateLeft : group.Effective?.Value.OnRotateRight;
         if (action is null || group.View is not { } view)
         {
             return;
@@ -340,7 +340,7 @@ internal sealed class InputRouter : IDisposable
             Control = control,
             UserId = view.UserId,
             ProfileId = view.ProfileId,
-            Pointer = $"/pages/{view.PageIndex}/knobs/{id}/{slot}",
+            Pointer = ProfileControls.KnobPointer(view.PageIndex, id, slot, group.Effective!.Value.IsCommon),
             Trigger = group.Left ? "rotateLeft" : "rotateRight",
             Action = action,
             Variables = view.Variables,
@@ -363,9 +363,11 @@ internal sealed class InputRouter : IDisposable
         }
 
         // The zone shows the knob below it, so a zone without its own action does what pressing that knob does.
-        var (action, pointer) = view.Page.Strip?.Zones?.GetValueOrDefault(id)?.OnTap is { } tap
-            ? (tap, $"/pages/{view.PageIndex}/strip/zones/{id}/onTap")
-            : (view.Page.Knobs?.GetValueOrDefault(id)?.OnPress, $"/pages/{view.PageIndex}/knobs/{id}/onPress");
+        var zone = ProfileControls.Zone(view.Profile, view.Page, id);
+        var knob = ProfileControls.Knob(view.Profile, view.Page, id);
+        var (action, pointer) = zone?.Value.OnTap is { } tap
+            ? (tap, ProfileControls.ZonePointer(view.PageIndex, id, zone.Value.IsCommon))
+            : (knob?.Value.OnPress, ProfileControls.KnobPointer(view.PageIndex, id, "onPress", knob?.IsCommon ?? false));
         if (action is null)
         {
             return;
@@ -394,11 +396,13 @@ internal sealed class InputRouter : IDisposable
             Input = left ? ControlInput.SwipeLeft : ControlInput.SwipeRight,
         });
 
-        var action = left ? view?.Page.Strip?.OnSwipeLeft : view?.Page.Strip?.OnSwipeRight;
-        if (action is null || view is null)
+        var swipe = view is null ? null : ProfileControls.Swipe(view.Profile, view.Page, left);
+        if (swipe is not { } found || view is null)
         {
             return;
         }
+
+        var action = found.Value;
 
         _submit(new ActionRequest
         {
@@ -406,7 +410,7 @@ internal sealed class InputRouter : IDisposable
             Control = "strip",
             UserId = view.UserId,
             ProfileId = view.ProfileId,
-            Pointer = $"/pages/{view.PageIndex}/strip/{(left ? "onSwipeLeft" : "onSwipeRight")}",
+            Pointer = ProfileControls.SwipePointer(view.PageIndex, left, found.IsCommon),
             Trigger = left ? "swipeLeft" : "swipeRight",
             Action = action,
             Variables = view.Variables,

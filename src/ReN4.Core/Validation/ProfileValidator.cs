@@ -90,6 +90,8 @@ public static class ProfileValidator
 
             if (profile.Pages.Count == 0) Error("/pages", IssueCodes.PagesEmpty, "El perfil necesita al menos una página.");
 
+            ValidateControls(profile.Knobs, profile.Strip, "");
+
             var seen = new HashSet<string>();
             for (var i = 0; i < profile.Pages.Count; i++)
             {
@@ -123,7 +125,12 @@ public static class ProfileValidator
                 Action(key.OnLongPress, keyPath + "/onLongPress");
             }
 
-            foreach (var (id, knob) in page.Knobs.OrEmpty())
+            ValidateControls(page.Knobs, page.Strip, path);
+        }
+
+        private void ValidateControls(IReadOnlyDictionary<string, KnobSpec>? knobs, StripSpec? strip, string path)
+        {
+            foreach (var (id, knob) in knobs.OrEmpty())
             {
                 var knobPath = JsonPointer.Append(path + "/knobs", id);
                 if (!int.TryParse(id, out var n) || n < 1 || n > options.Layout.Knobs || n.ToString() != id)
@@ -137,7 +144,7 @@ public static class ProfileValidator
                 Action(knob.OnPress, knobPath + "/onPress");
             }
 
-            if (page.Strip is { } strip)
+            if (strip is not null)
             {
                 var stripPath = path + "/strip";
                 foreach (var (id, zone) in strip.Zones.OrEmpty())
