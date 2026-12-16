@@ -54,7 +54,7 @@ La CLI pasa a ser cómoda para un agente:
 - `ren4 validate <archivo> --json`: problemas con ruta, código y mensaje, y código de salida distinto de cero si hay errores.
 - `ren4 import json <archivo> [--replace] [--dry-run]`.
 - `ren4 icons search <texto> [--json]` (con T26).
-- `ren4 apps [--json]`: apps instaladas con su `bundleId`. Solo nombre e id, y solo cuando lo pide el usuario o el agente con permiso.
+- `ren4 apps [--json]`: apps instaladas con su `bundleId`, solo nombre e id. **Decidido (2026-12-16):** es opcional y se activa en el editor tras un aviso y un botón de aceptar; sin eso, no se lee la lista. La lista no sale de la máquina salvo que el usuario la pegue en un chat.
 
 Un `AGENTS.md` en la carpeta de datos no hace falta: la guía se obtiene con `ren4 guide`.
 
@@ -76,7 +76,7 @@ Un servidor MCP por stdio que habla con el `ren4 run` en marcha, con la misma AP
 
 Riesgo principal: **inyección de instrucciones.** Un modelo que leyó una página maliciosa podría intentar meter un `process.run` peligroso. La defensa es la regla de siempre: el MCP no aprueba, y la aprobación la hace una persona en el editor viendo el resumen. El MCP tampoco expone borrar perfiles ni aprobar.
 
-Decisión pendiente: el SDK oficial de MCP para C# es un paquete nuevo (`ModelContextProtocol`). La alternativa es implementar a mano lo mínimo del protocolo (JSON-RPC por stdio: `initialize`, `tools/list` y `tools/call`) con System.Text.Json, que alcanza para estas herramientas y no suma dependencias.
+**Decidido (2026-12-16):** se usa el SDK oficial de MCP para C# (`ModelContextProtocol`), en vez de implementar el protocolo a mano. Sigue los cambios del protocolo sin trabajo nuestro.
 
 ## Piezas comunes
 
@@ -96,8 +96,8 @@ Decisión pendiente: el SDK oficial de MCP para C# es un paquete nuevo (`ModelCo
 
 T25a sola ya cumple el objetivo con cualquier chat. Va después de T13 y T14 porque la guía tiene que contar las perillas comunes y la regla de aprobación.
 
-## Preguntas para el usuario
+## Decisiones del usuario (2026-12-16)
 
-1. ¿Te sirve el orden: primero el nivel 1 (cualquier chat), después la CLI y al final el MCP?
-2. MCP: ¿implementación propia mínima o el paquete oficial de C#?
-3. `ren4 apps` lista tus apps instaladas para que el asistente use los ids correctos. Solo sale de tu máquina si tú pegas el resultado en un chat. ¿Lo incluimos?
+1. Orden: primero el nivel 1, después la CLI y al final el MCP.
+2. MCP con el SDK oficial de C#.
+3. Listado de apps instaladas: opcional, con aviso y aceptación en el editor.

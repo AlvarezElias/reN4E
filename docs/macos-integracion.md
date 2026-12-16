@@ -146,6 +146,14 @@ Salida real en este Mac (proceso lanzado desde la app Claude):
 [ok] /usr/bin/lsappinfo (detectar la app activa)
 ```
 
+### 3.10 Lo que suena ahora (pendiente, T29)
+
+macOS no tiene una API pública para saber qué se reproduce en cualquier app (por ejemplo YouTube en un navegador).
+
+- **Pública:** Música y Spotify responden por AppleScript (título, artista, si suena). Cubre esas dos apps y nada más.
+- **No pública:** el framework privado `MediaRemote` es el que usa el Centro de control. Desde macOS 15.4 solo responde a procesos de Apple con un permiso especial; los proyectos que lo siguen usando lo llaman desde un intérprete del sistema (por ejemplo `/usr/bin/perl`) que sí tiene ese permiso. Puede dejar de funcionar con cualquier actualización de macOS y no es algo que Apple respalde.
+- **Regla para reN4:** lo no público queda **desactivado** hasta que el usuario lo active en el editor, después de leer un aviso que explica qué hace, que usa una interfaz privada de macOS y que puede dejar de funcionar. Sin aceptarlo, no se instala ni se ejecuta nada.
+
 ## 4. Qué se verificó y qué no
 
 Leyenda: **real** = ejecutado en este Mac con el mecanismo verdadero; **compilado** = compila y está probado con dobles o con el script compilado con `osacompile`, pero no se ejecutó contra el sistema.
