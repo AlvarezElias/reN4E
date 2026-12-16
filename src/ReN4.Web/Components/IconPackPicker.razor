@@ -1,9 +1,20 @@
 @* Picks one icon from the installed icon packs. Calls OnPicked with the image bytes; the caller stores it in the profile. *@
 @inject AppState App
 
-<Modal Title="Elegir un icono de un pack" OnClose="OnClose" CssClass="wide icon-picker">
+<Modal Title="Elegir un icono" OnClose="OnClose" CssClass="wide icon-picker">
     <ChildContent>
-        @if (_loadingPacks)
+        <div class="tablist" role="tablist" aria-label="Origen de los iconos">
+            <button type="button" role="tab" class="tab @(_online ? "" : "active")" aria-selected="@(_online ? "false" : "true")"
+                    @onclick="() => _online = false">Mis packs</button>
+            <button type="button" role="tab" class="tab @(_online ? "active" : "")" aria-selected="@(_online ? "true" : "false")"
+                    @onclick="() => _online = true">En internet</button>
+        </div>
+
+        @if (_online)
+        {
+            <OnlineIconSearch OnPicked="OnPicked" />
+        }
+        else if (_loadingPacks)
         {
             <p role="status" class="loading">Cargando packs…</p>
         }
@@ -122,7 +133,7 @@
         }
     </ChildContent>
     <Footer>
-        @if (_packs.Count > 0 && !_showImport)
+        @if (_packs.Count > 0 && !_showImport && !_online)
         {
             <button type="button" class="btn" @onclick="() => _showImport = true">Importar más packs…</button>
         }
@@ -149,6 +160,7 @@
     private int _loadVersion;
     private int _searchVersion;
 
+    private bool _online;
     private bool _showImport;
     private string _importPath = ApiClient.StreamDockIconsFolder;
     private bool _importing;
