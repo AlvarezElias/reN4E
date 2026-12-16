@@ -28,6 +28,7 @@ public static class ActionKinds
         new(ActionTypes.AudioVolume, "Volumen", System, "Sube o baja el volumen del Mac.", () => new AudioVolumeAction { Step = 5 }),
         new(ActionTypes.AudioMute, "Silencio", System, "Activa, desactiva o alterna el silencio.", () => new AudioMuteAction { Mode = "toggle" }),
         new(ActionTypes.DeviceBrightness, "Brillo del equipo", System, "Cambia el brillo de las pantallas del N4E.", () => new DeviceBrightnessAction { Step = 10 }),
+        new(ActionTypes.ScreenBrightness, "Brillo de la pantalla", System, "Sube o baja el brillo de la pantalla del Mac.", () => new ScreenBrightnessAction { Step = 10 }),
         new(ActionTypes.PageGoto, "Ir a una página", Navigation, "Salta a otra página del mismo perfil.", () => new PageGotoAction()),
         new(ActionTypes.PageNext, "Página siguiente", Navigation, "Avanza una página; después de la última vuelve a la primera, salvo que lo desactives.", () => new PageNextAction()),
         new(ActionTypes.PagePrevious, "Página anterior", Navigation, "Retrocede una página.", () => new PagePreviousAction()),

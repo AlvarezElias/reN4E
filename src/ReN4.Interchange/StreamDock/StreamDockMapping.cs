@@ -163,6 +163,12 @@ public static class StreamDockMapping
     public const int VolumeStep = 2;
     public const int BrightnessStep = 10;
 
+    /// <summary>Points per knob click for the Mac screen: one press of the system brightness key (1/16).</summary>
+    public const int ScreenBrightnessKnobStep = 6;
+
+    /// <summary>Points per key press for the Mac screen: two presses of the system key.</summary>
+    public const int ScreenBrightnessKeyStep = 12;
+
     /// <summary><c>actionIdx</c> of <c>system.volume</c> on a key. Unconfirmed: reported as a warning.</summary>
     public static IReadOnlyDictionary<int, (string Type, int Step)> VolumeIndexes { get; } = new Dictionary<int, (string, int)>
     {

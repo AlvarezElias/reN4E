@@ -177,6 +177,7 @@
         { "$ref": "#/$defs/action-audio.volume" },
         { "$ref": "#/$defs/action-audio.mute" },
         { "$ref": "#/$defs/action-device.brightness" },
+        { "$ref": "#/$defs/action-screen.brightness" },
         { "$ref": "#/$defs/action-page.goto" },
         { "$ref": "#/$defs/action-page.next" },
         { "$ref": "#/$defs/action-page.previous" },
@@ -284,7 +285,8 @@
       "required": ["type", "step"],
       "properties": {
         "type": { "const": "audio.volume" },
-        "step": { "type": "integer", "minimum": -100, "maximum": 100, "not": { "const": 0 }, "description": "Cambio en puntos porcentuales; negativo baja el volumen." }
+        "step": { "type": "integer", "minimum": -100, "maximum": 100, "not": { "const": 0 }, "description": "Cambio en puntos porcentuales; negativo baja el volumen." },
+        "feedback": { "enum": ["silent", "system"], "description": "silent (por defecto): sin indicador. system: usa las teclas de volumen del sistema y macOS muestra su indicador; el paso lo decide macOS (1/16 por pulsación)." }
       },
       "additionalProperties": false
     },
@@ -294,7 +296,8 @@
       "required": ["type", "mode"],
       "properties": {
         "type": { "const": "audio.mute" },
-        "mode": { "enum": ["toggle", "on", "off"], "description": "Alternar, silenciar o reactivar." }
+        "mode": { "enum": ["toggle", "on", "off"], "description": "Alternar, silenciar o reactivar." },
+        "feedback": { "enum": ["silent", "system"], "description": "silent (por defecto) o system: usa la tecla de silencio del sistema y macOS muestra su indicador." }
       },
       "additionalProperties": false
     },
@@ -306,6 +309,18 @@
       "properties": {
         "type": { "const": "device.brightness" },
         "step": { "type": "integer", "minimum": -100, "maximum": 100, "description": "Cambio relativo en puntos porcentuales." },
+        "value": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Brillo absoluto de 0 a 100." }
+      },
+      "additionalProperties": false
+    },
+    "action-screen.brightness": {
+      "type": "object",
+      "description": "Cambia el brillo de la pantalla del Mac. Indica step o value, no ambos. El paso usa las teclas de brillo del sistema (macOS muestra su indicador); value necesita que el Mac permita fijar el brillo exacto.",
+      "required": ["type"],
+      "oneOf": [{ "required": ["step"] }, { "required": ["value"] }],
+      "properties": {
+        "type": { "const": "screen.brightness" },
+        "step": { "type": "integer", "minimum": -100, "maximum": 100, "description": "Cambio relativo en puntos porcentuales; macOS lo traduce en pulsaciones (1/16 cada una)." },
         "value": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Brillo absoluto de 0 a 100." }
       },
       "additionalProperties": false

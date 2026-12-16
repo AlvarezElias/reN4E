@@ -500,8 +500,6 @@ public sealed class StreamDockImporterTests
 
     [Theory]
     [InlineData("touchbar.screen.brightness")]
-    [InlineData("touchbar.increasescreenbrightness")]
-    [InlineData("touchbar.decreasescreenbrightness")]
     [InlineData("quickcontrol.microphone")]
     public async Task Touchbar_WithoutEquivalent_KeepsOriginalJsonWithoutDeviceIds(string kind)
     {
@@ -513,6 +511,18 @@ public sealed class StreamDockImporterTests
         Assert.Contains("\"original\"", text);
         Assert.DoesNotContain("DISPOSITIVO-FICTICIO", text);
         Assert.Equal(ActionStatus.Unsupported, run.Entry(kind).Status);
+    }
+
+    [Theory]
+    [InlineData("touchbar.increasescreenbrightness", 12)]
+    [InlineData("touchbar.decreasescreenbrightness", -12)]
+    public async Task ScreenBrightnessKeys_BecomeScreenBrightnessSteps(string kind, int step)
+    {
+        using var run = await SingleAsync(kind);
+
+        var action = Assert.IsType<ScreenBrightnessAction>(run.Key("mi-perfil", "1,1").OnPress);
+        Assert.Equal(step, action.Step);
+        Assert.Equal(ActionStatus.Converted, run.Entry(kind).Status);
     }
 
     [Fact]

@@ -93,7 +93,7 @@ public sealed partial class DeckEngine : IDeckRuntime, IEngineOps, IAsyncDisposa
             _options.DefaultActionTimeout, _options.MaxParallelActions, _options.MaxKnobRepeat, _options.HomeDirectory);
         var services = new ExecutorServices(
             dependencies.AppLauncher, dependencies.ProcessRunner, dependencies.Terminal, dependencies.Keyboard,
-            dependencies.MediaKeys, dependencies.Audio, dependencies.Shortcuts);
+            dependencies.MediaKeys, dependencies.Audio, dependencies.Shortcuts, dependencies.ScreenBrightness);
         _runner = new ActionRunner(
             new ActionExecutor(services, this, _time, limits), _db, this, _time, _tracker, limits, _log, _shutdown.Token);
         _gifs = new GifScheduler(_time, _options.MaxGifUpdatesPerSecond, OnGifDue);

@@ -70,6 +70,12 @@ internal sealed class StreamDockActionConverter(ConversionContext ctx)
                     new DeviceBrightnessAction { Step = StreamDockMapping.BrightnessStep },
                     null,
                     "Convertida: girar sube o baja el brillo del N4E.");
+            case "touchbar.screen.brightness":
+                return Turn(source, sourcePath, targetPath,
+                    new ScreenBrightnessAction { Step = -StreamDockMapping.ScreenBrightnessKnobStep },
+                    new ScreenBrightnessAction { Step = StreamDockMapping.ScreenBrightnessKnobStep },
+                    null,
+                    "Convertida: girar sube o baja el brillo de la pantalla del Mac.");
             case "profile.rotate":
                 return Turn(source, sourcePath, targetPath, new ProfilePreviousAction(), new ProfileNextAction(), null,
                     "Convertida: girar cambia al perfil anterior o siguiente.");
@@ -211,9 +217,11 @@ internal sealed class StreamDockActionConverter(ConversionContext ctx)
             case "touchbar.volume":
                 return Unknown(source, "Es un control deslizante de perilla; en una tecla no tiene equivalente.");
             case "touchbar.screen.brightness":
-                return Unknown(source, ScreenBrightnessMessage);
-            case "touchbar.increasescreenbrightness" or "touchbar.decreasescreenbrightness":
-                return Unknown(source, ScreenBrightnessMessage);
+                return Unknown(source, "Es un control deslizante de perilla; en una tecla no tiene equivalente.");
+            case "touchbar.increasescreenbrightness":
+                return Simple(new ScreenBrightnessAction { Step = StreamDockMapping.ScreenBrightnessKeyStep });
+            case "touchbar.decreasescreenbrightness":
+                return Simple(new ScreenBrightnessAction { Step = -StreamDockMapping.ScreenBrightnessKeyStep });
             default:
                 if (StreamDockMapping.QuickToolApps.TryGetValue(kind, out var app))
                 {
@@ -230,9 +238,6 @@ internal sealed class StreamDockActionConverter(ConversionContext ctx)
                     : "Tipo de acción desconocido.");
         }
     }
-
-    private const string ScreenBrightnessMessage =
-        "Controla el brillo de la pantalla del Mac, que reN4 todavía no maneja: se conserva el icono pero la acción no se ejecuta.";
 
     private static Conversion Simple(ProfileAction action) => new(action, ActionStatus.Converted, "Convertida.");
 

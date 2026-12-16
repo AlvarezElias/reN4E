@@ -145,6 +145,34 @@ public class ValidationTests
         Assert.Contains(TestSupport.ValidateAction(action), i => i.Code == IssueCodes.OutOfRange && i.Severity == IssueSeverity.Error);
 
     [Theory]
+    [InlineData("""{ "type": "screen.brightness", "value": 101 }""")]
+    [InlineData("""{ "type": "screen.brightness", "value": -1 }""")]
+    [InlineData("""{ "type": "screen.brightness", "step": 101 }""")]
+    [InlineData("""{ "type": "screen.brightness", "step": -101 }""")]
+    public void Screen_brightness_out_of_range_is_reported(string action) =>
+        Assert.Contains(TestSupport.ValidateAction(action), i => i.Code == IssueCodes.OutOfRange && i.Severity == IssueSeverity.Error);
+
+    [Theory]
+    [InlineData("""{ "type": "screen.brightness" }""")]
+    [InlineData("""{ "type": "screen.brightness", "step": 1, "value": 5 }""")]
+    public void Screen_brightness_needs_exactly_one_of_step_or_value(string action) =>
+        Single(TestSupport.ValidateAction(action), IssueCodes.ValueInvalid);
+
+    [Theory]
+    [InlineData("""{ "type": "audio.volume", "step": 5, "feedback": "ruidoso" }""")]
+    [InlineData("""{ "type": "audio.mute", "mode": "on", "feedback": "" }""")]
+    public void Unknown_feedback_is_reported(string action) =>
+        Assert.Contains(TestSupport.ValidateAction(action), i => i.Severity == IssueSeverity.Error && i.Path.EndsWith("/feedback"));
+
+    [Theory]
+    [InlineData("""{ "type": "screen.brightness", "step": 10 }""")]
+    [InlineData("""{ "type": "screen.brightness", "value": 0 }""")]
+    [InlineData("""{ "type": "audio.volume", "step": 5, "feedback": "system" }""")]
+    [InlineData("""{ "type": "audio.mute", "mode": "toggle", "feedback": "silent" }""")]
+    public void Valid_new_actions_have_no_issues(string action) =>
+        Assert.Empty(TestSupport.ValidateAction(action));
+
+    [Theory]
     [InlineData("""{ "type": "device.brightness" }""")]
     [InlineData("""{ "type": "device.brightness", "step": 1, "value": 5 }""")]
     public void Brightness_needs_exactly_one_of_step_or_value(string action) =>

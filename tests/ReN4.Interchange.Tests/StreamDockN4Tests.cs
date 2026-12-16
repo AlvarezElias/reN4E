@@ -811,7 +811,7 @@ public sealed class StreamDockN4Tests
     }
 
     [Fact]
-    public async Task ScreenBrightnessKnob_HasNoEquivalent_ButKeepsItsIconAndSaysSo()
+    public async Task ScreenBrightnessKnob_BecomesAMacScreenBrightnessKnob_AndKeepsItsIcon()
     {
         using var run = new SdRun();
         var dir = Sd.Profile(run.Source, "N4E-0001", "Mi N4E", Sd.Actions(("0,0", Sd.Act("touchbar.screen.brightness", controller: "Knob", image: "zona.png"))));
@@ -820,11 +820,12 @@ public sealed class StreamDockN4Tests
         await run.ImportAsync();
 
         var knob = Knob(run);
-        Assert.IsType<UnknownAction>(knob.OnPress);
         Assert.NotNull(knob.Icon);
-        Assert.Null(knob.OnRotateLeft);
+        Assert.Equal(-6, Assert.IsType<ScreenBrightnessAction>(knob.OnRotateLeft).Step);
+        Assert.Equal(6, Assert.IsType<ScreenBrightnessAction>(knob.OnRotateRight).Step);
+        Assert.Null(knob.OnPress);
         var entry = run.Entry("touchbar.screen.brightness");
-        Assert.Equal(ActionStatus.Unsupported, entry.Status);
+        Assert.Equal(ActionStatus.Converted, entry.Status);
         Assert.Contains("pantalla del Mac", entry.Message);
     }
 

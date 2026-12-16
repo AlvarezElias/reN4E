@@ -27,6 +27,7 @@ namespace ReN4.Core.Json;
 [JsonSerializable(typeof(AudioVolumeAction))]
 [JsonSerializable(typeof(AudioMuteAction))]
 [JsonSerializable(typeof(DeviceBrightnessAction))]
+[JsonSerializable(typeof(ScreenBrightnessAction))]
 [JsonSerializable(typeof(PageGotoAction))]
 [JsonSerializable(typeof(PageNextAction))]
 [JsonSerializable(typeof(PagePreviousAction))]

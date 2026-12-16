@@ -40,6 +40,7 @@ internal sealed class EngineHarness : IAsyncDisposable
             Keyboard = Keyboard = new FakeKeyboard(Calls),
             MediaKeys = new FakeMediaKeys(Calls),
             Audio = new FakeAudio(Calls),
+            ScreenBrightness = Screen = new FakeScreenBrightness(Calls),
             Shortcuts = Shortcuts = new FakeShortcuts(Calls),
             Frontmost = Frontmost,
             TimeProvider = Time,
@@ -85,6 +86,8 @@ internal sealed class EngineHarness : IAsyncDisposable
     public FakeKeyboard Keyboard { get; }
 
     public FakeShortcuts Shortcuts { get; }
+
+    public FakeScreenBrightness Screen { get; }
 
     public FakeFrontmost? Frontmost { get; }
 

@@ -89,11 +89,36 @@
             <NumberField Label="Cambio de volumen" Value="@a.Step" Path="@P("step")" Min="-100" Max="100"
                          Help="Positivo sube, negativo baja. En una perilla se aplica en cada clic de giro."
                          ValueChanged="@(v => Set(a with { Step = v }, "step"))" />
+            <CheckField Label="Mostrar el indicador de macOS" Value="@(a.Feedback == "system")"
+                        Help="Usa las teclas de volumen del sistema: macOS muestra su indicador y su sonido, y decide el paso."
+                        ValueChanged="@(v => Set(a with { Feedback = v ? "system" : null }, "feedback"))" />
             break;
         case AudioMuteAction a:
             <SelectField Label="Modo" Value="@a.Mode" Path="@P("mode")"
                          Options="@(ActionKinds.MuteModes.Select(m => (m, ActionKinds.MuteLabel(m))).ToList())"
                          ValueChanged="@(v => Set(a with { Mode = v }, "mode"))" />
+            <CheckField Label="Mostrar el indicador de macOS" Value="@(a.Feedback == "system")"
+                        Help="Usa la tecla de silencio del sistema: macOS muestra su indicador."
+                        ValueChanged="@(v => Set(a with { Feedback = v ? "system" : null }, "feedback"))" />
+            break;
+        case ScreenBrightnessAction a:
+            var screenByValue = a.Value is not null;
+            <SelectField Label="Cómo cambiar el brillo" Value="@(screenByValue ? "value" : "step")"
+                         Options="@(new List<(string, string)> { ("step", "Subir o bajar en pasos"), ("value", "Fijar un valor") })"
+                         ValueChanged="@(v => Set(v == "value" ? new ScreenBrightnessAction { Value = 50 } : new ScreenBrightnessAction { Step = 10 }, "mode"))" />
+            @if (screenByValue)
+            {
+                <NumberField Label="Brillo (0 a 100)" Value="@a.Value" Path="@P("value")" Min="0" Max="100"
+                             Help="Algunos Mac no permiten fijar el brillo exacto; usa un paso si falla."
+                             ValueChanged="@(v => Set(a with { Value = v }, "value"))" />
+            }
+            else
+            {
+                <NumberField Label="Cambio de brillo" Value="@a.Step" Path="@P("step")" Min="-100" Max="100"
+                             Help="Positivo sube, negativo baja. macOS muestra su indicador y decide el paso real."
+                             ValueChanged="@(v => Set(a with { Step = v }, "step"))" />
+            }
+
             break;
         case DeviceBrightnessAction a:
             var byValue = a.Value is not null;

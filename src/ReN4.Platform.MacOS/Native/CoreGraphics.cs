@@ -19,5 +19,6 @@ internal static unsafe partial class CoreGraphics
     [LibraryImport(Lib)] public static partial void CGEventKeyboardSetUnicodeString(nint cgEvent, nint length, ushort* text);
     [LibraryImport(Lib)] public static partial void CGEventPost(int tap, nint cgEvent);
     [LibraryImport(Lib)] public static partial uint CGEventGetType(nint cgEvent);
+    [LibraryImport(Lib)] public static partial uint CGMainDisplayID();
     [LibraryImport(Lib)] public static partial nint CGWindowListCopyWindowInfo(uint option, uint relativeToWindow);
 }

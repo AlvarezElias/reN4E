@@ -116,6 +116,26 @@ internal sealed class FakeMediaKeys(CallLog log) : IMediaKeys
     }
 }
 
+internal sealed class FakeScreenBrightness(CallLog log) : IScreenBrightness
+{
+    /// <summary>What the "screen" reports; null means this Mac does not answer.</summary>
+    public int? Level { get; set; } = 40;
+
+    public int? Get() => Level;
+
+    public PlatformResult Set(int percent)
+    {
+        if (Level is null)
+        {
+            return PlatformResult.Fail(ScreenBrightness.UnavailableMessage);
+        }
+
+        log.Add($"screen-set:{percent}");
+        Level = percent;
+        return PlatformResult.Ok();
+    }
+}
+
 internal sealed class FakeAudio(CallLog log) : IAudioControl
 {
     private static AudioResult Done => new(true, "ok", new VolumeState(50, false));

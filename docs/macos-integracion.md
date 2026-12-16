@@ -86,7 +86,20 @@ Las teclas multimedia no son códigos de tecla normales. macOS las entrega como 
 
 **Mecanismo elegido:** `objc_msgSend` (puntero a función tipado, con `CGPoint` como estructura de dos `double`) → `-[NSEvent CGEvent]` → `CGEventPost` en `kCGHIDEventTap`. Se carga AppKit con `NativeLibrary.Load` (las clases viven ahí) **sin** crear una `NSApplication` ni un bucle principal, y se envuelve todo en un `NSAutoreleasePool` (`objc_autoreleasePoolPush/Pop`).
 
-Teclas: `NX_KEYTYPE_PLAY` = 16, `NEXT` = 17 y `PREVIOUS` = 18, de `IOKit/hidsystem/ev_keymap.h`. No se usó `IOHIDPostEvent` (API antigua de IOKit): el camino de `NSEvent` es el que usan las apps actuales y necesita el mismo permiso que el teclado.
+Teclas: `NX_KEYTYPE_PLAY` = 16, `NEXT` = 17 y `PREVIOUS` = 18, de `IOKit/hidsystem/ev_keymap.h`. También las teclas de sistema `SOUND_UP` = 0, `SOUND_DOWN` = 1, `BRIGHTNESS_UP` = 2, `BRIGHTNESS_DOWN` = 3 y `MUTE` = 7, por el mismo camino. No se usó `IOHIDPostEvent` (API antigua de IOKit): el camino de `NSEvent` es el que usan las apps actuales y necesita el mismo permiso que el teclado.
+
+**Teclas de sistema y su paso.** Con ellas macOS muestra su propio indicador (y el sonido de volumen) y decide el paso: 1/16 por pulsación (6,25 puntos). `SystemKeySteps.PressesFor(step)` traduce un `step` en pulsaciones: `round(|step| / 6.25)`, mínimo 1 y máximo 16 (1 → 1, 6 → 1, 7 → 1, 12 → 2, 100 → 16; el signo elige subir o bajar). Necesitan el permiso de Accesibilidad ("Device Control and Data Access" en el aviso del sistema), que ya se pide para el teclado; sin él, el mismo mensaje claro.
+
+- `audio.volume` y `audio.mute` con `feedback: "system"` usan `SOUND_UP`/`SOUND_DOWN`/`MUTE` y después leen el estado con `AudioControl.GetAsync`, para que la zona siga mostrando el nivel. `mute` con `on` u `off` mira antes el estado, porque la tecla solo alterna. Sin `feedback` (o `"silent"`) se mantiene el AppleScript de §3.6.
+- `screen.brightness` con `step` usa `BRIGHTNESS_UP`/`BRIGHTNESS_DOWN`: funciona con la pantalla integrada y con los monitores de Apple. Los monitores externos que no son de Apple (DDC) no se controlan.
+
+### 3.5.1 `ScreenBrightness` (interfaz privada)
+
+Para leer y fijar un valor exacto (`screen.brightness` con `value`, y el nivel que se muestra en la zona) se usa el framework **privado** `DisplayServices` (`/System/Library/PrivateFrameworks/DisplayServices.framework`): `DisplayServicesGetBrightness(displayID, float*)` y `DisplayServicesSetBrightness(displayID, float)` sobre `CGMainDisplayID()`, con el brillo de 0 a 1. Se carga con `NativeLibrary.TryLoad` y cada símbolo con `TryGetExport`: si el framework, un símbolo o la pantalla no responden, la función queda deshabilitada **sin excepción**.
+
+- Con `value` y sin `DisplayServices`: "Este Mac no permite fijar el brillo exacto; usa un paso".
+- Con `step` sin `DisplayServices`: las teclas funcionan igual, pero la zona no muestra el nivel.
+- **Riesgo:** al ser privada, Apple puede cambiarla o quitarla sin aviso; por eso nada depende de ella salvo `value` y el nivel. Los tests nunca la cargan (interfaz falsa); la prueba contra el Mac real es manual.
 
 ### 3.6 `AudioControl`
 

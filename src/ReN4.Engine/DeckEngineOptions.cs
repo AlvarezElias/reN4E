@@ -59,6 +59,9 @@ public sealed record DeckEngineDependencies
     public required IAudioControl Audio { get; init; }
     public required IShortcutsRunner Shortcuts { get; init; }
 
+    /// <summary>Exact brightness of the Mac's screen. Null means this Mac cannot read or set it (steps still work).</summary>
+    public IScreenBrightness? ScreenBrightness { get; init; }
+
     /// <summary>Source of "which app is in front". Null disables switching profiles by app.</summary>
     public IFrontmostApp? Frontmost { get; init; }
 
@@ -82,6 +85,7 @@ public sealed record DeckEngineDependencies
             MediaKeys = new MediaKeys(),
             Audio = new AudioControl(runner),
             Shortcuts = new ShortcutsRunner(runner),
+            ScreenBrightness = new ScreenBrightness(),
             Frontmost = frontmost,
         };
     }

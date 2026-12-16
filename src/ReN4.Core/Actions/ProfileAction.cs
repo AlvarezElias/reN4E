@@ -17,6 +17,7 @@ public static class ActionTypes
     public const string AudioVolume = "audio.volume";
     public const string AudioMute = "audio.mute";
     public const string DeviceBrightness = "device.brightness";
+    public const string ScreenBrightness = "screen.brightness";
     public const string PageGoto = "page.goto";
     public const string PageNext = "page.next";
     public const string PagePrevious = "page.previous";
@@ -42,6 +43,7 @@ public static class ActionTypes
         [AudioVolume] = typeof(AudioVolumeAction),
         [AudioMute] = typeof(AudioMuteAction),
         [DeviceBrightness] = typeof(DeviceBrightnessAction),
+        [ScreenBrightness] = typeof(ScreenBrightnessAction),
         [PageGoto] = typeof(PageGotoAction),
         [PageNext] = typeof(PageNextAction),
         [PagePrevious] = typeof(PagePreviousAction),
@@ -157,6 +159,8 @@ public sealed record AudioVolumeAction : ProfileAction
 {
     public override string Type => ActionTypes.AudioVolume;
     public int? Step { get; init; }
+    /// <summary>"silent" (default) or "system": the system keys, so macOS shows its own indicator and sound.</summary>
+    public string? Feedback { get; init; }
 }
 
 public sealed record AudioMuteAction : ProfileAction
@@ -164,11 +168,20 @@ public sealed record AudioMuteAction : ProfileAction
     public override string Type => ActionTypes.AudioMute;
     /// <summary>"toggle", "on" or "off".</summary>
     public string? Mode { get; init; }
+    /// <summary>"silent" (default) or "system".</summary>
+    public string? Feedback { get; init; }
 }
 
 public sealed record DeviceBrightnessAction : ProfileAction
 {
     public override string Type => ActionTypes.DeviceBrightness;
+    public int? Step { get; init; }
+    public int? Value { get; init; }
+}
+
+public sealed record ScreenBrightnessAction : ProfileAction
+{
+    public override string Type => ActionTypes.ScreenBrightness;
     public int? Step { get; init; }
     public int? Value { get; init; }
 }

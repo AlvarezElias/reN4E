@@ -23,6 +23,7 @@ public static class ProfileValidator
 
     private static readonly string[] MediaCommands = ["playpause", "next", "previous"];
     private static readonly string[] MuteModes = ["toggle", "on", "off"];
+    private static readonly string[] FeedbackModes = ["silent", "system"];
     private static readonly string[] ErrorModes = ["stop", "continue"];
     private static readonly string[] Fits = ["contain", "cover"];
     private static readonly string[] Positions = ["top", "middle", "bottom"];
@@ -308,9 +309,20 @@ public static class ProfileValidator
                         Error(path + "/step", IssueCodes.OutOfRange, "step debe estar entre -100 y 100 y no puede ser 0.");
                     }
 
+                    if (v.Feedback is not null) OneOf(v.Feedback, FeedbackModes, path + "/feedback", "feedback");
                     break;
                 case AudioMuteAction m:
                     OneOf(m.Mode, MuteModes, path + "/mode", "mode");
+                    if (m.Feedback is not null) OneOf(m.Feedback, FeedbackModes, path + "/feedback", "feedback");
+                    break;
+                case ScreenBrightnessAction sb:
+                    if ((sb.Step is null) == (sb.Value is null))
+                    {
+                        Error(path, IssueCodes.ValueInvalid, "Indica exactamente uno de los dos: step o value.");
+                    }
+
+                    Range(sb.Step, -100, 100, path + "/step", "step");
+                    Range(sb.Value, 0, 100, path + "/value", "value");
                     break;
                 case DeviceBrightnessAction b:
                     if ((b.Step is null) == (b.Value is null))
