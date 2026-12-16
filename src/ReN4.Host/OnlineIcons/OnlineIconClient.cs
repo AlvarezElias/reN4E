@@ -13,6 +13,12 @@ public enum OnlineFailure
     Network,
     NotFound,
 
+    /// <summary>The target already exists and is not ours to change (a pack with the same id that did not come from Iconify).</summary>
+    Conflict,
+
+    /// <summary>Writing to the local disk failed.</summary>
+    Storage,
+
     /// <summary>The icon (or collection) exists but reN4 cannot draw it safely, or its licence is not accepted.</summary>
     Unsupported,
 
@@ -288,7 +294,8 @@ public sealed partial class OnlineIconClient
                 return Failed("Iconify respondió algo que no se entiende.");
             }
         }
-        catch (HttpRequestException)
+        // A connection cut while the body is being read comes as an IOException (HttpIOException), not as HttpRequestException.
+        catch (Exception e) when (e is HttpRequestException or IOException)
         {
             return Failed("No se pudo conectar con Iconify. Revisa tu conexión a internet e inténtalo de nuevo.");
         }
@@ -312,11 +319,16 @@ public sealed partial class OnlineIconClient
             return null;
         }
 
-        var text = value.GetString()!;
-        // Control characters out: these strings end up in files and in the editor.
-        text = new string(text.Where(c => !char.IsControl(c) || c is '\n').ToArray()).Trim();
+        // One line only: these strings end up in files and in the editor. Line breaks become spaces; other control and
+        // format characters (like the right-to-left override) are dropped.
+        var text = string.Concat(value.GetString()!.Select(c => c is '\n' or '\r' or '\t' ? " " : IsInvisible(c) ? "" : c.ToString())).Trim();
+        text = System.Text.RegularExpressions.Regex.Replace(text, " {2,}", " ");
         return text.Length == 0 ? null : text.Length > max ? text[..max] : text;
     }
+
+    private static bool IsInvisible(char c) =>
+        char.IsControl(c) || char.GetUnicodeCategory(c) is System.Globalization.UnicodeCategory.Format
+            or System.Globalization.UnicodeCategory.LineSeparator or System.Globalization.UnicodeCategory.ParagraphSeparator;
 
     // An icon body is kept exactly as served (a tab between two numbers matters); the rasterizer enforces its own size limit.
     private static string? RawText(JsonElement parent, string name) =>

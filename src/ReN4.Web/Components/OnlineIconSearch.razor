@@ -162,7 +162,8 @@
         if (_enabled == true && _collections.Count == 0) await LoadCollections();
     }
 
-    // Waits for a pause in typing before going out to the internet; a newer keystroke cancels the older request.
+    // Waits for a pause in typing before going out to the internet. A newer keystroke does not cancel the older request:
+    // its answer is simply ignored.
     private async Task Search(string value)
     {
         _query = value;
@@ -186,6 +187,7 @@
         var text = _query.Trim();
         if (text.Length == 0)
         {
+            _searching = false;
             _icons = [];
             _searched = false;
             _error = null;

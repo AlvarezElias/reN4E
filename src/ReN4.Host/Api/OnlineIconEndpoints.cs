@@ -211,6 +211,8 @@ internal static class OnlineIconEndpoints
             OnlineFailure.NotFound => StatusCodes.Status404NotFound,
             OnlineFailure.Unsupported => StatusCodes.Status422UnprocessableEntity,
             OnlineFailure.Invalid => StatusCodes.Status400BadRequest,
+            OnlineFailure.Conflict => StatusCodes.Status409Conflict,
+            OnlineFailure.Storage => StatusCodes.Status500InternalServerError,
             _ => StatusCodes.Status502BadGateway,
         }, message);
 }

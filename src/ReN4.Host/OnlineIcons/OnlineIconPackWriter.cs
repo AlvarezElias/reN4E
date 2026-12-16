@@ -76,11 +76,12 @@ public static partial class OnlineIconPackWriter
         {
             Directory.CreateDirectory(packsDirectory);
             var icon = new PackIcon(file, name, [collection.Prefix, color]);
-            return Directory.Exists(root) ? Append(root, icon, png, relative, id) : Create(packsDirectory, root, collection, icon, png, clock, id, relative);
+            return Directory.Exists(root) ? Append(root, collection.Prefix, icon, png, relative, id) : Create(packsDirectory, root, collection, icon, png, clock, id, relative);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return OnlineResult<SavedOnlineIcon>.Fail(OnlineFailure.Network, "No se pudo guardar el icono: " + e.Message);
+            // The exception message carries absolute paths of the user's folders: it stays out of the answer.
+            return OnlineResult<SavedOnlineIcon>.Fail(OnlineFailure.Storage, "No se pudo guardar el icono en el disco.");
         }
     }
 
@@ -105,12 +106,15 @@ public static partial class OnlineIconPackWriter
         }
     }
 
-    private static OnlineResult<SavedOnlineIcon> Append(string root, PackIcon icon, byte[] png, string relative, string id)
+    private static OnlineResult<SavedOnlineIcon> Append(string root, string prefix, PackIcon icon, byte[] png, string relative, string id)
     {
+        // Only a pack this feature made (its manifest points at the collection page) is extended: an imported pack that
+        // happens to have the same id keeps its own files and licence.
         var contents = IconPackFormat.Read(root);
-        if (contents.Error is not null || contents.Manifest is not { } manifest || manifest.ImagesDirectory != ImagesDirectory)
+        if (contents.Error is not null || contents.Manifest is not { } manifest
+            || manifest.Url != CollectionUrl(prefix) || manifest.ImagesDirectory != ImagesDirectory)
         {
-            return OnlineResult<SavedOnlineIcon>.Fail(OnlineFailure.Network, $"El pack \"{id}\" ya existe y no se puede ampliar: " + (contents.Error ?? "su carpeta de imágenes es otra."));
+            return OnlineResult<SavedOnlineIcon>.Fail(OnlineFailure.Conflict, $"Ya hay un pack {id} que no viene de Iconify.");
         }
 
         var icons = contents.Icons.ToList();

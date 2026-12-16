@@ -9,8 +9,9 @@ public sealed record OnlineIcon(RemoteCollection Collection, string Name, Remote
 /// What the editor may offer: collections with an accepted licence and no palette of their own, and icons that
 /// <see cref="SvgIconRasterizer"/> can draw. Collections are cached for 24 hours and icons for a while, in memory only.
 /// </summary>
-public sealed class OnlineIconCatalog(OnlineIconClient client, TimeProvider clock)
+public sealed class OnlineIconCatalog(OnlineIconClient client, TimeProvider clock, TimeSpan? searchTimeout = null)
 {
+    public static readonly TimeSpan DefaultSearchTimeout = TimeSpan.FromSeconds(20);
     public static readonly TimeSpan CollectionsLifetime = TimeSpan.FromHours(24);
     private const int IconBatch = 40;
     private const int MaxCachedIcons = 4_000;
@@ -61,6 +62,22 @@ public sealed class OnlineIconCatalog(OnlineIconClient client, TimeProvider cloc
     public async Task<OnlineResult<IReadOnlyList<(RemoteCollection Collection, string Name)>>> SearchAsync(
         string query, string? prefix, int limit, CancellationToken ct)
     {
+        // The whole search has a limit of its own on top of the one of each request.
+        using var total = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        total.CancelAfter(searchTimeout ?? DefaultSearchTimeout);
+        try
+        {
+            return await SearchCoreAsync(query, prefix, limit, total.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return OnlineResult<IReadOnlyList<(RemoteCollection, string)>>.Fail(OnlineFailure.Network, "La búsqueda en Iconify tardó demasiado. Inténtalo de nuevo.");
+        }
+    }
+
+    private async Task<OnlineResult<IReadOnlyList<(RemoteCollection Collection, string Name)>>> SearchCoreAsync(
+        string query, string? prefix, int limit, CancellationToken ct)
+    {
         var collections = await GetCollectionsAsync(ct).ConfigureAwait(false);
         if (collections.Value is not { } known)
         {
@@ -81,19 +98,41 @@ public sealed class OnlineIconCatalog(OnlineIconClient client, TimeProvider cloc
         }
 
         var candidates = found.Where(h => byPrefix.ContainsKey(h.Prefix)).Take(limit + 20).ToList();
-        var result = new List<(RemoteCollection, string)>();
-        foreach (var group in candidates.GroupBy(c => c.Prefix))
+        var failedPrefixes = new HashSet<string>(StringComparer.Ordinal);
+        OnlineResult<bool> firstFailure = default;
+        var groups = candidates.GroupBy(c => c.Prefix).ToList();
+        foreach (var group in groups)
         {
             foreach (var batch in group.Select(c => c.Name).Chunk(IconBatch))
             {
                 var loaded = await EnsureAsync(group.Key, batch, ct).ConfigureAwait(false);
-                if (loaded.Error is not null)
+                if (loaded.Error is null)
+                {
+                    continue;
+                }
+
+                // One collection failing must not hide the others; with a single collection chosen there is nothing else to show.
+                if (prefix is not null)
                 {
                     return OnlineResult<IReadOnlyList<(RemoteCollection, string)>>.Fail(loaded.Failure, loaded.Error);
                 }
+
+                if (failedPrefixes.Count == 0)
+                {
+                    firstFailure = loaded;
+                }
+
+                failedPrefixes.Add(group.Key);
+                break;
             }
         }
 
+        if (groups.Count > 0 && failedPrefixes.Count == groups.Count)
+        {
+            return OnlineResult<IReadOnlyList<(RemoteCollection, string)>>.Fail(firstFailure.Failure, firstFailure.Error!);
+        }
+
+        var result = new List<(RemoteCollection, string)>();
         foreach (var hit in candidates)
         {
             if (result.Count >= limit)
@@ -101,7 +140,8 @@ public sealed class OnlineIconCatalog(OnlineIconClient client, TimeProvider cloc
                 break;
             }
 
-            if (Cached(hit.Prefix, hit.Name) is { } icon && !icon.Unsupported && SvgIconRasterizer.IsSupported(icon.Body, icon.Width, icon.Height))
+            // Whether an icon can be drawn was decided once, when it was fetched.
+            if (!failedPrefixes.Contains(hit.Prefix) && Cached(hit.Prefix, hit.Name) is { Unsupported: false })
             {
                 result.Add((byPrefix[hit.Prefix], hit.Name));
             }
@@ -169,14 +209,19 @@ public sealed class OnlineIconCatalog(OnlineIconClient client, TimeProvider cloc
             return OnlineResult<bool>.Fail(fetched.Failure, fetched.Error!);
         }
 
+        // Analysed once, here. An icon that cannot be drawn is remembered without its body, so it is neither analysed
+        // again nor kept in memory.
+        var checkedIcons = icons.Select(i => (i.Key, Icon: i.Value.Unsupported || !SvgIconRasterizer.IsSupported(i.Value.Body, i.Value.Width, i.Value.Height)
+            ? i.Value with { Body = "", Unsupported = true }
+            : i.Value)).ToList();
         lock (_icons)
         {
-            if (_icons.Count + icons.Count > MaxCachedIcons)
+            if (_icons.Count + checkedIcons.Count > MaxCachedIcons)
             {
                 _icons.Clear();
             }
 
-            foreach (var (name, icon) in icons)
+            foreach (var (name, icon) in checkedIcons)
             {
                 _icons[prefix + ":" + name] = (clock.GetUtcNow(), icon);
             }

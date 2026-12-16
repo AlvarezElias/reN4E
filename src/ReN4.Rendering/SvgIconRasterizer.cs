@@ -7,9 +7,10 @@ using SkiaSharp;
 namespace ReN4.Rendering;
 
 /// <summary>
-/// A deliberately small SVG renderer for the body of one monochrome icon (the fragment Iconify serves). It draws only what it
-/// understands: any element or paint it does not know makes the whole icon be rejected, so a hostile SVG (script, external
-/// image, style, gradient...) never gets near anything. DTDs are refused and no external resource is ever opened.
+/// A deliberately small SVG renderer for the body of one monochrome icon (the fragment Iconify serves). It only draws the
+/// elements it knows: any other element, and any paint or transform it cannot read, makes the whole icon be rejected, so a
+/// hostile SVG (script, external image, style, gradient...) never gets near anything. Unknown presentation attributes (for
+/// example <c>display</c>) are ignored, not rejected. DTDs are refused and no external resource is ever opened.
 /// </summary>
 public static partial class SvgIconRasterizer
 {
@@ -94,8 +95,22 @@ public static partial class SvgIconRasterizer
             MaxCharactersFromEntities = 0,
             MaxCharactersInDocument = MaxBodyChars + 200,
         };
-        using var text = new StringReader($"<svg xmlns=\"{SvgNamespace}\">{body}</svg>");
-        using var reader = XmlReader.Create(text, settings);
+        var wrapped = $"<svg xmlns=\"{SvgNamespace}\">{body}</svg>";
+
+        // Building the tree is quadratic with nesting, so the limits are checked first, on a plain forward-only pass.
+        using (var scan = XmlReader.Create(new StringReader(wrapped), settings))
+        {
+            var elements = 0;
+            while (scan.Read())
+            {
+                if (scan.NodeType == XmlNodeType.Element && (++elements > MaxElements || scan.Depth > MaxDepth + 1))
+                {
+                    throw new XmlException("Demasiados elementos o demasiado anidados.");
+                }
+            }
+        }
+
+        using var reader = XmlReader.Create(new StringReader(wrapped), settings);
         return XDocument.Load(reader, LoadOptions.None).Root!;
     }
 

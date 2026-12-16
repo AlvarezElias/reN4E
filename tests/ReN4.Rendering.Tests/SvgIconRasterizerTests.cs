@@ -202,4 +202,27 @@ public class SvgIconRasterizerTests
 
         Assert.False(SvgIconRasterizer.RenderPng(body, 16, 16, "#FFFFFF", 16).IsSuccess);
     }
+
+    [Fact]
+    public void Un_anidamiento_enorme_se_rechaza_rapido()
+    {
+        var body = string.Concat(Enumerable.Repeat("<g>", 30_000)) + string.Concat(Enumerable.Repeat("</g>", 30_000));
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var result = SvgIconRasterizer.RenderPng(body, 16, 16, "#FFFFFF", 16);
+        watch.Stop();
+
+        Assert.False(result.IsSuccess);
+        Assert.True(watch.ElapsedMilliseconds < 200, $"Tardó {watch.ElapsedMilliseconds} ms");
+    }
+
+    [Fact]
+    public void Un_anidamiento_dentro_del_limite_se_dibuja()
+    {
+        var body = string.Concat(Enumerable.Repeat("<g>", 20)) + """<rect width="16" height="16"/>""" + string.Concat(Enumerable.Repeat("</g>", 20));
+
+        using var bitmap = Render(body);
+
+        AssertColor(bitmap, 8, 8, "#FF0000");
+    }
 }

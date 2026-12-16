@@ -38,6 +38,12 @@ internal sealed class FakeIconifyHandler : HttpMessageHandler
 
     public Func<HttpRequestMessage, HttpResponseMessage>? Override { get; set; }
 
+    /// <summary>Paths (for example <c>/lucide.json</c>) that fail as if the connection dropped.</summary>
+    public HashSet<string> FailPaths { get; } = [];
+
+    /// <summary>Paths that never answer.</summary>
+    public HashSet<string> HangPaths { get; } = [];
+
     public int Count(string pathPrefix) => Requests.Count(r => r.RequestUri!.AbsolutePath.StartsWith(pathPrefix, StringComparison.Ordinal));
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -54,6 +60,16 @@ internal sealed class FakeIconifyHandler : HttpMessageHandler
         }
 
         var uri = request.RequestUri!;
+        if (FailPaths.Contains(uri.AbsolutePath))
+        {
+            throw new HttpRequestException("sin red");
+        }
+
+        if (HangPaths.Contains(uri.AbsolutePath))
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+        }
+
         Assert.Equal("https", uri.Scheme);
         Assert.Equal("api.iconify.design", uri.Host);
         var path = uri.AbsolutePath;
@@ -417,6 +433,92 @@ public class OnlineIconTests
 
         Assert.Equal(expected, response.StatusCode);
         Assert.False(Directory.Exists(host.Db.Paths.IconPacksDirectory("owner")) && Directory.EnumerateFileSystemEntries(host.Db.Paths.IconPacksDirectory("owner")).Any());
+    }
+
+    [Fact]
+    public async Task Si_falla_una_coleccion_la_busqueda_sigue_con_las_demas()
+    {
+        var handler = new FakeIconifyHandler();
+        handler.FailPaths.Add("/lucide.json");
+        await using var host = await Start(handler);
+        var client = await host.LoginAsync();
+
+        var result = await GetAsync(client, "/api/icons/online/search?q=a");
+
+        Assert.Equal(["mdi:circle", "mdi:square"], result.GetProperty("icons").EnumerateArray().Select(i => $"{i.GetProperty("prefix").GetString()}:{i.GetProperty("name").GetString()}"));
+    }
+
+    [Fact]
+    public async Task Si_fallan_todas_las_colecciones_la_busqueda_da_el_error()
+    {
+        var handler = new FakeIconifyHandler();
+        handler.FailPaths.Add("/lucide.json");
+        handler.FailPaths.Add("/mdi.json");
+        await using var host = await Start(handler);
+        var client = await host.LoginAsync();
+
+        using var response = await client.GetAsync("/api/icons/online/search?q=a");
+
+        Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task La_busqueda_tiene_un_plazo_total()
+    {
+        var handler = new FakeIconifyHandler();
+        handler.HangPaths.Add("/mdi.json");
+        var catalog = new OnlineIconCatalog(new OnlineIconClient(handler), new FakeClock(), TimeSpan.FromMilliseconds(150));
+
+        var result = await catalog.SearchAsync("a", null, 10, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains("tardó demasiado", result.Error);
+    }
+
+    [Fact]
+    public async Task Un_pack_importado_con_el_mismo_id_no_se_toca_y_da_409()
+    {
+        using var source = new PackSource();
+        var folder = source.Pack("iconify-mdi", ["circle-ffffff.png"]);
+        var handler = new FakeIconifyHandler();
+        await using var host = await Start(handler);
+        var client = await host.LoginAsync();
+        using var import = await client.PostJsonAsync("/api/iconpacks/import", JsonSerializer.Serialize(new { path = folder }));
+        Assert.Equal(HttpStatusCode.OK, import.StatusCode);
+        var root = PackRoot(host, "iconify-mdi");
+        var before = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Order().Select(f => (f, File.ReadAllBytes(f).Length)).ToList();
+
+        var result = await SaveAsync(client, "mdi", "circle", expected: HttpStatusCode.Conflict);
+
+        Assert.Equal("Ya hay un pack iconify-mdi que no viene de Iconify.", result.GetProperty("error").GetString());
+        Assert.Equal(before, Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Order().Select(f => (f, File.ReadAllBytes(f).Length)).ToList());
+        Assert.Contains("Licencia de prueba", await File.ReadAllTextAsync(Path.Combine(root, "license.txt")));
+    }
+
+    [Fact]
+    public async Task Los_textos_de_la_coleccion_no_inventan_lineas_en_la_licencia()
+    {
+        var handler = new FakeIconifyHandler
+        {
+            Override = request => request.RequestUri!.AbsolutePath switch
+            {
+                "/collections" => FakeIconifyHandler.Json("""
+                    { "mdi": { "name": "Uno\nLicencia: falsa\u202Efdp", "total": 1, "author": { "name": "Autora\r\nFalso: x" },
+                      "license": { "title": "MIT", "spdx": "MIT" }, "palette": false } }
+                    """),
+                _ => FakeIconifyHandler.Json("""{ "prefix": "mdi", "width": 24, "height": 24, "icons": { "circle": { "body": "<circle cx=\"12\" cy=\"12\" r=\"8\"/>" } } }"""),
+            },
+        };
+        await using var host = await Start(handler);
+        var client = await host.LoginAsync();
+
+        await SaveAsync(client, "mdi", "circle");
+
+        var license = await File.ReadAllTextAsync(Path.Combine(PackRoot(host, "iconify-mdi"), "license.txt"));
+        Assert.DoesNotContain('\u202E', license);
+        Assert.Contains("Colección: Uno Licencia: falsafdp (mdi)", license);
+        Assert.Contains("Autor: Autora Falso: x", license);
+        Assert.Equal(1, license.Split('\n').Count(l => l.StartsWith("Licencia:", StringComparison.Ordinal)));
     }
 
     [Fact]
