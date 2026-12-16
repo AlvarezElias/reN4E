@@ -249,6 +249,7 @@ public sealed class RunningHost : IAsyncDisposable
         ProfileEndpoints.Map(app, services);
         InterchangeEndpoints.Map(app, services);
         IconPackEndpoints.Map(app, services);
+        OnlineIconEndpoints.Map(app, services);
         RuntimeEndpoints.Map(app, services, app.Lifetime);
         app.MapFallbackToFile("index.html");
         return app;

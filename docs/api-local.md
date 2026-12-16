@@ -189,6 +189,31 @@ Al importar:
 
 Para usar un icono en un perfil, el editor descarga la imagen y la sube con `PUT /api/profiles/{id}/assets/...`: el perfil no depende del pack instalado.
 
+### Iconos desde internet (Iconify)
+
+Búsqueda de iconos en el catálogo público **Iconify** (`https://api.iconify.design`) para guardarlos como un pack local. Es lo único que hace que el host salga a internet. Las respuestas de errores de red no son excepciones: son un mensaje en español (por ejemplo "No se pudo conectar con Iconify…") con **502**.
+
+Reglas de la salida a internet (`src/ReN4.Host/OnlineIcons/`):
+
+- Solo `https` y solo el host `api.iconify.design`, fijo en el código. No se siguen redirecciones; una respuesta de otra dirección se descarta.
+- Plazo de 10 s por solicitud y respuesta de hasta 2 MB. User-Agent `reN4`, sin cookies ni datos del usuario.
+- Los prefijos y nombres de iconos solo admiten `a-z`, `0-9` y guiones; cualquier otra cosa se rechaza antes de armar la dirección.
+- Solo se ofrecen colecciones **monocromas** (`palette: false`) con licencia MIT, Apache-2.0, ISC, BSD-2-Clause, BSD-3-Clause, CC0-1.0, CC-BY-3.0, CC-BY-4.0, OFL-1.1 o Unlicense. La lista se guarda 24 h en memoria.
+- Los SVG no se entregan al navegador: el host los dibuja con un rasterizador propio (`ReN4.Rendering/SvgIconRasterizer`) que solo entiende `path`, `circle`, `ellipse`, `rect`, `line`, `polyline`, `polygon` y `g`. Un icono con cualquier otro elemento (`script`, `image`, `use`, `style`, `foreignObject`, gradientes...) o con un DTD se rechaza, y la búsqueda lo omite.
+
+| Método y ruta | Descripción |
+|---|---|
+| `GET /api/icons/online/settings` | `{ enabled }`. Preferencia `icons.online` del usuario; por defecto `true`. Responde aunque esté desactivada. |
+| `PUT /api/icons/online/settings` | Cuerpo `{ enabled }`. Activa o desactiva la búsqueda para el usuario activo. |
+| `GET /api/icons/online/collections` | `{ collections: [{ prefix, name, author: { name, url }, license: { title, spdx, url }, total }] }`, ordenadas por nombre. |
+| `GET /api/icons/online/search?q=&prefix=&limit=` | `{ icons: [{ prefix, name }] }`. `q` es obligatorio (hasta 100 caracteres); `prefix` filtra por colección (404 si no está entre las ofrecidas); `limit` por defecto 60, máximo 200. Deja fuera los iconos que no se pueden dibujar. |
+| `GET /api/icons/online/preview/{prefix}/{nombre}.png?size=&color=` | Miniatura PNG dibujada por el host. `size` de 32 a 256 (por defecto 64); `color` es `RRGGBB` o `#RRGGBB` (codifica el `#` como `%23`; por defecto blanco). 404 si no existe o la colección no se ofrece; 422 si el icono no es compatible. |
+| `POST /api/icons/online/save` | Cuerpo `{ prefix, name, color }` (`color` opcional, blanco por defecto). Dibuja el icono a 256 px y lo guarda en el pack `iconify-<prefix>` del usuario. Devuelve `{ packId, path }`: `path` es relativa al pack (`icons/<nombre>-<rrggbb>.png`) y va después de `/api/iconpacks/{packId}/files/`; desde ahí el editor sigue el mismo flujo que con cualquier pack. |
+
+Con la preferencia desactivada, todos menos `settings` responden **403** con "La búsqueda de iconos en internet está desactivada." y no se hace ninguna solicitud a internet.
+
+Un pack `iconify-<prefix>` sigue el formato de los demás (ver arriba) y se amplía icono a icono: `manifest.json` (nombre `"<colección> (Iconify)"`, autor y `URL` de la colección en `icon-sets.iconify.design`), `icons.json` (nombre y etiquetas) y `license.txt` (colección, autor, licencia con su SPDX y URL, origen y fecha de descarga). El mismo icono con otro color es otro archivo (`<nombre>-<color>.png`); con el mismo color, no se repite. Mismos límites y misma escritura atómica que la importación (la imagen se escribe antes que la lista, así la lista nunca nombra un archivo que no está). Los errores de validación dan 400, un icono o colección que no existe 404, uno no compatible 422.
+
 ### Aprobaciones
 
 | Método y ruta | Descripción |

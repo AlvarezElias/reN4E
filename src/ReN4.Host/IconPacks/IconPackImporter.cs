@@ -377,7 +377,7 @@ public static class IconPackImporter
     }
 
     /// <summary>Writes the list of icons that were actually copied, so the installed pack never points at a missing file.</summary>
-    private static void WriteIconsFile(string path, IReadOnlyList<PackIcon> icons)
+    internal static void WriteIconsFile(string path, IReadOnlyList<PackIcon> icons)
     {
         using (var stream = File.Create(path))
         using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))

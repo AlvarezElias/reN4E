@@ -357,6 +357,9 @@ details > summary { cursor: pointer; margin: .5rem 0; }
 .icon-cell img { width: 64px; height: 64px; object-fit: contain; background: var(--tile-bg); border-radius: 6px; }
 .icon-cell-name { font-size: .72rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .icon-import-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin: .5rem 0; }
+.icon-picker .tablist { margin-bottom: .75rem; }
+.online-note { margin: .5rem 0; font-size: .9em; }
+.online-toggle { margin-top: .75rem; }
 .omitted-list { max-height: 12rem; overflow: auto; font-size: .85em; }
 /* The grid keeps 6 columns at any width: the arrow keys move by that many. */
 @media (max-width: 560px) { .icon-toolbar { grid-template-columns: 1fr; } }
