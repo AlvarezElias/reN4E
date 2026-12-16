@@ -305,8 +305,11 @@ pre.raw { background: var(--surface-2); padding: .75rem; border-radius: var(--ra
 .approval-list pre { background: var(--surface-2); padding: .4rem; border-radius: 6px; overflow: auto; white-space: pre-wrap; margin: .3rem 0; }
 
 /* Dialogs */
-.modal-backdrop {
-  position: fixed; inset: 0; background: rgb(0 0 0 / 55%); display: flex; align-items: center; justify-content: center; z-index: 70; padding: 1rem;
+.modal-backdrop[open]:not(:modal) { z-index: 70; background: rgb(0 0 0 / 55%); }
+.modal-backdrop::backdrop { background: rgb(0 0 0 / 55%); }
+.modal-backdrop[open] {
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+  margin: 0; border: none; background: transparent; display: flex; align-items: center; justify-content: center; padding: 1rem;
 }
 .modal {
   background: var(--surface); color: var(--text); border-radius: 12px; box-shadow: var(--shadow); border: 1px solid var(--border);

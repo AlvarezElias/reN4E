@@ -286,7 +286,6 @@ else
         {
             case SaveKind.Saved:
                 App.Live.Notify(NoticeKind.Info, "Perfil guardado.");
-                App.Live.Notify(NoticeKind.Info, "El equipo ya usa la versión nueva.");
                 NotifyApproved(outcome);
                 await App.RefreshProfilesAsync();
                 break;
