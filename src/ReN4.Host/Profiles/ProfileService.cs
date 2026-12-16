@@ -369,31 +369,63 @@ public sealed class ProfileService(HostServices services)
         }
 
         Db.History.Add(workspace.UserId, profile.Id, result.Revision!, Encoding.UTF8.GetString(ProfileJson.ToFileBytes(profile)), HistorySource.Editor);
-        var approved = approveEdited ? ApproveEdited(workspace, profile, before) : [];
+        var approved = approveEdited ? ApproveEdited(workspace, profile, before, result.Revision!) : [];
         return ServiceResult<SaveResponse>.Ok(new SaveResponse(profile.Id, result.Revision!, result.Issues, approved));
     }
 
     // Runs only after the save succeeded, so a conflict or an invalid profile approves nothing.
-    private IReadOnlyList<ApprovedAction> ApproveEdited(Workspace workspace, Profile saved, byte[]? before)
+    private IReadOnlyList<ApprovedAction> ApproveEdited(Workspace workspace, Profile saved, byte[]? before, string savedRevision)
     {
-        Profile? previous = null;
-        if (before is not null)
+        Profile? previous = before is null ? null : ParseStored(before);
+        var userId = workspace.UserId;
+        var previousRevision = before is null ? null : ProfileStore.ComputeRevision(before);
+
+        // Lazy and newest first: only read if some candidate survives the comparison with the previous version. The
+        // version just saved and the one just replaced were already compared, so they are skipped.
+        IEnumerable<Profile> Older()
         {
-            previous = Parse(before).Profile;
+            foreach (var entry in Db.History.List(userId, saved.Id))
+            {
+                if (entry.Revision == savedRevision || entry.Revision == previousRevision)
+                {
+                    continue;
+                }
+
+                if (ParseStored(Encoding.UTF8.GetBytes(entry.Json)) is { } version)
+                {
+                    yield return version;
+                }
+            }
         }
 
-        var userId = workspace.UserId;
         var selected = SaveApprovals.Select(saved, previous, previousUnreadable: before is not null && previous is null,
-            key => Db.Approvals.IsApproved(userId, key));
+            key => Db.Approvals.IsApproved(userId, key), Older);
         var approved = new List<ApprovedAction>();
         foreach (var action in selected)
         {
             Db.Approvals.Approve(userId, action.Key, action.Summary);
-            services.Log($"Acción aprobada al guardar desde el editor (perfil \"{saved.Id}\", {action.Path}): {action.Summary}");
+            // No summary here: it carries commands and URLs, which can hold secrets (plan §8).
+            services.Log($"Acción aprobada al guardar (origen: editor; perfil \"{saved.Id}\"; ruta {action.Path}; tipo {action.Action.Type}).");
             approved.Add(new ApprovedAction(action.Path, action.Summary));
         }
 
         return approved;
+    }
+
+    // Same pipeline as loading a profile (migrate, then deserialize), so older versions are read too.
+    private static Profile? ParseStored(byte[] bytes)
+    {
+        if (!ProfileJson.TryParseNode(bytes, out var node, out _) || node is not System.Text.Json.Nodes.JsonObject root)
+        {
+            return null;
+        }
+
+        if (!new ReN4.Core.Migration.ProfileMigrator().Migrate(root).IsSuccess)
+        {
+            return null;
+        }
+
+        return ProfileJson.TryDeserialize(root, out var profile, out _) ? profile : null;
     }
 
     private static (Profile? Profile, IReadOnlyList<ValidationIssue> Issues) Parse(byte[] body)

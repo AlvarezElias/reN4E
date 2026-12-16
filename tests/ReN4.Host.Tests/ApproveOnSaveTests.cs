@@ -309,7 +309,7 @@ public class ApproveOnSaveTests
     }
 
     [Fact]
-    public async Task Cada_aprobacion_al_guardar_queda_en_el_registro_con_su_resumen()
+    public async Task Cada_aprobacion_al_guardar_queda_en_el_registro_sin_el_comando()
     {
         await using var host = await TestHost.StartAsync(configure: o => o with { FileLog = true });
         var client = await host.LoginAsync();
@@ -317,8 +317,71 @@ public class ApproveOnSaveTests
         await PutAsync(client, Profile(("1,1", "echo hola")), revision);
 
         var log = File.ReadAllText(Path.Combine(host.Root, "logs", "ren4.log"));
-        Assert.Contains("Acción aprobada al guardar desde el editor", log);
+        Assert.Contains("Acción aprobada al guardar (origen: editor", log);
         Assert.Contains("/pages/0/keys/1,1/onPress", log);
-        Assert.Contains("echo hola", log);
+        Assert.Contains("terminal.run", log);
+        Assert.DoesNotContain("echo hola", log);
+    }
+
+    [Fact]
+    public async Task Borrar_una_pendiente_guardar_deshacer_y_guardar_no_la_aprueba()
+    {
+        await using var host = await TestHost.StartAsync();
+        var client = await host.LoginAsync();
+        host.WriteProfile("demo", Profile(("1,1", "echo importado"), ("1,2", "echo mio")));
+        var revision = (await ApiClient.ReadAsync(await client.GetAsync("/api/profiles/demo"))).GetProperty("revision").GetString()!;
+
+        var (_, afterDelete) = await PutAsync(client, Profile(("1,2", "echo mio")), revision);
+        var (body, _) = await PutAsync(client, Profile(("1,1", "echo importado"), ("1,2", "echo mio")), afterDelete);
+
+        Assert.Empty(body.GetProperty("approved").EnumerateArray());
+        Assert.False(IsApproved(await ApprovalsAsync(client), "/pages/0/keys/1,1/onPress"));
+    }
+
+    [Fact]
+    public async Task Copiar_borrar_guardar_y_pegar_en_otra_tecla_no_la_aprueba()
+    {
+        await using var host = await TestHost.StartAsync();
+        var client = await host.LoginAsync();
+        host.WriteProfile("demo", Profile(("1,1", "echo importado"), ("1,2", "echo mio")));
+        var revision = (await ApiClient.ReadAsync(await client.GetAsync("/api/profiles/demo"))).GetProperty("revision").GetString()!;
+
+        var (_, afterDelete) = await PutAsync(client, Profile(("1,2", "echo mio")), revision);
+        var (body, _) = await PutAsync(client, Profile(("1,2", "echo mio"), ("2,5", "echo importado")), afterDelete);
+
+        Assert.Empty(body.GetProperty("approved").EnumerateArray());
+        Assert.Empty(host.Db.Approvals.List("owner"));
+    }
+
+    [Fact]
+    public async Task Cambiar_una_variable_de_una_accion_escrita_en_el_editor_sigue_aprobando()
+    {
+        await using var host = await TestHost.StartAsync();
+        var client = await host.LoginAsync();
+        var revision = await client.CreateProfileAsync(Profiles.Plain());
+
+        var (first, r1) = await PutAsync(client, ProfileWithVariables("\"repo\": \"/a\"", ("1,1", "cd ${repo}")), revision);
+        var (second, _) = await PutAsync(client, ProfileWithVariables("\"repo\": \"/b\"", ("1,1", "cd ${repo}")), r1);
+
+        Assert.Single(first.GetProperty("approved").EnumerateArray());
+        Assert.Single(second.GetProperty("approved").EnumerateArray());
+        Assert.True(IsApproved(await ApprovalsAsync(client), "/pages/0/keys/1,1/onPress"));
+    }
+
+    [Fact]
+    public async Task Un_guardado_de_ana_con_la_opcion_aprueba_solo_para_ana()
+    {
+        await using var host = await TestHost.StartAsync();
+        var client = await host.LoginAsync();
+        host.Db.Users.Create("ana", "Ana");
+        using var switched = await client.SendAsync(HttpMethod.Put, "/api/users/active", ApiClient.Json("""{ "id": "ana" }"""));
+        Assert.Equal(HttpStatusCode.OK, switched.StatusCode);
+        host.WriteProfile("demo", Profiles.Plain());
+        var revision = (await ApiClient.ReadAsync(await client.GetAsync("/api/profiles/demo"))).GetProperty("revision").GetString()!;
+
+        await PutAsync(client, Profile(("1,1", "echo hola")), revision);
+
+        Assert.Single(host.Db.Approvals.List("ana"));
+        Assert.Empty(host.Db.Approvals.List("owner"));
     }
 }

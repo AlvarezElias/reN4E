@@ -304,10 +304,7 @@ else
 
     private void NotifyApproved(SaveOutcome outcome)
     {
-        if (outcome.ApprovedCount == 0) return;
-        App.Live.Notify(NoticeKind.Info, outcome.ApprovedCount == 1
-            ? "Se aprobó 1 acción."
-            : $"Se aprobaron {outcome.ApprovedCount} acciones.");
+        if (outcome.Approved is { Count: > 0 } approved) App.Live.Notify(NoticeKind.Info, ApprovedNotice.Format(approved));
     }
 
     private async Task Overwrite()
@@ -316,8 +313,7 @@ else
         var outcome = await Session.OverwriteAsync();
         if (outcome.IsSaved)
         {
-            App.Live.Notify(NoticeKind.Info, "Guardado: tu versión reemplazó a la del disco.");
-            NotifyApproved(outcome);
+            App.Live.Notify(NoticeKind.Info, "Guardado: tu versión reemplazó a la del disco. No se aprobó ninguna acción: revisa el panel de aprobaciones.");
             await App.RefreshProfilesAsync();
         }
         else if (outcome.Kind == SaveKind.Conflict)
