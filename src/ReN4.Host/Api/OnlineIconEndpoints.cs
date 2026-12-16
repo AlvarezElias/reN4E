@@ -145,7 +145,6 @@ internal static class OnlineIconEndpoints
             context.Response.StatusCode = StatusCodes.Status200OK;
             context.Response.ContentType = "image/png";
             context.Response.ContentLength = png.Png.Length;
-            context.Response.Headers.CacheControl = "private, max-age=3600";
             await context.Response.Body.WriteAsync(png.Png, context.RequestAborted).ConfigureAwait(false);
         });
 
