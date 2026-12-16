@@ -339,6 +339,25 @@ public class ApproveOnSaveTests
     }
 
     [Fact]
+    public async Task Deshacer_hasta_un_archivo_escrito_como_lo_escribe_el_importador_no_aprueba_la_pendiente()
+    {
+        await using var host = await TestHost.StartAsync();
+        var client = await host.LoginAsync();
+        // The importer writes with ProfileJson.ToFileBytes, the same bytes the store writes, so undoing in the
+        // editor gives back exactly the imported file and its revision.
+        var original = Profile(("1,1", "echo importado"), ("1,2", "echo mio"));
+        host.WriteProfile("demo", System.Text.Encoding.UTF8.GetString(ProfileJson.ToFileBytes(ProfileJson.Deserialize(original)!)));
+        var revision = (await ApiClient.ReadAsync(await client.GetAsync("/api/profiles/demo"))).GetProperty("revision").GetString()!;
+
+        var (_, afterDelete) = await PutAsync(client, Profile(("1,2", "echo mio")), revision);
+        var (body, afterUndo) = await PutAsync(client, original, afterDelete);
+
+        Assert.Equal(revision, afterUndo);
+        Assert.Empty(body.GetProperty("approved").EnumerateArray());
+        Assert.False(IsApproved(await ApprovalsAsync(client), "/pages/0/keys/1,1/onPress"));
+    }
+
+    [Fact]
     public async Task Copiar_borrar_guardar_y_pegar_en_otra_tecla_no_la_aprueba()
     {
         await using var host = await TestHost.StartAsync();

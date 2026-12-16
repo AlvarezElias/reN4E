@@ -368,25 +368,27 @@ public sealed class ProfileService(HostServices services)
             }
         }
 
-        Db.History.Add(workspace.UserId, profile.Id, result.Revision!, Encoding.UTF8.GetString(ProfileJson.ToFileBytes(profile)), HistorySource.Editor);
-        var approved = approveEdited ? ApproveEdited(workspace, profile, before, result.Revision!) : [];
+        var savedEntry = Db.History.Add(workspace.UserId, profile.Id, result.Revision!, Encoding.UTF8.GetString(ProfileJson.ToFileBytes(profile)), HistorySource.Editor);
+        var approved = approveEdited ? ApproveEdited(workspace, profile, before, savedEntry.Id) : [];
         return ServiceResult<SaveResponse>.Ok(new SaveResponse(profile.Id, result.Revision!, result.Issues, approved));
     }
 
     // Runs only after the save succeeded, so a conflict or an invalid profile approves nothing.
-    private IReadOnlyList<ApprovedAction> ApproveEdited(Workspace workspace, Profile saved, byte[]? before, string savedRevision)
+    private IReadOnlyList<ApprovedAction> ApproveEdited(Workspace workspace, Profile saved, byte[]? before, long savedEntryId)
     {
         Profile? previous = before is null ? null : ParseStored(before);
         var userId = workspace.UserId;
         var previousRevision = before is null ? null : ProfileStore.ComputeRevision(before);
 
         // Lazy and newest first: only read if some candidate survives the comparison with the previous version. The
-        // version just saved and the one just replaced were already compared, so they are skipped.
+        // entry just added and the version just replaced were already compared, so they are skipped. The entry is
+        // skipped by id, not by revision: undoing back to an older file gives the same bytes, and that older entry,
+        // where the action was still pending, must count.
         IEnumerable<Profile> Older()
         {
             foreach (var entry in Db.History.List(userId, saved.Id))
             {
-                if (entry.Revision == savedRevision || entry.Revision == previousRevision)
+                if (entry.Id == savedEntryId || entry.Revision == previousRevision)
                 {
                     continue;
                 }

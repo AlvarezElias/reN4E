@@ -71,11 +71,17 @@ La aprobación vive en la base (`approvals`), **fuera del perfil**, ligada a `Ap
 Con el parámetro, tras guardar con éxito (un 409 o un 422 no aprueban nada) se aprueban las acciones sensibles aprobables del perfil nuevo que cumplan **las dos** condiciones:
 
 - su clave de aprobación no está aprobada y no existía en la versión anterior del archivo (la que coincide con `If-Match`, leída bajo el mismo bloqueo que el guardado);
-- su JSON, sin expandir variables, no coincide con el de ninguna acción sensible **pendiente** de la versión anterior. Así, mover una acción importada o editada a mano a otra tecla, copiarla, o cambiar una variable que usa no la aprueba.
+- su JSON, sin expandir variables, no coincide con el de ninguna acción sensible **pendiente** de la versión anterior ni de las versiones del historial del perfil (cuya clave, con las variables de esa versión, no esté aprobada hoy). Así, mover una acción importada o editada a mano a otra tecla, copiarla, cambiar una variable que usa, o borrarla y volver a ponerla con deshacer en otro guardado, no la aprueba.
+
+Límites conocidos:
+
+- El historial guarda las últimas 50 versiones. Una acción pendiente que se retiene en deshacer a lo largo de más de 50 guardados y se vuelve a poner sí se aprueba.
+- Importar y editar a mano no agregan entradas al historial; la versión externa entra como `file` recién cuando el editor guarda encima. El editor vacía su portapapeles cada vez que recarga el archivo, para que una acción copiada de una versión que nunca llegó al historial no se apruebe al pegarla.
+- Editar una acción pendiente en el editor la aprueba con el texto nuevo. En una secuencia, cualquier cambio (también reordenar pasos) aprueba la secuencia entera con sus pasos; el aviso del editor lista lo aprobado.
 
 En `POST` no hay versión anterior: se aprueban todas las aprobables. Las de tipo desconocido nunca. Si la versión anterior no se puede leer, no se aprueba nada. Importar, duplicar, restaurar del historial, `ren4 import` y los archivos editados a mano nunca aprueban: esos endpoints ignoran el parámetro.
 
-La respuesta trae `approved: [{ path, summary }]` y cada aprobación queda en `logs/ren4.log` con el resumen de la acción (sin el texto de `text.type`) y el origen "editor".
+La respuesta trae `approved: [{ path, summary }]` y cada aprobación queda en `logs/ren4.log` con el perfil, la ruta, el tipo de acción y el origen "editor", sin el resumen (que puede traer comandos o URL con secretos).
 
 ## Errores
 
