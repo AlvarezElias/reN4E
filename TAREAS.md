@@ -26,6 +26,10 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T12 | Errores de la prueba con el equipo: motivo en el registro, registro del motor, cierre con SIGHUP, permisos en `doctor`, `import --dry-run` y lista de perfiles sin equipo | ren4-dev (Sonnet · medium) | T11 | integrada |
 | T23 | Importador de StreamDock 2: solo perfiles del N4E, rejilla real, imágenes de StreamDock (`.mbg` y de fábrica), acciones del sistema y elegir qué importar | ren4-dev (Sonnet · **high**) | T07b | integrada |
 | T24 | Packs de iconos: importar los `.sdIconPack` y elegir iconos desde el editor | ren4-dev (Sonnet · medium) | T08 | integrada |
+| T26 | Iconos desde una fuente pública (Iconify): buscar, elegir y guardar como pack local | ren4-dev (Sonnet · medium) | T24 | en curso |
+| T13 | Aprobar al guardar desde el editor | ren4-dev (Sonnet · medium) | T11 | en curso |
+| T14 | Perillas y franja comunes a todas las páginas | ren4-dev (Sonnet · medium) | T05, T08 | en curso |
+| T25 | Configurar en lenguaje natural: diseño | Coordinador (Opus) | — | en curso |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -106,6 +110,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
     - la ventana sin bloqueo entre el respaldo y la escritura;
     - `ConcurrencyTests` del motor falla a veces con toda la solución en paralelo y pasa 5 de 5 solo: tiempos ajustados bajo carga. |
 | 2026-12-16 | T10 cerrada con el usuario. La importación real de StreamDock funciona: las teclas que trajo andan. Las dos que no andan son esperables: la perilla 2 es el brillo de la pantalla del Mac (T16), y el registro lo explica ("no se reconoce en esta versión"); la perilla 4 cambia de página en un perfil de una sola página. "Activar en el equipo" funciona. Tocar una zona sin acción propia hace lo de presionar su perilla: en volumen muestra el nivel y silencia. Queda para el final del plan: dormir y despertar el Mac. El usuario no tiene packs de iconos, y pide buscarlos y descargarlos desde una fuente pública (T26). Además fija un objetivo: configurar el equipo en lenguaje natural, sin aprender la herramienta (T25). |
+| 2026-12-16 | Lanzadas T26, T13 y T14 en paralelo (ren4-dev con Sonnet · medium), cada una en su worktree. El usuario sube la prioridad de T26. El coordinador diseña T25 en [docs/configurar-con-ia.md](docs/configurar-con-ia.md). |
 
 ---
 
@@ -679,6 +684,112 @@ Lee primero [docs/formato-streamdock.md](docs/formato-streamdock.md) completo: l
   - búsqueda con y sin tildes, y paginación;
   - archivo no declarado, que da 404;
   - aislamiento entre usuarios y reimportar, que reemplaza.
+
+## T26 · Iconos desde una fuente pública
+
+**Alcance:** una carpeta nueva `src/ReN4.Host/OnlineIcons/` (cliente, catálogo y guardado), un archivo nuevo de endpoints en `src/ReN4.Host/Api/` con sus DTO y su contexto JSON, un rasterizador nuevo en `src/ReN4.Rendering/`, `IconPackPicker.razor` más el cliente y los modelos de la API en `src/ReN4.Web/`, los tests de esos proyectos y `docs/api-local.md`. T13 y T14 corren en paralelo y también tocan los DTO y el cliente de la API: limítate a agregar.
+
+Fuente: la API pública de **Iconify** (`https://api.iconify.design`), que reúne colecciones de iconos con licencias abiertas y publica la licencia de cada una. Solo se usan colecciones **monocromas** (`palette: false`), que se pintan del color que elija el usuario.
+
+1. **Cliente de red** (`OnlineIconClient`):
+   - solo `https` y solo el host `api.iconify.design`, fijo en el código; sin redirecciones;
+   - plazo de 10 s por solicitud, respuesta de hasta 2 MB y User-Agent `reN4`, sin datos del usuario;
+   - usa `/collections`, `/search?query=&limit=&prefixes=` y `/{prefix}.json?icons=a,b`;
+   - sin conexión o con error, un mensaje claro en español ("No se pudo conectar con Iconify…"), nunca una excepción hacia la API;
+   - el `HttpMessageHandler` se inyecta, para que los tests no salgan a la red.
+2. **Licencias permitidas:** se ofrecen solo colecciones con `license.spdx` en MIT, Apache-2.0, ISC, BSD-2-Clause, BSD-3-Clause, CC0-1.0, CC-BY-3.0, CC-BY-4.0, OFL-1.1 o Unlicense. La lista de colecciones se guarda en memoria durante 24 h.
+3. **Rasterizador SVG reducido** (`ReN4.Rendering`, con SkiaSharp, sin paquetes nuevos):
+   - lee el `body` del icono con `XmlReader`, sin DTD ni recursos externos;
+   - admite `path`, `circle`, `ellipse`, `rect`, `line`, `polyline`, `polygon` y `g`, con `fill`, `stroke`, `stroke-width`, `stroke-linecap`, `stroke-linejoin`, `fill-rule`, `opacity`, `fill-opacity`, `stroke-opacity` y `transform` (`translate`, `scale`, `rotate` y `matrix`); `currentColor` toma el color elegido;
+   - cualquier otro elemento (`image`, `use`, `text`, `style`, `script`, `foreignObject`, `mask`, gradientes…) hace que el icono se rechace como "no compatible", y el buscador lo omite. Así se sanea por construcción: solo se dibuja lo que se entiende;
+   - genera PNG con fondo transparente, escalado al `viewBox` del icono.
+4. **Endpoints**, con la misma autenticación que el resto:
+   - `GET /api/icons/online/collections`: prefijo, nombre, autor, licencia (nombre, SPDX y URL) y cantidad de iconos;
+   - `GET /api/icons/online/search?q=&prefix=&limit=`: hasta 200 resultados, sin los incompatibles;
+   - `GET /api/icons/online/preview/{prefix}/{name}.png?size=&color=`: miniatura dibujada por el host, de 32 a 256 px;
+   - `POST /api/icons/online/save` con `{ prefix, name, color }`: dibuja el icono a 256 px y lo guarda en un pack local `iconify-<prefix>` dentro de `users/<id>/iconpacks/`, con `manifest.json` (nombre, autor y URL de la colección), `icons.json` (nombre y etiquetas) y `license.txt` (licencia, SPDX, URL y autor). Devuelve `{ packId, path }`, para que el editor siga con el flujo de T24.
+   - El mismo icono con otro color se guarda como otro archivo (`<nombre>-<color>.png`). El pack sigue los límites y la escritura atómica de T24.
+5. **Preferencia** `icons.online` (por defecto, activada). Si está desactivada, los endpoints responden 403 con "La búsqueda de iconos en internet está desactivada." El editor permite cambiarla.
+6. **Editor:** en `IconPackPicker`, una pestaña "En internet" con:
+   - buscador, filtro por colección y selector de color (por defecto blanco);
+   - una rejilla de miniaturas, accesible con teclado como la de T24;
+   - al elegir un icono, se guarda en el pack y queda como icono de la tecla, perilla o zona;
+   - el nombre de la colección, su autor y su licencia a la vista;
+   - una línea que aclare que la búsqueda sale a internet (a Iconify).
+7. `docs/api-local.md` con los endpoints nuevos y la preferencia.
+
+**Aceptación:**
+
+- Build sin warnings y todos los tests en verde; al menos 25 tests nuevos.
+- **Ningún test sale a la red:** todo pasa por un handler falso con respuestas armadas en el test.
+- Casos que deben cubrir:
+  - host o esquema distinto, redirección, respuesta demasiado grande y plazo vencido, todos rechazados con mensaje;
+  - colección con licencia no permitida o con `palette: true`, omitida;
+  - SVG con `script`, `image`, `use`, `style` o `foreignObject`, rechazado; DTD o entidad externa, rechazados sin leer archivos;
+  - un trazo, un círculo y un `g` con `transform` dibujan píxeles en el lugar esperado, y `currentColor` toma el color pedido;
+  - guardar dos iconos crea un solo pack con los dos, con su licencia; el mismo icono con otro color, otro archivo;
+  - preferencia desactivada, 403; aislamiento entre usuarios.
+
+## T13 · Aprobar al guardar desde el editor · *seguridad*
+
+**Alcance:** `src/ReN4.Host/Profiles/` (`ProfileService`, `ApprovalService` y lo que haga falta para comparar versiones), `src/ReN4.Host/Api/ProfileEndpoints.cs` y sus DTO, el guardado del editor en `src/ReN4.Web/` (cliente de la API y donde hoy se llama a `PUT`/`POST /api/profiles`), los tests y `docs/api-local.md`. T14 corre en paralelo y toca `SensitiveActions.cs`: no lo modifiques; si te hace falta, explícalo en el informe.
+
+Lo pide el plan (§8: "Los del editor autenticado se aprueban al guardar"). Hoy el usuario tiene que aprobar aparte una acción que él mismo acaba de escribir en el editor.
+
+1. **Opción explícita del editor:** `PUT /api/profiles/{id}` y `POST /api/profiles` aceptan `?approveEdited=true`. Solo el editor la envía. Sin ella, nada cambia. La importación, duplicar, restaurar del historial, `ren4 import` y los archivos editados a mano nunca aprueban.
+2. **Qué se aprueba:** al guardar con la opción, se aprueban las acciones sensibles del perfil nuevo que cumplan las dos condiciones:
+   - su `ApprovalKey` no está aprobada y no estaba en la versión anterior del archivo (la que coincide con `If-Match`);
+   - el JSON de la acción, sin variables expandidas, no coincide con el de ninguna acción sensible pendiente de la versión anterior. Así, cambiar una variable o mover una tecla en el editor no aprueba una acción que llegó por importación o a mano.
+   - En `POST` (perfil nuevo) no hay versión anterior: se aprueban todas las aprobables.
+   - Las de tipo desconocido (`Approvable: false`) nunca se aprueban.
+3. **Respuesta:** `SaveResponse` suma `approved`: lista con ruta y resumen de lo aprobado. El editor muestra "Se aprobaron N acciones" y refresca el panel de aprobaciones.
+4. **Registro:** cada aprobación al guardar queda en el registro con el resumen de la acción y el origen ("editor"), sin secretos ni texto escrito, como las demás.
+5. **Orden:** primero se guarda y después se aprueba. Si el guardado falla (conflicto de revisión o validación), no se aprueba nada.
+6. `docs/api-local.md`: el parámetro, para qué existe y que **no** deben usarlo otros clientes. T25 (configurar en lenguaje natural) dependerá de esa regla.
+
+**Aceptación:**
+
+- Build sin warnings y todos los tests en verde; al menos 12 tests nuevos.
+- Casos que deben cubrir:
+  - acción nueva escrita en el editor: queda aprobada y el motor la ejecuta;
+  - acción importada sin tocar, guardada desde el editor por otro cambio: sigue pendiente;
+  - acción pendiente movida a otra tecla, o con una variable cambiada: sigue pendiente;
+  - `PUT` sin la opción: no aprueba nada; con `If-Match` viejo: 409 y no aprueba nada;
+  - `POST` con la opción aprueba las aprobables; tipo desconocido: no;
+  - aislamiento entre usuarios.
+
+## T14 · Perillas y franja comunes a todas las páginas
+
+**Alcance:** `src/ReN4.Core/` (modelo, validación y JSON), `schemas/profile.v1.json`, `src/ReN4.Engine/` (entrada, pintado y acciones de página), `src/ReN4.Host/Profiles/SensitiveActions.cs`, `src/ReN4.Interchange/` (importador de StreamDock y `ProfileActions`), el editor en `src/ReN4.Web/` (`ControlPanel`, `DeckView` y la edición), los tests, `docs/plan.md` §4 y `examples/profiles`. T13 corre en paralelo y toca `ApprovalService` y `ProfileEndpoints`: no los modifiques.
+
+Hoy cada página define sus perillas y su franja, y una página sin perillas deja al usuario sin forma de volver.
+
+1. **Modelo:** `Profile` suma `knobs` y `strip`, con la misma forma que en una página. Sigue siendo `schemaVersion: 1`, porque los campos nuevos son opcionales.
+2. **Reglas de herencia**, iguales en el motor, el editor y la validación:
+   - una perilla definida en la página reemplaza **entera** a la del perfil con el mismo número; si la página no la define, vale la del perfil;
+   - para que una página deje una perilla vacía a propósito, la define como `{}`;
+   - zonas: igual que las perillas, zona por zona;
+   - `onSwipeLeft` y `onSwipeRight`: cada uno se hereda por separado.
+3. **Motor:** la entrada, el pintado de zonas (título, icono y nivel) y el "zona sin acción hace lo de la perilla" usan la perilla efectiva.
+4. **Acciones de página:** `page.next` y `page.previous` aceptan `wrap` (por defecto `true`): en la última página, siguiente vuelve a la primera. Con una sola página no hacen nada.
+5. **Aprobaciones:** `SensitiveActions.Collect` recorre también las acciones del perfil, con rutas `/knobs/<n>/<evento>` y `/strip/...`, para que se puedan aprobar desde el editor y con `ren4 approve`. El motor las bloquea si no están aprobadas, igual que las de las páginas.
+6. **Importador de StreamDock:** si todas las páginas de un perfil tienen la misma perilla (mismas acciones, título e icono), se sube al perfil y se quita de las páginas. Lo mismo con las zonas y los deslizamientos.
+7. **Editor:**
+   - al editar una perilla o una zona, una opción "Usar en todas las páginas" la mueve al perfil; en las páginas que no la redefinen se muestra con una marca de "común";
+   - editar una perilla común desde cualquier página edita la del perfil;
+   - "Solo en esta página" crea la versión propia de la página, a partir de la común.
+8. `docs/plan.md` §4 y el esquema con las reglas, y un ejemplo en `examples/profiles` con perillas comunes.
+
+**Aceptación:**
+
+- Build sin warnings y todos los tests en verde; al menos 20 tests nuevos.
+- Casos que deben cubrir:
+  - perfil con perilla común y página que la redefine, y página con `{}`: el motor ejecuta y pinta lo que corresponde en cada página;
+  - deslizamiento heredado por separado;
+  - `page.next` con `wrap` por defecto y con `false`; con una sola página;
+  - acción sensible en una perilla común: aparece en la lista de aprobaciones con su ruta, se aprueba y se ejecuta; sin aprobar, se bloquea;
+  - importador: perillas iguales en todas las páginas suben al perfil, y distintas se quedan en cada página;
+  - un perfil sin campos nuevos se lee y se guarda igual que antes.
 
 ---
 
