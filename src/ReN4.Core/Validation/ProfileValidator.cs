@@ -119,6 +119,7 @@ public static class ProfileValidator
             {
                 var keyPath = JsonPointer.Append(path + "/keys", coord);
                 ValidateKeyCoordinate(coord, keyPath);
+                ValidateStates(key.States, keyPath);
                 ValidateIcon(key.Icon, keyPath + "/icon");
                 ValidateStyle(key.Style, keyPath + "/style");
                 Action(key.OnPress, keyPath + "/onPress");
@@ -139,6 +140,7 @@ public static class ProfileValidator
                     Error(knobPath, IssueCodes.KnobOutOfRange, $"La perilla \"{id}\" no existe: usa un número del 1 al {options.Layout.Knobs}.");
                 }
 
+                ValidateStates(knob.States, knobPath);
                 ValidateIcon(knob.Icon, knobPath + "/icon");
                 Action(knob.OnRotateLeft, knobPath + "/onRotateLeft");
                 Action(knob.OnRotateRight, knobPath + "/onRotateRight");
@@ -179,6 +181,23 @@ public static class ProfileValidator
             {
                 Error(path, IssueCodes.KeyOutOfRange,
                     $"La tecla \"{coord}\" está fuera del panel: filas 1 a {options.Layout.Rows}, columnas 1 a {options.Layout.Columns}.");
+            }
+        }
+
+        private void ValidateStates(IReadOnlyList<ControlState>? states, string path)
+        {
+            if (states is null) return;
+            if (states.Count < 2)
+            {
+                Error(path + "/states", IssueCodes.StatesInvalid, "Añade al menos dos estados o elige un solo aspecto.");
+            }
+
+            for (var i = 0; i < states.Count; i++)
+            {
+                var prefix = $"{path}/states/{i}";
+                ValidateIcon(states[i].Icon, prefix + "/icon");
+                ValidateStyle(states[i].Style, prefix + "/style");
+                Action(states[i].OnPress, prefix + "/onPress");
             }
         }
 

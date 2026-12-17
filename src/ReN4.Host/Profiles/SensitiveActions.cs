@@ -40,6 +40,10 @@ public static class SensitiveActions
                 var basePath = JsonPointer.Append(JsonPointer.Append(pagePath, "keys"), coord);
                 var control = $"keys/{coord}";
                 Add(found, profile, page.Id, control, basePath, "onPress", key.OnPress);
+                for (var position = 0; position < key.States?.Count; position++)
+                {
+                    Add(found, profile, page.Id, control, $"{basePath}/states/{position}", "onPress", key.States[position].OnPress);
+                }
                 Add(found, profile, page.Id, control, basePath, "onRelease", key.OnRelease);
                 Add(found, profile, page.Id, control, basePath, "onLongPress", key.OnLongPress);
             }
@@ -61,6 +65,10 @@ public static class SensitiveActions
             Add(found, profile, pageId, control, basePath, "onRotateLeft", knob.OnRotateLeft);
             Add(found, profile, pageId, control, basePath, "onRotateRight", knob.OnRotateRight);
             Add(found, profile, pageId, control, basePath, "onPress", knob.OnPress);
+            for (var i = 0; i < knob.States?.Count; i++)
+            {
+                Add(found, profile, pageId, control, $"{basePath}/states/{i}", "onPress", knob.States[i].OnPress);
+            }
         }
 
         if (strip is null)

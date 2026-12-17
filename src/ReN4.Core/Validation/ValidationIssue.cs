@@ -23,6 +23,7 @@ public static class IssueCodes
     public const string IdMismatch = "id.mismatch";
     public const string IdExists = "id.exists";
     public const string NameMissing = "name.missing";
+    public const string StatesInvalid = "states.invalid";
     public const string PagesEmpty = "pages.empty";
     public const string KeyInvalid = "key.invalid-coordinate";
     public const string KeyOutOfRange = "key.out-of-range";

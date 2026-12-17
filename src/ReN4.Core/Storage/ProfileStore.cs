@@ -173,7 +173,7 @@ public sealed class ProfileStore(IProfileFileStore files, ProfileMigrator? migra
         var existing = new HashSet<string>(StringComparer.Ordinal);
         if (ProfileValidator.IsValidId(profile.Id))
         {
-            foreach (var asset in CollectAssets(profile).Where(ProfileValidator.IsSafeRelativePath).Distinct())
+            foreach (var asset in ProfileControls.IconFiles(profile).Where(ProfileValidator.IsSafeRelativePath).Distinct())
             {
                 if (await files.ExistsAsync(profile.Id, asset, ct).ConfigureAwait(false)) existing.Add(asset);
             }
@@ -186,26 +186,5 @@ public sealed class ProfileStore(IProfileFileStore files, ProfileMigrator? migra
             AssetExists = existing.Contains,
             KnownProfileIds = known,
         });
-    }
-
-    private static IEnumerable<string> CollectAssets(Profile profile)
-    {
-        foreach (var knob in profile.Knobs.OrEmpty().Select(kv => kv.Value))
-        {
-            if (knob.Icon?.File is { } f) yield return f;
-        }
-
-        foreach (var page in profile.Pages)
-        {
-            foreach (var key in page.Keys.OrEmpty().Select(kv => kv.Value))
-            {
-                if (key.Icon?.File is { } f) yield return f;
-            }
-
-            foreach (var knob in page.Knobs.OrEmpty().Select(kv => kv.Value))
-            {
-                if (knob.Icon?.File is { } f) yield return f;
-            }
-        }
     }
 }

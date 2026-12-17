@@ -38,8 +38,28 @@ public sealed record Page
     public StripSpec? Strip { get; init; }
 }
 
+/// <summary>Optional overrides for one position in a control's press cycle.</summary>
+public readonly record struct ControlState
+{
+    public string? Title { get; init; }
+    public IconSpec? Icon { get; init; }
+    public KeyStyle? Style { get; init; }
+    public ProfileAction? OnPress { get; init; }
+
+    public KeySpec Apply(KeySpec key) => key with
+    {
+        Title = Title ?? key.Title, Icon = Icon ?? key.Icon, Style = Style ?? key.Style, OnPress = OnPress ?? key.OnPress,
+    };
+
+    public KnobSpec Apply(KnobSpec knob) => knob with
+    {
+        Title = Title ?? knob.Title, Icon = Icon ?? knob.Icon, OnPress = OnPress ?? knob.OnPress,
+    };
+}
+
 public sealed record KeySpec
 {
+    public IReadOnlyList<ControlState>? States { get; init; }
     public string? Title { get; init; }
     public IconSpec? Icon { get; init; }
     public KeyStyle? Style { get; init; }
@@ -50,6 +70,7 @@ public sealed record KeySpec
 
 public sealed record KnobSpec
 {
+    public IReadOnlyList<ControlState>? States { get; init; }
     public string? Title { get; init; }
     public IconSpec? Icon { get; init; }
     public ProfileAction? OnRotateLeft { get; init; }

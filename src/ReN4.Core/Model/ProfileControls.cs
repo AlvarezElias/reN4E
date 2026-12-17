@@ -12,6 +12,24 @@ public readonly record struct Effective<T>(T Value, bool IsCommon) where T : cla
 /// </summary>
 public static class ProfileControls
 {
+    /// <summary>All referenced assets, including states that are not initially visible.</summary>
+    public static IEnumerable<string> IconFiles(Profile profile)
+    {
+        foreach (var knob in (profile.Knobs?.Values ?? []).Concat(profile.Pages.SelectMany(p => p.Knobs?.Values ?? [])))
+        {
+            if (knob.Icon?.File is { } file) yield return file;
+            foreach (var state in knob.States ?? [])
+                if (state.Icon?.File is { } path) yield return path;
+        }
+
+        foreach (var key in profile.Pages.SelectMany(p => p.Keys?.Values ?? []))
+        {
+            if (key.Icon?.File is { } file) yield return file;
+            foreach (var state in key.States ?? [])
+                if (state.Icon?.File is { } path) yield return path;
+        }
+    }
+
     public static Effective<KnobSpec>? Knob(Profile profile, Page page, string id)
     {
         if (page.Knobs?.GetValueOrDefault(id) is { } own) return new(own, false);

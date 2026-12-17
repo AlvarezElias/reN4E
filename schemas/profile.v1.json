@@ -80,6 +80,21 @@
       },
       "additionalProperties": false
     },
+    "states": {
+      "type": "array",
+      "minItems": 2,
+      "description": "Cada pulsación corta ejecuta la acción visible y avanza al siguiente estado. Lo omitido se hereda del control.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "icon": { "$ref": "#/$defs/icon" },
+          "style": { "$ref": "#/$defs/style" },
+          "onPress": { "$ref": "#/$defs/action" }
+        },
+        "additionalProperties": false
+      }
+    },
     "key": {
       "type": "object",
       "description": "Una tecla: imagen, estilo y acciones.",
@@ -87,6 +102,7 @@
         "title": { "type": "string", "description": "Texto que se dibuja en la tecla." },
         "icon": { "$ref": "#/$defs/icon" },
         "style": { "$ref": "#/$defs/style" },
+        "states": { "$ref": "#/$defs/states" },
         "onPress": { "$ref": "#/$defs/action", "description": "Se ejecuta al presionar la tecla." },
         "onRelease": { "$ref": "#/$defs/action", "description": "Se ejecuta al soltar la tecla." },
         "onLongPress": { "$ref": "#/$defs/action", "description": "Se ejecuta con una pulsación larga, si el equipo la informa." }
@@ -101,6 +117,7 @@
         "icon": { "$ref": "#/$defs/icon" },
         "onRotateLeft": { "$ref": "#/$defs/action", "description": "Se ejecuta por cada paso de giro a la izquierda." },
         "onRotateRight": { "$ref": "#/$defs/action", "description": "Se ejecuta por cada paso de giro a la derecha." },
+        "states": { "$ref": "#/$defs/states" },
         "onPress": { "$ref": "#/$defs/action", "description": "Se ejecuta al presionar la perilla." }
       },
       "additionalProperties": false

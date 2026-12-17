@@ -37,6 +37,7 @@ public static class ProfileActions
                     return k.Value with
                     {
                         OnPress = Slot(k.Value.OnPress, p + "/onPress", map),
+                        States = RewriteStates(k.Value.States, p, map),
                         OnRelease = Slot(k.Value.OnRelease, p + "/onRelease", map),
                         OnLongPress = Slot(k.Value.OnLongPress, p + "/onLongPress", map),
                     };
@@ -64,8 +65,13 @@ public static class ProfileActions
                 OnRotateLeft = Slot(k.Value.OnRotateLeft, p + "/onRotateLeft", map),
                 OnRotateRight = Slot(k.Value.OnRotateRight, p + "/onRotateRight", map),
                 OnPress = Slot(k.Value.OnPress, p + "/onPress", map),
+                States = RewriteStates(k.Value.States, p, map),
             };
         });
+
+    private static ControlState[]? RewriteStates(IReadOnlyList<ControlState>? states, string path,
+        Func<string, ProfileAction, ProfileAction> map) =>
+        states?.Select((state, i) => state with { OnPress = Slot(state.OnPress, $"{path}/states/{i}/onPress", map) }).ToArray();
 
     private static StripSpec? RewriteStrip(StripSpec? strip, string ownerPath, Func<string, ProfileAction, ProfileAction> map) =>
         strip is null
@@ -85,27 +91,6 @@ public static class ProfileActions
         action is null ? null : map(path, action);
 
     /// <summary>Relative asset paths referenced by icons.</summary>
-    public static IReadOnlyList<string> IconFiles(Profile profile)
-    {
-        var files = new List<string>();
-        foreach (var knob in profile.Knobs?.Values ?? [])
-        {
-            if (knob.Icon?.File is { } f) files.Add(f);
-        }
-
-        foreach (var page in profile.Pages)
-        {
-            foreach (var key in page.Keys?.Values ?? [])
-            {
-                if (key.Icon?.File is { } f) files.Add(f);
-            }
-
-            foreach (var knob in page.Knobs?.Values ?? [])
-            {
-                if (knob.Icon?.File is { } f) files.Add(f);
-            }
-        }
-
-        return files.Distinct(StringComparer.Ordinal).ToList();
-    }
+    public static IReadOnlyList<string> IconFiles(Profile profile) =>
+        ProfileControls.IconFiles(profile).Distinct(StringComparer.Ordinal).ToList();
 }

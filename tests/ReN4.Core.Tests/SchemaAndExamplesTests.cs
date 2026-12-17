@@ -84,4 +84,18 @@ public class SchemaAndExamplesTests
             Assert.DoesNotContain("@", text);
         }
     }
+
+    [Fact]
+    public void States_validate_count_assets_style_and_actions_at_their_own_paths()
+    {
+        var profile = ProfileJson.Deserialize("""
+            {"id":"ok","name":"Demo","knobs":{"1":{"states":[{}]}},
+             "pages":[{"id":"a","keys":{"1,1":{"states":[{},{"icon":{"file":"../bad"},
+               "style":{"titleSize":999},"onPress":{"type":"media","command":"oops"}}]}}}]}
+            """)!;
+        var issues = ProfileValidator.Validate(profile);
+        Assert.Contains(issues, i => i.Path == "/knobs/1/states" && i.Code == IssueCodes.StatesInvalid);
+        foreach (var field in new[] { "icon", "style", "onPress" })
+            Assert.Contains(issues, i => i.Path.StartsWith("/pages/0/keys/1,1/states/1/" + field, StringComparison.Ordinal));
+    }
 }

@@ -88,7 +88,7 @@ public static class JsonProfileImporter
             var assets = new HashSet<string>(StringComparer.Ordinal);
             if (exists && replace)
             {
-                foreach (var path in IconFiles(profile).Where(ProfileValidator.IsSafeRelativePath).Distinct())
+                foreach (var path in ProfileControls.IconFiles(profile).Where(ProfileValidator.IsSafeRelativePath).Distinct())
                 {
                     if (await store.ExistsAsync(profile.Id, path, cancellationToken).ConfigureAwait(false))
                     {
@@ -174,26 +174,5 @@ public static class JsonProfileImporter
         }
 
         return null;
-    }
-
-    private static IEnumerable<string> IconFiles(Profile profile)
-    {
-        foreach (var knob in (profile.Knobs ?? new Dictionary<string, KnobSpec>()).Values)
-        {
-            if (knob.Icon?.File is { } f) yield return f;
-        }
-
-        foreach (var page in profile.Pages)
-        {
-            foreach (var key in (page.Keys ?? new Dictionary<string, KeySpec>()).Values)
-            {
-                if (key.Icon?.File is { } f) yield return f;
-            }
-
-            foreach (var knob in (page.Knobs ?? new Dictionary<string, KnobSpec>()).Values)
-            {
-                if (knob.Icon?.File is { } f) yield return f;
-            }
-        }
     }
 }

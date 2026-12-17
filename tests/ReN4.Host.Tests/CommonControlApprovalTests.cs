@@ -73,4 +73,15 @@ public class CommonControlApprovalTests
         Assert.Contains("/knobs/1/onPress", result.Out);
         Assert.Contains("/strip/onSwipeLeft", result.Out);
     }
+
+    [Fact]
+    public void Hidden_states_have_distinct_approval_locations()
+    {
+        var profile = ProfileJson.Deserialize("""
+            {"id":"demo","name":"Demo","knobs":{"1":{"states":[{},{"onPress":{"type":"hotkey","keys":"cmd+j"}}]}},
+             "pages":[{"id":"a","keys":{"1,1":{"states":[{},{"onPress":{"type":"hotkey","keys":"cmd+k"}}]}}}]}
+            """)!;
+        Assert.Equal(["/knobs/1/states/1/onPress", "/pages/0/keys/1,1/states/1/onPress"],
+            SensitiveActions.Collect(profile).Select(a => a.Path));
+    }
 }
