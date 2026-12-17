@@ -198,6 +198,7 @@ Ejemplo del formato propuesto:
 ```
 
 - Las teclas usan `fila,columna` y empiezan en `1,1`. **Es distinto del formato oficial**, que según FreeDock usa `columna,fila` desde cero. El importador hace la conversión.
+- Una tecla o perilla puede tener [estados](estados.md). Cada entrada de `states` puede cambiar título, estilo, imagen y acción. Sin `stateSource` la pulsación avanza al siguiente estado. Con una fuente del sistema se usan dos estados, inactivo y activo. El motor y el editor identifican cada acción por su ruta, por ejemplo `/pages/0/keys/1,1/states/1/onPress`.
 - Cada perilla tiene `onRotateLeft`, `onRotateRight` y `onPress`. Las zonas de la franja usan `onTap`, porque el equipo solo avisa al soltar.
 - Cada zona de la franja **muestra el título y la imagen de la perilla de abajo**. Si la zona no tiene `onTap`, tocarla hace lo mismo que presionar esa perilla, así lo que se ve y lo que se toca coinciden.
 - **Perillas y franja comunes:** el perfil también acepta `knobs` y `strip` (con la misma forma que en una página) y valen para todas las páginas, así una página sin perillas no deja al usuario sin forma de volver. Reglas, iguales en el motor, el editor y la validación:
@@ -312,10 +313,12 @@ El ejecutable usaba otra instalación de .NET (`/usr/local/share/dotnet`, hasta 
 
 ### Fase 2: GIF y migración · mediana
 
-- [ ] GIF con tiempos por cuadro, transparencia, caché, límites y pausa al suspender.
-- [ ] Importar y exportar `.ren4`, con todos los controles de la sección 7.
-- [ ] Importador de StreamDock con simulación (`--dry-run`) e informe.
-- [ ] Cambio de perfil según la app activa, **también con el editor cerrado o en segundo plano**.
+El software ya incluye las cuatro funciones siguientes. Quedan pendientes las pruebas físicas y la verificación completa con perfiles reales según los criterios de esta fase.
+
+- [x] GIF con tiempos por cuadro, transparencia, caché, límites y pausa al suspender.
+- [x] Importar y exportar `.ren4`, con todos los controles de la sección 7.
+- [x] Importador de StreamDock con simulación (`--dry-run`) e informe.
+- [x] Cambio de perfil según la app activa, **también con el editor cerrado o en segundo plano**.
 
 **Lista cuando:** exportar e importar conserva perfiles y archivos; los 198 JSON se importan o generan un aviso concreto, y se cumplen las metas de la fase 0.
 

@@ -42,6 +42,7 @@ public class SchemaAndExamplesTests
     [InlineData("desarrollo")]
     [InlineData("multimedia")]
     [InlineData("comun")]
+    [InlineData("estados")]
     public async Task Examples_load_with_zero_issues(string id)
     {
         var store = new ProfileStore(new DiskProfileFileStore(ExamplesDir));
@@ -56,6 +57,7 @@ public class SchemaAndExamplesTests
     [InlineData("desarrollo")]
     [InlineData("multimedia")]
     [InlineData("comun")]
+    [InlineData("estados")]
     public void Examples_round_trip_json_to_model_to_json(string id)
     {
         var original = File.ReadAllText(Path.Combine(ExamplesDir, id, "profile.json"));

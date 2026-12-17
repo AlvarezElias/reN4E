@@ -1,12 +1,12 @@
 # reN4
 
-Software libre para el **MiraBox N4E** en macOS, pensado para reemplazar la app oficial StreamDock:
+reN4 es software libre para el **MiraBox N4E** en macOS. Permite configurar la botonera desde un navegador local y usarla con StreamDock cerrado.
 
-- perfiles en archivos JSON validados;
-- acciones ricas: apps, comandos con parámetros, atajos y multimedia;
-- GIF en las teclas;
-- importación y exportación (incluidos los perfiles de StreamDock);
-- un editor que se abre en el navegador.
+- Perfiles JSON validados, con importación desde StreamDock y exportación en paquetes `.ren4`.
+- Apps, comandos con parámetros, atajos y controles multimedia.
+- GIF en las teclas y en las cuatro zonas de la franja.
+- [Estados al tocar o según el sistema](docs/estados.md) para teclas y perillas.
+- Selector de apps instaladas, búsqueda de iconos y configuración desde un chat de IA.
 
 > Estado: **en construcción, pero ya se usa**. Con `ren4 run` el equipo funciona y el editor web permite crear, importar y probar perfiles. Falta el empaquetado como app instalable (ver [Instalación](#instalación)) y la verificación completa con el usuario ([TAREAS.md](TAREAS.md), T09 y T10).
 
@@ -119,7 +119,7 @@ Desde aquí, los ejemplos usan `ren4` a secas.
    ren4 approve <perfil> --all
    ```
 
-   Si cambias una acción aprobada, vuelve a pedir aprobación.
+   También se revisan las acciones de los estados que no se ven al abrir un perfil. Si editas una acción sensible en el editor, al guardar se aprueba esa versión para tu usuario. Mover una acción importada pendiente entre estados conserva la revisión pendiente.
 
 3. **Dar los permisos de macOS.** Atajos de teclado, escribir texto y teclas multimedia (play/pausa, siguiente, anterior) necesitan que macOS deje a `ren4` controlar el teclado. Sin ese permiso fallan con "Falta el permiso de Accesibilidad".
 
@@ -132,6 +132,18 @@ Desde aquí, los ejemplos usan `ren4` a secas.
    La acción "comando en Terminal" necesita además **Automatización → Terminal**. macOS lo pregunta la primera vez.
 
    `ren4 doctor` revisa estos permisos y las herramientas del sistema que usa ren4 (`OK` o `AVISO` con cómo darlos). Solo los lee: nunca los pide. El permiso es de la app desde la que ejecutas `ren4` (por ejemplo Terminal). Si una acción falla, el editor muestra el aviso y `logs/ren4.log` registra el motivo.
+
+## Probar los estados
+
+En el editor, pulsa **Pegar JSON** y pega el contenido del [perfil de ejemplo](examples/profiles/estados/profile.json). Revisa el perfil antes de guardar. Si ya tienes uno llamado `estados`, cambia el `id` del ejemplo para conservar ambos.
+
+- La primera tecla alterna entre Libre, Ocupado y Pausa. Solo cambia el dibujo.
+- La segunda se ilumina cuando Finder está al frente.
+- La primera perilla indica si el Mac está en silencio. Girarla cambia el volumen y presionarla o tocar su zona alterna el silencio.
+
+En [la guía del editor](docs/editor.md#según-el-sistema) se explica cómo elegir otra app o seguir la reproducción de Música o Spotify. Los reproductores pueden pedir permiso de Automatización.
+
+Si vienes de StreamDock, revisa el [informe de estados importados](docs/formato-streamdock.md#estados-de-teclas-y-perillas) antes de aprobar atajos.
 
 ## Configurar con un asistente de IA
 
@@ -220,6 +232,7 @@ dotnet tools/ReN4.Probe/bin/Debug/net11.0/ren4-probe.dll list
 | [docs/macos-integracion.md](docs/macos-integracion.md) | Cómo se ejecuta cada acción y qué permiso de macOS necesita |
 | [docs/datos-y-usuarios.md](docs/datos-y-usuarios.md) | SQLite, carpetas y usuarios locales |
 | [docs/protocolo-n4e.md](docs/protocolo-n4e.md) | Protocolo USB verificado en el equipo real |
+| [docs/estados.md](docs/estados.md) | Estados al tocar y según el sistema |
 | [docs/formato-streamdock.md](docs/formato-streamdock.md) | Formato de los perfiles de StreamDock |
 | [docs/investigacion.md](docs/investigacion.md) | Proyectos existentes, licencias y por qué construimos el nuestro |
 | [TAREAS.md](TAREAS.md) | Tablero de tareas y estado |

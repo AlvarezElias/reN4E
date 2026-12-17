@@ -1,6 +1,6 @@
 # T27 · Teclas y perillas con estados
 
-T27a y T27b están integradas en el editor. Queda pendiente T27c. Una tecla de reproducción puede mostrar «Pausa» mientras suena música y «Reproducir» cuando está detenida. En una perilla, el cambio de aspecto se ve en la zona de arriba.
+El editor permite cambiar al tocar o según el sistema. El [ejemplo de estados](../examples/profiles/estados/profile.json) se puede cargar con **Pegar JSON**. Una tecla de reproducción puede mostrar «Pausa» mientras suena música y «Reproducir» cuando está detenida. En una perilla, el cambio de aspecto se ve en la zona de arriba.
 
 ## T27a · Al tocar · integrada
 
@@ -29,6 +29,6 @@ Una tecla o perilla con `stateSource` requiere dos estados, en orden inactivo y 
 
 ## T27c · Importación de StreamDock
 
-T27a ya actualizó el esquema, el validador, la guía de IA y los recorridos de aprobación e imágenes. Cada estado utiliza el catálogo de acciones existente. Al importar StreamDock, conservar el estado visible como inicial y traducir las acciones compatibles. Si se desconoce cómo cambia un estado, mantener el aspecto actual y avisar en el informe de importación.
+El importador convierte los [formatos compatibles](formato-streamdock.md#estados-de-teclas-y-perillas) en los mismos estados que crea el editor. Mantiene juntas las acciones y sus imágenes, incluso si el estado seleccionado era el segundo. Las acciones sensibles importadas pasan por la revisión habitual. Una perilla con estados idénticos en todas las páginas puede convertirse en común.
 
-Probar pulsaciones rápidas, vuelta al primer estado, perillas comunes, cambios de usuario, GIF, reposo y acciones sensibles sin aprobar en estados inicialmente ocultos.
+Para probar, importa una copia sin reemplazar el perfil anterior. Revisa los avisos y abre cada estado en el editor. Confirma que se vean sus iconos y que cada acción corresponda al aspecto elegido. Los estados de complementos sin equivalente conservan solo el aspecto visible y se informan.

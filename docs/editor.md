@@ -33,7 +33,9 @@ Una tarjeta por perfil, con insignias: **Activo en el equipo**, errores, avisos 
 Un diálogo con dos pestañas.
 
 - **Archivo .ren4**: se elige un paquete exportado desde reN4 (hasta 64 MB). Si el id ya existe, el perfil entra con otro (`id-2`), nunca reemplaza.
-- **StreamDock**: se escribe la ruta de la carpeta de perfiles de StreamDock (o de un perfil) en este Mac, y si se quieren repartir en páginas los perfiles de equipos con más teclas. Los originales no se modifican.
+- **StreamDock**. Indica la carpeta de perfiles o un perfil suelto y pulsa **Analizar**. Selecciona los perfiles y decide si quieres repartir en páginas las teclas de otros modelos. Para probar, deja desmarcada la opción de reemplazar perfiles. Si la activas, se guarda un respaldo. Los originales de StreamDock se mantienen intactos.
+
+Si una tecla tiene varios aspectos, revisa los [avisos de conversión](formato-streamdock.md#estados-de-teclas-y-perillas). En **Cambiar según**, comprueba el orden de los dibujos y las acciones antes de aprobar atajos. Para invertir dos aspectos, selecciona el segundo y pulsa **Mover antes**. Si el complemento controlaba los estados y solo se pudo conservar el visible, puedes reconstruir los demás con **Cambiar al tocar**.
 
 Al terminar se muestra el **informe**: cuántos perfiles se crearon (y si se renombraron), los conteos de acciones (convertidas, con aviso, no soportadas, ignoradas), los avisos, y el detalle de lo que no se pudo convertir. Las acciones sensibles importadas llegan **sin aprobar**, y el informe lo dice.
 
@@ -91,6 +93,8 @@ Salir con cambios sin guardar pide confirmación, y el navegador avisa si cierra
 **Deshacer y rehacer.** Hasta 100 pasos. Escribir seguido en el mismo campo cuenta como un solo paso (se agrupa si pasan menos de 1,5 s entre una tecla y otra). Ctrl/Cmd+Z deshace y Ctrl/Cmd+Mayús+Z o Ctrl/Cmd+Y rehace; dentro de un campo de texto esos atajos los maneja el navegador.
 
 ### Cambiar al tocar
+
+Puedes probar el [ejemplo de estados](../examples/profiles/estados/profile.json) con **Pegar JSON**. Las dos teclas son visuales. La primera perilla controla el volumen y el silencio del Mac.
 
 1. Elige una tecla o una perilla y pulsa **Cambiar al tocar**. Aparecen **Base**, **Estado 1** y **Estado 2**.
 2. En **Base** configura lo que comparten los estados. Por ejemplo, elige la acción multimedia de reproducir o pausar.

@@ -1,0 +1,41 @@
+{
+  "$schema": "../../../schemas/profile.v1.json",
+  "schemaVersion": 1,
+  "id": "estados",
+  "name": "Prueba de estados",
+  "knobs": {
+    "1": {
+      "title": "Volumen",
+      "onRotateLeft": { "type": "audio.volume", "step": -2 },
+      "onRotateRight": { "type": "audio.volume", "step": 2 },
+      "onPress": { "type": "audio.mute", "mode": "toggle" },
+      "stateSource": { "type": "audio.muted" },
+      "states": [
+        { "title": "Con sonido", "style": { "background": "#116149", "titlePosition": "middle" } },
+        { "title": "En silencio", "style": { "background": "#9a3035", "titlePosition": "middle" } }
+      ]
+    }
+  },
+  "pages": [
+    {
+      "id": "inicio",
+      "keys": {
+        "1,1": {
+          "states": [
+            { "title": "Libre", "style": { "background": "#116149", "titlePosition": "middle" } },
+            { "title": "Ocupado", "style": { "background": "#9a3035", "titlePosition": "middle" } },
+            { "title": "Pausa", "style": { "background": "#875900", "titlePosition": "middle" } }
+          ]
+        },
+        "1,2": {
+          "title": "Finder",
+          "stateSource": { "type": "app.frontmost", "bundleId": "com.apple.finder" },
+          "states": [
+            { "style": { "background": "#303a4c" } },
+            { "style": { "background": "#1357ae" } }
+          ]
+        }
+      }
+    }
+  ]
+}

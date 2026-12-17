@@ -74,17 +74,34 @@ El importador usa una **tabla de mapeo por `DeviceModel`** (coordenada y control
 - `States[State]` es el aspecto. `Image` es un nombre suelto (`<ID>.gif`) o `Images/<ID>.png`. En ambos casos se busca dentro de `Images/`. Puede faltar.
 - `TitleAlignment`: `top`, `middle` o `bottom`.
 
+## Estados de teclas y perillas
+
+`State` es el índice visible desde cero. Si queda fuera de los límites se ajusta al extremo más cercano y se avisa. Cada aspecto pasa por las mismas comprobaciones de rutas e imágenes que una tecla normal. La imagen por defecto del complemento se busca con el índice original, antes de cambiar el orden.
+
+Los manifiestos de fábrica confirman dos aspectos para `system.hotkeySwitch` y que varias acciones de OBS declaran `DisableAutomaticStates: true`. Los formatos de ramas de la tabla se probaron con perfiles sintéticos. Falta contrastarlos con exportaciones reales de esas variantes.
+
+| Datos reconocidos | Resultado |
+| --- | --- |
+| `system.hotkeySwitch` con dos aspectos y dos objetos en `Settings.Hotkeys` | Un atajo por estado. El visible va primero. Cada atajo se revisa por separado. |
+| `multiactions.toggle` o `multiactions.LunBo` con una entrada de `Actions` por aspecto, sin demoras externas | Cada entrada es una acción o una lista de pasos. Las listas pasan a secuencias independientes. |
+| Acción que alterna silencio con dos aspectos, incluida la perilla de volumen | `audio.muted` sigue al Mac. Se interpreta el primero como sonido activo y el segundo como silencio. El informe pide verificar el orden. |
+| Reproducir o pausar con dos aspectos | Ciclo local desde el aspecto visible. No se presupone qué reproductor usa la persona. |
+| Acción compatible con `DisableAutomaticStates: false` explícito | Ciclo al tocar, en orden circular desde el aspecto visible. |
+| Transición ambigua o gestionada por un complemento | Se mantiene el aspecto visible y se deja un aviso. Una acción desconocida sigue sin ejecutarse. |
+
+Los giros de perilla conservan sus acciones. Una zona de la franja muestra los estados de la perilla inferior. Una rutina con `enablingCycle` mantiene sus pasos y se informa que la repetición no se trasladó. El informe y la revisión de acciones incluyen las ramas que no se ven al principio.
+
 ## Tipos de acción en la copia
 
 | UUID (`com.hotspot.streamdock.` …) | Veces | `Settings` | Conversión a reN4 |
 |---|---|---|---|
 | `system.website` | 189 | `path`, `openInBrowser` | `url.open`. 35 de las 189 no empiezan con `http`: esquema propio, así que es sensible |
-| `system.hotkey` | 170 | `Hotkeys[]`: siempre **3 casillas**. Cada una tiene `KeyCmd`, `KeyCtrl`, `KeyOption`, `KeyShift`, `VKeyCode`, `NativeCode`, `QTKeyCode` y `KeyModifiers` | `hotkey` con la tecla de **`VKeyCode`**, que es el código virtual de macOS. `NativeCode` y `QTKeyCode` valen −1 en toda la copia, y `KeyModifiers` siempre vale 65536, así que se ignoran. Una casilla con todos los códigos en −1 está **vacía**: se salta en silencio. Si hay más de una casilla usada, se arma una `sequence`; si no hay ninguna, la acción se ignora |
+| `system.hotkey` | 170 | `Hotkeys[]`: siempre **3 casillas**. Cada una tiene `KeyCmd`, `KeyCtrl`, `KeyOption`, `KeyShift`, `VKeyCode`, `NativeCode`, `QTKeyCode` y `KeyModifiers` | `hotkey` con la tecla de **`VKeyCode`**, que es el código virtual de macOS. `NativeCode` y `QTKeyCode` valen −1 en toda la copia, y `KeyModifiers` siempre vale 65536, así que se ignoran. Una casilla con todos los códigos en −1 está **vacía**: se salta en silencio. En una tecla se usa la primera casilla. En una perilla las tres corresponden a izquierda, derecha y pulsación. Consulta las correcciones de abajo |
 | `profile.rotate` | 94 | `ProfileUUID`, `DeviceUUID` | `profile.switch` al perfil importado. Si no se importó, informar. Sin `ProfileUUID`: `profile.next` |
 | `page.change` | 64 | `{}` | `page.next`. En una perilla: `onRotateRight` = `page.next` y `onRotateLeft` = `page.previous` |
 | `multiactions.routine` | 57 | `enablingCycle`; las acciones van en `Actions[]`, con `MultiActionDelays` | `sequence` con `delay` entre pasos |
 | `system.open` | 23 | `path` (14 son `.app`) | `app.open` (con ruta) o `file.open` |
-| `system.openApps` | 3 | `applications[]`: `path`, `name`, `image` | `sequence` de `app.open` |
+| `system.openApps` | 3 | `applications[]` y `appId` | Se abre únicamente la app elegida por `appId` |
 | `device.brightness` | 19 | `actionIdx` | `device.brightness`. Índice sin confirmar: informar |
 | `system.volume` | 17 | `actionIdx` | en una perilla, `audio.volume` ±2 |
 | `system.multimedia` | 8 | `actionIdx` (0, 1, 2, 3 y 18) | `media`. Índices sin confirmar: informar |
@@ -184,7 +201,7 @@ No importes la serie.
 | `touchbar.increasescreenbrightness` / `decrease…` | brillo de la pantalla del Mac | `screen.brightness` ±12 |
 | `obsstudio.*` | integración con OBS | sin equivalente (el usuario la deja para después) |
 
-Otras acciones de fábrica que no aparecen en la copia y no se convierten todavía: `profile.openchild` y `profile.backtoparent` (carpetas), `system.text`, `system.password`, `system.super.hotkey`, `system.hotkeySwitch`, `multiactions.toggle`, `multiactions.LunBo`, `mouse.event`, `soundboard.*`, `network.udp`, `quickcontrol.microphone`.
+Acciones de fábrica ausentes en la copia que siguen sin conversión: `profile.openchild` y `profile.backtoparent` (carpetas), `system.text`, `system.password`, `system.super.hotkey`, `mouse.event`, `soundboard.*`, `network.udp`, `quickcontrol.microphone`.
 
 ### Packs de iconos (`.sdIconPack`)
 
