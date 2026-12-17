@@ -1,16 +1,16 @@
+@implements IDisposable
 @* Searches icons in a public catalogue (Iconify) through the host. Saving one copies it into a local pack and hands its bytes to the caller. *@
 @using ReN4.Web.Editing
 @inject AppState App
 
 <section aria-label="Iconos en internet">
-    <p class="muted online-note">
-        La búsqueda sale a internet: el host de reN4 consulta <strong>Iconify</strong> (api.iconify.design) y no envía datos tuyos, solo lo que escribes aquí.
-        Al elegir un icono se guarda en tu Mac, en el pack <code>iconify-…</code>, junto con su licencia.
-    </p>
-
     @if (_loading)
     {
         <p role="status" class="loading">Cargando…</p>
+    }
+    else if (_enabled is null)
+    {
+        <p class="banner error" role="alert">@_settingsError</p>
     }
     else if (_enabled == false)
     {
@@ -23,13 +23,12 @@
     }
     else
     {
-        <div class="icon-toolbar">
-            <TextField Label="Buscar" Value="@_query" ValueChanged="Search" Placeholder="Por ejemplo: micrófono, home, volume"
-                       Help="Palabras en inglés dan más resultados." />
-            <SelectField Label="Colección" Value="@_prefix" Options="@CollectionOptions" ValueChanged="SelectCollection" />
+        <div class="icon-search-bar">
+            <TextField Label="Buscar iconos" Value="@_query" ValueChanged="Search" MaxLength="100"
+                       Placeholder="Micrófono, brillo, Spotify…" />
+            <label>Color<input type="color" value="@_color" @oninput="e => ColorChanged(e.Value?.ToString())" /></label>
         </div>
-        <ColorField Label="Color del icono" Value="@_color" Fallback="#FFFFFF" ValueChanged="ColorChanged"
-                    Help="Los iconos son de un solo color: se dibujan del que elijas." />
+        <p class="help">Buscamos en todas las colecciones compatibles de Iconify. Iconify recibe la consulta y los nombres de los iconos.</p>
 
         @if (ActiveCollection is { } collection)
         {
@@ -50,7 +49,7 @@
         }
         else if (_searched && _icons.Count == 0 && !_searching)
         {
-            <p class="muted" role="status">Ningún icono coincide con la búsqueda.</p>
+            <p class="muted" role="status">No encontramos iconos. Prueba con otra palabra o con el nombre en inglés.</p>
         }
         else if (_icons.Count > 0)
         {
@@ -80,6 +79,10 @@
             <p class="banner error" role="alert">@_pickError</p>
         }
 
+        @if (_settingsError is not null)
+        {
+            <p class="banner error" role="alert">@_settingsError</p>
+        }
         <CheckField Label="Buscar iconos en internet" Value="true" ValueChanged="v => SetEnabled(v)"
                     Help="Si lo desactivas, reN4 no se conecta a Iconify. Puedes volver a activarlo desde aquí." CssClass="online-toggle" />
     }
@@ -95,7 +98,7 @@
 
     private IReadOnlyList<OnlineCollection> _collections = [];
     private string _query = "";
-    private string _prefix = "";
+    private CancellationTokenSource? _pending;
     private string _color = ApiClient.OnlineDefaultColor;
     private List<OnlineIconRef> _icons = [];
     private bool _searched;
@@ -112,19 +115,16 @@
     /// <summary>File name (with extension) and bytes of the icon the user picked.</summary>
     [Parameter] public EventCallback<(string FileName, byte[] Data)> OnPicked { get; set; }
 
-    private IReadOnlyList<(string Value, string Text)> CollectionOptions =>
-        [("", "Todas"), .. _collections.Select(c => (c.Prefix, $"{c.Name} ({c.Total})"))];
-
     private OnlineCollection? ActiveCollection =>
-        _collections.FirstOrDefault(c => c.Prefix == (_prefix.Length > 0 ? _prefix : _icons.ElementAtOrDefault(_active)?.Prefix));
+        _collections.FirstOrDefault(c => c.Prefix == _icons.ElementAtOrDefault(_active)?.Prefix);
 
     private string CollectionName(string prefix) => _collections.FirstOrDefault(c => c.Prefix == prefix)?.Name ?? prefix;
 
     protected override async Task OnInitializedAsync()
     {
         var settings = await App.Api.GetOnlineIconSettingsAsync();
-        _enabled = settings.IsOk ? settings.Value!.Enabled : true;
-        if (_enabled == true) await LoadCollections();
+        _enabled = settings.Value?.Enabled;
+        if (!settings.IsOk) _settingsError = settings.Message ?? "No se pudo comprobar el acceso a internet.";
         _loading = false;
     }
 
@@ -136,13 +136,6 @@
             _focusRequest = -1;
             await _cells[index].FocusAsync();
         }
-    }
-
-    private async Task LoadCollections()
-    {
-        var result = await App.Api.GetOnlineCollectionsAsync();
-        if (result.IsOk) _collections = result.Value!.Collections;
-        else _error = result.Message ?? "No se pudo leer la lista de colecciones.";
     }
 
     private async Task SetEnabled(bool enabled)
@@ -159,59 +152,62 @@
 
         _enabled = result.Value!.Enabled;
         _error = null;
-        if (_enabled == true && _collections.Count == 0) await LoadCollections();
+        await Search("");
     }
 
-    // Waits for a pause in typing before going out to the internet. A newer keystroke does not cancel the older request:
-    // its answer is simply ignored.
+    public void Dispose() => _pending?.Cancel();
+
     private async Task Search(string value)
     {
+        _pending?.Cancel();
         _query = value;
+        _icons = [];
+        _searched = false;
+        _error = _pickError = null;
+        _focusRequest = -1;
         var version = ++_searchVersion;
-        await Task.Delay(400);
-        if (version == _searchVersion) await RunSearch();
-    }
+        _searching = !string.IsNullOrWhiteSpace(value);
+        if (!_searching) return;
 
-    private async Task SelectCollection(string? prefix)
-    {
-        _prefix = prefix ?? "";
-        ++_searchVersion;
-        await RunSearch();
+        using var pending = new CancellationTokenSource();
+        _pending = pending;
+        try
+        {
+            await Task.Delay(350, pending.Token);
+            var result = await App.Api.SearchOnlineIconsAsync(IconQuery.Translate(value), null, ct: pending.Token);
+            if (version != _searchVersion) return;
+            _searched = true;
+            if (!result.IsOk)
+            {
+                _error = result.Message ?? "No se pudo buscar.";
+                return;
+            }
+
+            _icons = result.Value!.Icons.ToList();
+            _active = 0;
+            if (_cells.Length < _icons.Count) Array.Resize(ref _cells, _icons.Count);
+            if (_icons.Count > 0 && _collections.Count == 0)
+            {
+                var metadata = await App.Api.GetOnlineCollectionsAsync(pending.Token);
+                if (metadata.IsOk) _collections = metadata.Value!.Collections;
+            }
+        }
+        catch (OperationCanceledException) when (pending.IsCancellationRequested)
+        {
+            // A new query or closing the dialog supersedes this search.
+        }
+        finally
+        {
+            if (_pending == pending)
+            {
+                _pending = null;
+                _searching = false;
+            }
+        }
     }
 
     // Changing the colour redraws the thumbnails (their address changes); nothing else to do.
     private void ColorChanged(string? color) => _color = (color ?? ApiClient.OnlineDefaultColor).ToLowerInvariant();
-
-    private async Task RunSearch()
-    {
-        var text = _query.Trim();
-        if (text.Length == 0)
-        {
-            _searching = false;
-            _icons = [];
-            _searched = false;
-            _error = null;
-            return;
-        }
-
-        var version = _searchVersion;
-        _searching = true;
-        _error = null;
-        var result = await App.Api.SearchOnlineIconsAsync(text, _prefix);
-        if (version != _searchVersion) return;
-        _searching = false;
-        _searched = true;
-        if (!result.IsOk)
-        {
-            _icons = [];
-            _error = result.Message ?? "No se pudo buscar.";
-            return;
-        }
-
-        _icons = result.Value!.Icons.ToList();
-        _active = 0;
-        if (_cells.Length < _icons.Count) Array.Resize(ref _cells, _icons.Count);
-    }
 
     private void OnGridKey(KeyboardEventArgs e)
     {

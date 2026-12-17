@@ -4,10 +4,10 @@
 <Modal Title="Elegir un icono" OnClose="OnClose" CssClass="wide icon-picker">
     <ChildContent>
         <div class="tablist" role="tablist" aria-label="Origen de los iconos">
-            <button type="button" role="tab" class="tab @(_online ? "" : "active")" aria-selected="@(_online ? "false" : "true")"
-                    @onclick="() => _online = false">Mis packs</button>
             <button type="button" role="tab" class="tab @(_online ? "active" : "")" aria-selected="@(_online ? "true" : "false")"
                     @onclick="() => _online = true">En internet</button>
+            <button type="button" role="tab" class="tab @(_online ? "" : "active")" aria-selected="@(_online ? "false" : "true")"
+                    @onclick="ShowPacks">Mis packs</button>
         </div>
 
         @if (_online)
@@ -145,7 +145,7 @@
     private const int Columns = 6;
 
     private IReadOnlyList<IconPackInfo> _packs = [];
-    private bool _loadingPacks = true;
+    private bool _loadingPacks;
     private string? _packsError;
 
     private string? _packId;
@@ -160,7 +160,7 @@
     private int _loadVersion;
     private int _searchVersion;
 
-    private bool _online;
+    private bool _online = true;
     private bool _showImport;
     private string _importPath = ApiClient.StreamDockIconsFolder;
     private bool _importing;
@@ -180,7 +180,11 @@
     private IReadOnlyList<(string Value, string Text)> PackOptions =>
         _packs.Select(p => (p.Id, $"{p.Name} ({p.IconCount})")).ToList();
 
-    protected override Task OnInitializedAsync() => LoadPacks();
+    private async Task ShowPacks()
+    {
+        _online = false;
+        if (!_loadingPacks && _packs.Count == 0) await LoadPacks();
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

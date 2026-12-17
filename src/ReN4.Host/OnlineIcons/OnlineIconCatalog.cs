@@ -101,29 +101,25 @@ public sealed class OnlineIconCatalog(OnlineIconClient client, TimeProvider cloc
         var failedPrefixes = new HashSet<string>(StringComparer.Ordinal);
         OnlineResult<bool> firstFailure = default;
         var groups = candidates.GroupBy(c => c.Prefix).ToList();
-        foreach (var group in groups)
+        // A general search spans many collections. Bound simultaneous requests and preserve hit order.
+        foreach (var chunk in groups.Chunk(4))
         {
-            foreach (var batch in group.Select(c => c.Name).Chunk(IconBatch))
+            var results = await Task.WhenAll(chunk.Select(async group =>
             {
-                var loaded = await EnsureAsync(group.Key, batch, ct).ConfigureAwait(false);
-                if (loaded.Error is null)
+                foreach (var batch in group.Select(c => c.Name).Chunk(IconBatch))
                 {
-                    continue;
+                    var loaded = await EnsureAsync(group.Key, batch, ct).ConfigureAwait(false);
+                    if (!loaded.IsSuccess) return (group.Key, loaded);
                 }
 
-                // One collection failing must not hide the others; with a single collection chosen there is nothing else to show.
-                if (prefix is not null)
-                {
-                    return OnlineResult<IReadOnlyList<(RemoteCollection, string)>>.Fail(loaded.Failure, loaded.Error);
-                }
+                return (group.Key, OnlineResult<bool>.Ok(true));
+            })).ConfigureAwait(false);
 
-                if (failedPrefixes.Count == 0)
-                {
-                    firstFailure = loaded;
-                }
-
-                failedPrefixes.Add(group.Key);
-                break;
+            foreach (var (key, loaded) in results)
+            {
+                if (loaded.IsSuccess) continue;
+                if (failedPrefixes.Count == 0) firstFailure = loaded;
+                failedPrefixes.Add(key);
             }
         }
 

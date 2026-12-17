@@ -22,7 +22,7 @@
                 Elegir imagen…
                 <InputFile OnChange="Upload" accept="@IconNaming.Accept" aria-label="@($"Elegir una imagen para {Name ?? "el control"}")" />
             </label>
-            <button type="button" class="btn small" @onclick="() => _picker = true">Elegir de un pack…</button>
+            <button type="button" class="btn small" @onclick="() => _picker = true">Buscar iconos…</button>
             @if (Icon?.File is not null)
             {
                 <button type="button" class="btn small" @onclick="Clear">Quitar</button>
