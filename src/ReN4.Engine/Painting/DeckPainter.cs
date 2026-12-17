@@ -40,20 +40,25 @@ internal sealed class DeckPainter
     public ArtBuilder Art => _art;
 
     /// <summary>Draws the page. Unchanged surfaces are skipped unless <paramref name="force"/> is set.</summary>
-    public async Task PaintAsync(ActiveView? view, bool force, CancellationToken ct)
+    public async Task PaintAsync(ActiveView? view, bool force, CancellationToken ct, Surface? only = null)
     {
         var geometry = _device.Geometry;
         var plan = new List<(Surface Surface, SurfaceArt Art)>(geometry.KeyCount + geometry.Zones);
         for (var i = 0; i < geometry.KeyCount; i++)
         {
+            if (only is { } target && target != new Surface(DeckSurfaceKind.Key, i)) continue;
             var spec = view?.Page.Keys?.GetValueOrDefault(geometry.KeyCoordinate(i));
+            if (spec?.States is { } states) spec = view!.Cycles.Current(states).Apply(spec);
             plan.Add((new Surface(DeckSurfaceKind.Key, i), await _art.BuildKeyAsync(view, spec, ct).ConfigureAwait(false)));
         }
 
         for (var i = 0; i < geometry.Zones; i++)
         {
+            if (only is { } target && target != new Surface(DeckSurfaceKind.Zone, i)) continue;
             var knob = view is null ? null : ProfileControls.Knob(view.Profile, view.Page, (i + 1).ToString())?.Value;
-            plan.Add((new Surface(DeckSurfaceKind.Zone, i), await _art.BuildZoneAsync(view, knob, ct).ConfigureAwait(false)));
+            var state = view?.Cycles.Current(knob?.States) ?? default;
+            if (knob?.States is not null) knob = state.Apply(knob);
+            plan.Add((new Surface(DeckSurfaceKind.Zone, i), await _art.BuildZoneAsync(view, knob, state.Style, ct).ConfigureAwait(false)));
         }
 
         var batch = new List<DeckImage>();
@@ -80,7 +85,7 @@ internal sealed class DeckPainter
         }
 
         Send(batch);
-        _art.Trim(plan.Select(p => p.Art));
+        _art.Trim(_shown.Values);
     }
 
     /// <summary>Forgets what was on screen, for a new or returning deck. The next paint draws everything.</summary>

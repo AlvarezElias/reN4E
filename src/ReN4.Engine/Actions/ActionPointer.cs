@@ -34,6 +34,10 @@ internal static class ActionPointer
             return false;
         }
 
+        ProfileAction? StatePress(IReadOnlyList<ControlState>? states) =>
+            states is not null && Take(out var number) && int.TryParse(number, out var i) && i >= 0 && i < states.Count
+                && Take(out var name) && name == "onPress" ? states[i].OnPress : null;
+
         if (!Take(out var first))
         {
             error = "La ruta está incompleta.";
@@ -68,6 +72,7 @@ internal static class ActionPointer
             case "keys" when page is not null && Take(out var coordinate) && page.Keys?.GetValueOrDefault(coordinate) is { } key && Take(out var slot):
                 found = slot switch
                 {
+                    "states" => StatePress(key.States),
                     "onPress" => key.OnPress,
                     "onRelease" => key.OnRelease,
                     "onLongPress" => key.OnLongPress,
@@ -79,6 +84,7 @@ internal static class ActionPointer
                 {
                     "onRotateLeft" => knob.OnRotateLeft,
                     "onRotateRight" => knob.OnRotateRight,
+                    "states" => StatePress(knob.States),
                     "onPress" => knob.OnPress,
                     _ => null,
                 };

@@ -121,7 +121,10 @@ public sealed partial class DeckEngine
         _geometry = device.Geometry;
         Volatile.Write(ref _router, new InputRouter(
             device.Geometry, _time, _options.LongPress, _options.KnobWindow,
-            () => Volatile.Read(ref _view), _runner.Submit, Emit));
+            () => Volatile.Read(ref _view), _runner.Submit, Emit,
+            surface => SpawnState(() => _displayAwake && _painter is { } painter
+                ? painter.PaintAsync(_view, false, _shutdown.Token, surface)
+                : Task.CompletedTask)));
         _painter = new DeckPainter(
             device, new ArtBuilder(device.Geometry, _files!), _gifs, _time, OnOverlayElapsed, _log);
         _displayAwake = _deps.ReadDisplayAwake?.Invoke() ?? _displayAwake;

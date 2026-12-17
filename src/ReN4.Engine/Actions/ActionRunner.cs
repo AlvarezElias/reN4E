@@ -42,7 +42,7 @@ internal sealed class ActionRunner
     /// Starts the request in the background and returns at once. A request for a control that is still running is
     /// ignored and reported, except knob turns, which wait their turn so no click is lost.
     /// </summary>
-    public void Submit(ActionRequest request)
+    public bool Submit(ActionRequest request)
     {
         lock (_lock)
         {
@@ -51,15 +51,16 @@ internal sealed class ActionRunner
                 if (request.Coalesce)
                 {
                     Enqueue(request);
-                    return;
+                    return true;
                 }
 
                 IgnoreBusy(request);
-                return;
+                return false;
             }
         }
 
         _tracker.Run(() => DrainAsync(request), e => _log($"Falló una ejecución: {e.GetType().Name}."));
+        return true;
     }
 
     /// <summary>Runs a request and waits for it; used by <c>TestActionAsync</c>.</summary>

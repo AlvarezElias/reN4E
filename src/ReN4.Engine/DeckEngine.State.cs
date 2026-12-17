@@ -12,6 +12,8 @@ namespace ReN4.Engine;
 // Profiles, the active selection, painting and status. Every method here runs with the state gate held.
 public sealed partial class DeckEngine
 {
+    private readonly PressCycles _cycles = new();
+
     private async Task LoadUserAsync(UserContext user, CancellationToken ct)
     {
         _user = user;
@@ -89,7 +91,7 @@ public sealed partial class DeckEngine
         {
             var profile = _loaded[id].Profile!;
             _pageIndex = Math.Clamp(_pageIndex, 0, profile.Pages.Count - 1);
-            Volatile.Write(ref _view, new ActiveView(_user.UserId, id, profile, _pageIndex));
+            Volatile.Write(ref _view, new ActiveView(_user.UserId, id, profile, _pageIndex, _cycles));
         }
         else
         {
@@ -363,6 +365,11 @@ public sealed partial class DeckEngine
         {
             foreach (var key in page.Keys?.Values ?? [])
             {
+                foreach (var state in key.States ?? [])
+                {
+                    if (state.OnPress is { } press) yield return press;
+                }
+
                 foreach (var action in new[] { key.OnPress, key.OnRelease, key.OnLongPress })
                 {
                     if (action is not null) yield return action;
@@ -379,6 +386,11 @@ public sealed partial class DeckEngine
     {
         foreach (var knob in knobs?.Values ?? [])
         {
+            foreach (var state in knob.States ?? [])
+            {
+                if (state.OnPress is { } press) yield return press;
+            }
+
             foreach (var action in new[] { knob.OnRotateLeft, knob.OnRotateRight, knob.OnPress })
             {
                 if (action is not null) yield return action;

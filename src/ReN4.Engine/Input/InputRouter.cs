@@ -4,6 +4,7 @@ using ReN4.Core.Runtime;
 using ReN4.Device.Models;
 using ReN4.Engine.Actions;
 using ReN4.Engine.Device;
+using ReN4.Engine.Painting;
 
 namespace ReN4.Engine.Input;
 
@@ -19,8 +20,9 @@ internal sealed class InputRouter : IDisposable
     private readonly TimeSpan _longPress;
     private readonly TimeSpan _knobWindow;
     private readonly Func<ActiveView?> _view;
-    private readonly Action<ActionRequest> _submit;
+    private readonly Func<ActionRequest, bool> _submit;
     private readonly Action<RuntimeEvent> _emit;
+    private readonly Action<Surface> _repaint;
     private readonly Lock _lock = new();
     private readonly Dictionary<int, PressState> _presses = [];
     private readonly Dictionary<int, KnobGroup> _knobs = [];
@@ -28,7 +30,7 @@ internal sealed class InputRouter : IDisposable
 
     public InputRouter(
         DeckGeometry geometry, TimeProvider time, TimeSpan longPress, TimeSpan knobWindow,
-        Func<ActiveView?> view, Action<ActionRequest> submit, Action<RuntimeEvent> emit)
+        Func<ActiveView?> view, Func<ActionRequest, bool> submit, Action<RuntimeEvent> emit, Action<Surface> repaint)
     {
         _geometry = geometry;
         _time = time;
@@ -37,6 +39,7 @@ internal sealed class InputRouter : IDisposable
         _view = view;
         _submit = submit;
         _emit = emit;
+        _repaint = repaint;
     }
 
     public void Handle(ControlEvent e)
@@ -138,9 +141,46 @@ internal sealed class InputRouter : IDisposable
         _emit(new ControlInputEvent { At = _time.GetUtcNow(), Control = state.Control, Input = ControlInput.Down });
 
         // Without a long-press action there is nothing to wait for: press fires on the way down.
-        if (spec is { OnLongPress: null, OnPress: { } press })
+        if (spec is { OnLongPress: null })
         {
-            Submit(state, press, "onPress", "press");
+            KeyPress(index, state);
+        }
+    }
+
+    private void KeyPress(int index, PressState state)
+    {
+        if (state.View is not { } view || state.Spec is not { } key) return;
+        Press(view, new Surface(DeckSurfaceKind.Key, index), state.Control, $"/pages/{view.PageIndex}/{state.Control}",
+            key.States, key.OnPress, "press");
+    }
+
+    private void Press(ActiveView view, Surface surface, string control, string path,
+        IReadOnlyList<ControlState>? states, ProfileAction? fallback, string trigger)
+    {
+        bool Run(ProfileAction? action, string pointer) => action is null || _submit(new ActionRequest
+        {
+            BusyKey = control,
+            Control = control,
+            UserId = view.UserId,
+            ProfileId = view.ProfileId,
+            Pointer = pointer,
+            Trigger = trigger,
+            Action = action,
+            Variables = view.Variables,
+        });
+
+        if (states is not { Count: >= 2 })
+        {
+            Run(fallback, path + "/onPress");
+            return;
+        }
+
+        // Reserve the visible action before advancing. A rejected busy press leaves the display unchanged.
+        if (view.Cycles.Press(states, i => states[i].OnPress is { } action
+            ? Run(action, $"{path}/states/{i}/onPress")
+            : Run(fallback, path + "/onPress")))
+        {
+            _repaint(surface);
         }
     }
 
@@ -161,9 +201,9 @@ internal sealed class InputRouter : IDisposable
         _emit(new ControlInputEvent { At = _time.GetUtcNow(), Control = state.Control, Input = ControlInput.Up });
 
         var spec = state.Spec;
-        if (spec is { OnLongPress: not null, OnPress: { } press } && !state.LongFired)
+        if (spec is { OnLongPress: not null } && !state.LongFired)
         {
-            Submit(state, press, "onPress", "press");
+            KeyPress(index, state);
         }
 
         if (spec?.OnRelease is { } release)
@@ -242,20 +282,14 @@ internal sealed class InputRouter : IDisposable
         var id = (index + 1).ToString();
         var control = "knobs/" + id;
         _emit(new ControlInputEvent { At = _time.GetUtcNow(), Control = control, Input = ControlInput.Down });
-        if (view is not null && ProfileControls.Knob(view.Profile, view.Page, id) is { } effective && effective.Value.OnPress is { } press)
-        {
-            _submit(new ActionRequest
-            {
-                BusyKey = control,
-                Control = control,
-                UserId = view.UserId,
-                ProfileId = view.ProfileId,
-                Pointer = ProfileControls.KnobPointer(view.PageIndex, id, "onPress", effective.IsCommon),
-                Trigger = "press",
-                Action = press,
-                Variables = view.Variables,
-            });
-        }
+        if (view is not null) PressKnob(view, index, id, control, "press");
+    }
+
+    private void PressKnob(ActiveView view, int index, string id, string control, string trigger)
+    {
+        if (ProfileControls.Knob(view.Profile, view.Page, id) is not { } knob) return;
+        var path = knob.IsCommon ? $"/knobs/{id}" : $"/pages/{view.PageIndex}/knobs/{id}";
+        Press(view, new Surface(DeckSurfaceKind.Zone, index), control, path, knob.Value.States, knob.Value.OnPress, trigger);
     }
 
     private void KnobTurn(int index, bool left)
@@ -364,15 +398,13 @@ internal sealed class InputRouter : IDisposable
 
         // The zone shows the knob below it, so a zone without its own action does what pressing that knob does.
         var zone = ProfileControls.Zone(view.Profile, view.Page, id);
-        var knob = ProfileControls.Knob(view.Profile, view.Page, id);
-        var (action, pointer) = zone?.Value.OnTap is { } tap
-            ? (tap, ProfileControls.ZonePointer(view.PageIndex, id, zone.Value.IsCommon))
-            : (knob?.Value.OnPress, ProfileControls.KnobPointer(view.PageIndex, id, "onPress", knob?.IsCommon ?? false));
-        if (action is null)
+        if (zone?.Value.OnTap is not { } action)
         {
+            PressKnob(view, index, id, control, "tap");
             return;
         }
 
+        var pointer = ProfileControls.ZonePointer(view.PageIndex, id, zone.Value.IsCommon);
         _submit(new ActionRequest
         {
             BusyKey = control,

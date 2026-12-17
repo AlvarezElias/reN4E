@@ -54,8 +54,8 @@ internal sealed class ArtBuilder(DeckGeometry geometry, IProfileFileStore files)
 
     /// <summary>A strip zone shows the title and icon of the knob below it: zones themselves only carry a tap action,
     /// and a zone without one does what pressing that knob does.</summary>
-    public Task<SurfaceArt> BuildZoneAsync(ActiveView? view, KnobSpec? knob, CancellationToken ct) =>
-        BuildAsync(DeckSurfaceKind.Zone, view, knob?.Title, knob?.Icon, null, ct);
+    public Task<SurfaceArt> BuildZoneAsync(ActiveView? view, KnobSpec? knob, KeyStyle? style, CancellationToken ct) =>
+        BuildAsync(DeckSurfaceKind.Zone, view, knob?.Title, knob?.Icon, style, ct);
 
     /// <summary>Keeps the cache bounded: when it grows too much, only what is on screen stays.</summary>
     public void Trim(IEnumerable<SurfaceArt> inUse)
