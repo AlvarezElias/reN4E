@@ -146,7 +146,7 @@ Interfaz: `Current` (bundle id), evento `Changed` con `Previous` y `Current`, `S
 `Create()` devuelve:
 
 - **Accesibilidad:** concedida o denegada (`AXIsProcessTrusted`), con qué se rompe sin ella y la ruta en Ajustes del Sistema.
-- **Automatización de Terminal:** `AEDeterminePermissionToAutomateTarget` con `askUserIfNeeded = false`: concedida (0), denegada (`-1743`), sin responder todavía (`-1744`) o no comprobable (`-600`: Terminal no está abierta; la API no abre la app). Solo mira a Terminal porque es el único destino de Apple Events que usa reN4.
+- **Automatización de Terminal:** `AEDeterminePermissionToAutomateTarget` con `askUserIfNeeded = false`: concedida (0), denegada (`-1743`), sin responder todavía (`-1744`) o no comprobable (`-600`: Terminal no está abierta; la API no abre la app). Este diagnóstico solo comprueba Terminal. Los estados de reproducción pueden requerir permisos adicionales para Música y Spotify.
 - Existencia de `/usr/bin/open`, `osascript`, `shortcuts` y `lsappinfo`.
 - `ToText()` da el texto para `ren4 doctor`. `Healthy` es falso si algo está **denegado** o falta una herramienta; un permiso aún sin preguntar o no comprobable no cuenta como roto.
 
@@ -166,6 +166,8 @@ Salida real en este Mac (proceso lanzado desde la app Claude):
 ### 3.10 Lo que suena ahora (pendiente, T29)
 
 macOS no tiene una API pública para saber qué se reproduce en cualquier app (por ejemplo YouTube en un navegador).
+
+Para [los estados del editor](estados.md), reN4 comprueba si la app está abierta con `NSRunningApplication.runningApplicationsWithBundleIdentifier:`. Para la reproducción usa consultas fijas de AppleScript para Música y Spotify, solo si el reproductor ya está abierto. Pregunta si está reproduciendo, sin leer títulos ni carátulas. macOS puede solicitar Automatización para cada reproductor. Un error o permiso denegado deja el último estado conocido o la base.
 
 - **Pública:** Música y Spotify responden por AppleScript (título, artista, si suena). Cubre esas dos apps y nada más.
 - **No pública:** el framework privado `MediaRemote` es el que usa el Centro de control. Desde macOS 15.4 solo responde a procesos de Apple con un permiso especial; los proyectos que lo siguen usando lo llaman desde un intérprete del sistema (por ejemplo `/usr/bin/perl`) que sí tiene ese permiso. Puede dejar de funcionar con cualquier actualización de macOS y no es algo que Apple respalde.

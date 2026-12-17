@@ -5,13 +5,39 @@
 
 @if (States is null)
 {
-    <button type="button" class="btn small" @onclick="() => Save([new(), new()], 0)">Cambiar al tocar</button>
+    <div class="panel-foot">
+        <button type="button" class="btn small" @onclick="() => Save([new(), new()], 0)">Cambiar al tocar</button>
+        <button type="button" class="btn small" @onclick="() => SetSource(new StateSource { Type = Muted })">Según el sistema</button>
+    </div>
 }
 else
 {
     <fieldset class="field">
-        <legend>Cambiar al tocar</legend>
-        <p class="help">Cada pulsación ejecuta la acción visible y pasa al siguiente estado. Aquí solo cambias la vista previa.</p>
+        <legend>Estados</legend>
+        @if (States.Count == 2)
+        {
+            <SelectField Label="Cambiar según" Value="@Mode" Options="Modes" ValueChanged="ChangeMode" Path="@(Path + "/stateSource")" />
+        }
+        @if (States.Count > 2)
+        {
+            <p class="help">Para cambiar según el sistema, deja solo dos estados.</p>
+        }
+        @if (Source is null)
+        {
+            <p class="help">Cada pulsación ejecuta la acción visible y pasa al siguiente estado. Aquí solo cambias la vista previa.</p>
+        }
+        else
+        {
+            @if (Source.Type is "app.frontmost" or "app.running")
+            {
+                <AppPicker BundleId="@Source.BundleId" OnPick="@(app => SetSource(Source with { BundleId = app.BundleId }))" />
+            }
+            @if (Source.Type == "media.playing")
+            {
+                <p class="help">macOS puede pedir permiso de Automatización para consultar la reproducción mientras la app está abierta.</p>
+            }
+            <p class="help">El equipo sigue el estado real. Aquí eliges qué aspecto editar. Hasta la primera lectura se usa la base.</p>
+        }
         <div class="panel-foot">
             <button type="button" class="btn small @(!selected ? "primary" : "")" aria-pressed="@(!selected ? "true" : "false")"
                     @onclick="() => Select(-1)">Base</button>
@@ -19,17 +45,23 @@ else
             {
                 var n = i;
                 <button type="button" class="btn small @(index == n ? "primary" : "")" aria-pressed="@(index == n ? "true" : "false")"
-                        @onclick="() => Select(n)">Estado @(n + 1)</button>
+                        @onclick="() => Select(n)">@StateLabel(n)</button>
             }
-            <button type="button" class="btn small" @onclick="() => Save([.. States, new()], States.Count)">+ Añadir estado</button>
+            @if (Source is null)
+            {
+                <button type="button" class="btn small" @onclick="() => Save([.. States, new()], States.Count)">+ Añadir estado</button>
+            }
         </div>
         @if (selected)
         {
             <div class="panel-foot">
                 <button type="button" class="btn small" disabled="@(index == 0)" @onclick="() => Move(index, -1)">Mover antes</button>
                 <button type="button" class="btn small" disabled="@(index == States.Count - 1)" @onclick="() => Move(index, 1)">Mover después</button>
-                <button type="button" class="btn small" @onclick="() => Duplicate(index)">Duplicar estado</button>
-                <button type="button" class="btn small danger" disabled="@(States.Count <= 2)" @onclick="() => Remove(index)">Quitar estado</button>
+                @if (Source is null)
+                {
+                    <button type="button" class="btn small" @onclick="() => Duplicate(index)">Duplicar estado</button>
+                    <button type="button" class="btn small danger" disabled="@(States.Count <= 2)" @onclick="() => Remove(index)">Quitar estado</button>
+                }
             </div>
             <p class="help">Los campos sin definir usan la base. Los giros y las pulsaciones largas se editan en Base.</p>
         }
@@ -75,7 +107,43 @@ else
     [Parameter] public string Path { get; set; } = "";
     [Parameter] public IReadOnlyList<ControlState>? States { get; set; }
     [Parameter] public EventCallback<string> OnReview { get; set; }
+    [Parameter] public StateSource? Source { get; set; }
     private bool confirm;
+    private const string Muted = "audio.muted";
+    private static readonly (string, string)[] Modes =
+    [
+        ("touch", "Pulsación"), (Muted, "Silencio del Mac"), ("app.frontmost", "App al frente"),
+        ("app.running", "App abierta"), ("com.apple.Music", "Reproducción en Música"),
+        ("com.spotify.client", "Reproducción en Spotify"),
+    ];
+    private string Mode => Source?.Type == "media.playing" ? Source.BundleId! : Source?.Type ?? "touch";
+
+    private string StateLabel(int i) => Source?.Type switch
+    {
+        Muted => i == 0 ? "Con sonido" : "En silencio",
+        "app.frontmost" => i == 0 ? "Fuera de foco" : "Al frente",
+        "app.running" => i == 0 ? "Cerrada" : "Abierta",
+        "media.playing" => i == 0 ? "Sin reproducir" : "Reproduciendo",
+        _ => $"Estado {i + 1}",
+    };
+
+    private void ChangeMode(string? mode) => SetSource(mode switch
+    {
+        Muted => new StateSource { Type = Muted },
+        "app.frontmost" or "app.running" => new StateSource
+        {
+            Type = mode,
+            BundleId = Source?.Type is "app.frontmost" or "app.running" ? Source.BundleId : null,
+        },
+        "com.apple.Music" or "com.spotify.client" => new StateSource { Type = "media.playing", BundleId = mode },
+        _ => null,
+    });
+
+    private void SetSource(StateSource? source)
+    {
+        Ctx.Edit(p => ProfileOps.SetStateSource(p, Owner, Control, source));
+        Select(0);
+    }
 
     private void Select(int index)
     {

@@ -1,6 +1,6 @@
 # T27 · Teclas y perillas con estados
 
-La primera etapa está integrada en el editor actual. Las etapas T27b y T27c están pendientes. Una tecla de reproducción puede mostrar «Pausa» mientras suena música y «Reproducir» cuando está detenida. En una perilla, el cambio de aspecto se ve en la zona de arriba.
+T27a y T27b están integradas en el editor. Queda pendiente T27c. Una tecla de reproducción puede mostrar «Pausa» mientras suena música y «Reproducir» cuando está detenida. En una perilla, el cambio de aspecto se ve en la zona de arriba.
 
 ## T27a · Al tocar · integrada
 
@@ -12,11 +12,20 @@ El editor ofrece [Cambiar al tocar](editor.md#cambiar-al-tocar). Al activarlo cr
 - Cada acción se valida y revisa por su ruta, por ejemplo `/pages/0/keys/1,1/states/1/onPress`. Las aprobaciones siguen dependiendo de la acción y sus variables. Importar JSON o cambiar de estado nunca concede aprobación.
 - El motor actualiza solo la superficie afectada. El planificador de GIF conserva la animación si la imagen sigue siendo la misma.
 
-## T27b · Según el sistema
+## T27b · Según el sistema · integrada
 
-Añadir «Según el sistema» con dos aspectos, inactivo y activo. Empezar por silencio y app al frente. Seguir con app abierta y reproducción en Música o Spotify. Para elegir una app se reutiliza el selector con consentimiento. Otras fuentes de reproducción quedan en T29.
+Una tecla o perilla con `stateSource` requiere dos estados, en orden inactivo y activo. Sin lectura inicial se usa la base. La fuente es un objeto con `type` y, cuando corresponde, `bundleId`. Ejemplo de una tecla de silencio que refleja los cambios hechos fuera de reN4.
 
-Compartir una lectura por fuente y app entre los controles visibles. Suspender las consultas cuando se desconecta el equipo o duermen las pantallas. Si una lectura falla, conservar el último valor conocido. Sin lectura inicial usar el aspecto y la acción base. Un toque ejecuta la acción visible y solicita una lectura nueva. Solo una lectura confirmada cambia el estado.
+```json
+{
+  "title": "Sonido",
+  "onPress": { "type": "audio.mute", "mode": "toggle" },
+  "stateSource": { "type": "audio.muted" },
+  "states": [ { "title": "Silenciar" }, { "title": "Activar" } ]
+}
+```
+
+`app.frontmost` y `app.running` siguen la app seleccionada por identificador. `media.playing` acepta únicamente `com.apple.Music` y `com.spotify.client`. Para otras apps queda T29. El motor comparte las consultas de los controles visibles y cancela las pendientes al cambiar de página, usuario o equipo, o al dormir las pantallas. La [guía del editor](editor.md#según-el-sistema) incluye una prueba manual.
 
 ## T27c · Importación de StreamDock
 

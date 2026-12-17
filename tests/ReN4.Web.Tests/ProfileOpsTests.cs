@@ -231,4 +231,20 @@ public class ProfileOpsTests
         Assert.True(session.Redo());
         Assert.IsType<SequenceAction>(ProfileOps.GetAction(session.Profile, pointer));
     }
+
+    [Fact]
+    public void System_source_switch_preserves_states_and_never_truncates_a_longer_cycle()
+    {
+        var control = ControlRef.Knob(1);
+        var source = new StateSource { Type = "audio.muted" };
+        var profile = ProfileOps.SetStateSource(Samples.Small(), -1, control, source);
+        Assert.Equal(2, profile.Knobs!["1"].States!.Count);
+        Assert.Equal(source, profile.Knobs["1"].StateSource);
+        var cycle = ProfileOps.SetStateSource(profile, -1, control, null);
+        Assert.Null(cycle.Knobs!["1"].StateSource);
+        Assert.Equal(profile.Knobs["1"].States, cycle.Knobs["1"].States);
+        var longer = ProfileOps.SetStates(cycle, -1, control, [new(), new(), new()]);
+        Assert.Same(longer, ProfileOps.SetStateSource(longer, -1, control, source));
+        Assert.Null(ProfileOps.SetStates(profile, -1, control, null).Knobs?.GetValueOrDefault("1"));
+    }
 }

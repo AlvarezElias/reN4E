@@ -110,10 +110,24 @@ public static class ProfileOps
     public static Profile SetStates(Profile profile, int owner, ControlRef control, IReadOnlyList<ControlState>? states) =>
         control.Kind switch
         {
-            ControlKind.Key => UpdateKey(profile, owner, control.Id, k => k with { States = states }),
-            ControlKind.Knob => UpdateKnob(profile, owner, control.Id, k => k with { States = states }),
+            ControlKind.Key => UpdateKey(profile, owner, control.Id, k => k with { States = states, StateSource = states is null ? null : k.StateSource }),
+            ControlKind.Knob => UpdateKnob(profile, owner, control.Id, k => k with { States = states, StateSource = states is null ? null : k.StateSource }),
             _ => profile,
         };
+
+    public static Profile SetStateSource(Profile profile, int owner, ControlRef control, StateSource? source)
+    {
+        var states = Owner(profile, owner) is { } page ? States(page, control) : null;
+        if (source is not null && states is { Count: > 2 }) return profile;
+        if (source is not null && states is not { Count: 2 })
+            profile = SetStates(profile, owner, control, [states?.FirstOrDefault() ?? new(), new()]);
+        return control.Kind switch
+        {
+            ControlKind.Key => UpdateKey(profile, owner, control.Id, k => k with { StateSource = source }),
+            ControlKind.Knob => UpdateKnob(profile, owner, control.Id, k => k with { StateSource = source }),
+            _ => profile,
+        };
+    }
 
     private static ProfileAction? ReadSlot(Page page, ActionPointer pointer) =>
         pointer.StateIndex is { } index ? States(page, pointer.Control)?.ElementAtOrDefault(index).OnPress
@@ -365,10 +379,10 @@ public static class ProfileOps
     }
 
     public static bool KeyIsEmpty(KeySpec k) =>
-        k.States is null && k.Title is null && k.Icon is null && k.Style is null && k.OnPress is null && k.OnRelease is null && k.OnLongPress is null;
+        k.StateSource is null && k.States is null && k.Title is null && k.Icon is null && k.Style is null && k.OnPress is null && k.OnRelease is null && k.OnLongPress is null;
 
     public static bool KnobIsEmpty(KnobSpec k) =>
-        k.States is null && k.Title is null && k.Icon is null && k.OnPress is null && k.OnRotateLeft is null && k.OnRotateRight is null;
+        k.StateSource is null && k.States is null && k.Title is null && k.Icon is null && k.OnPress is null && k.OnRotateLeft is null && k.OnRotateRight is null;
 
     private static bool StripIsEmpty(StripSpec s) =>
         s.Zones is null && s.OnSwipeLeft is null && s.OnSwipeRight is null;

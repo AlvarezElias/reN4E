@@ -36,6 +36,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T20 | [Revisión del editor](docs/revision-editor.md) y correcciones de foco, historial y avisos | Codex | T17 | integrada |
 | T18 | GIF en teclas y zonas, reparto de cuadros y reposo | Codex | T03, T05, T14 | integrada, falta prueba física |
 | T27a | [Teclas y perillas que cambian al tocar](docs/editor.md#cambiar-al-tocar) | Codex | T14, T18 | integrada, falta prueba física |
+| T27b | [Estados según el sistema](docs/editor.md#según-el-sistema) | Codex | T27a | integrada, falta prueba física |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -135,6 +136,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 | 2026-12-17 | Selector de apps instaladas de T25c integrado para teclas y activación automática, con consentimiento por usuario y revocación. T20d y T26 avanzan con «Buscar iconos», búsqueda general y términos frecuentes en español. Compilación sin advertencias, 2 057 pruebas pasan y 12 manuales omitidas. Chrome con apps ficticias e Iconify simulado. Pendiente verificar los resultados reales en el Mac del usuario. |
 | 2026-12-17 | T18 integrada. Compilación sin advertencias, 2 061 pruebas pasan y 12 manuales se omiten. CoreGraphics detectó la pantalla encendida. En el simulador Debug, diez teclas y cuatro zonas con el mismo GIF de dos cuadros de 100 ms cada uno dieron 360 actualizaciones en seis segundos y 2,72 % de CPU de un núcleo. En otros seis segundos con reposo simulado hubo cero actualizaciones y 0,09 %. Medición puntual sin USB, tras calentar el motor. Falta la [prueba física](docs/editor.md#gif-en-teclas-y-zonas). |
 | 2026-12-17 | T27a integrada. Compilación sin advertencias. Pasan 2 075 pruebas y se omiten 12 manuales. En Chrome offline se verificaron la réplica, las perillas comunes, edición y recarga, y que un atajo importado en el segundo estado siga pendiente al moverlo y guardar. Pendiente confirmar en el N4E la pulsación, la zona y los GIF. |
+| 2026-12-17 | T27b integrada. Silencio, app al frente, app abierta y reproducción en Música o Spotify. Compilación sin advertencias, 2 091 pruebas pasan y 12 manuales omitidas. Chrome con lista simulada y perfiles temporales. Pendiente probar con el N4E, las apps reales y los permisos de Automatización de cada reproductor. |
 | 2026-12-17 | [Evaluación de un segundo editor en SwiftUI](docs/editor-swiftui.md). Propuesta sin iniciar, con host C# compartido. |
 
 ---
@@ -924,7 +926,7 @@ Salen de la prueba con el equipo. La idea es ir sumándolas de a una; cada una s
 
 - **T27 · [Teclas y perillas con estados](docs/estados.md).**
   - **T27a integrada.** Cambiar al tocar, aspecto y acción por estado, con herencia de la base.
-  - **T27b pendiente.** Según el sistema. Primero silencio y app al frente. Después app abierta y reproducción en Música o Spotify. Para otras apps, T29.
+  - **T27b integrada.** Según el sistema. Silencio, app al frente, app abierta y reproducción en Música o Spotify. Para otras apps, T29.
   - **T27c pendiente.** Traducir los estados de StreamDock. Hoy solo se importa el estado visible.
 - **T28 · GIF: buscar, cargar y adaptar a la tecla (pedido del usuario, 2026-12-16).** Los GIF por tecla ya funcionan (render, editor y `GifScheduler` con tope de cuadros por segundo); T18 tiene que confirmarlos en el equipo antes.
   - **Conversor automático:** todo GIF que entre, por búsqueda o cargado desde un archivo, se adapta solo a la tecla (112×112) o a la zona (176×112): recorte o ajuste, reducción de cuadros y de cuadros por segundo, y tope de tamaño. Aunque se vea peor, siempre entra. Lo mismo para videos cortos si es barato (MP4 a GIF).

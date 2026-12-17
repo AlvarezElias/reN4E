@@ -103,6 +103,23 @@ El ciclo cuenta pulsaciones aceptadas, incluso si después la acción falla o re
 
 La pulsación larga con acción propia, los giros y las zonas con acción propia conservan el estado. Una zona sin acción propia avanza la perilla de abajo. Una perilla común mantiene su posición al cambiar de página.
 
+### Según el sistema
+
+Elige una tecla o una perilla y pulsa **Según el sistema**. Si ya tiene dos estados, usa **Cambiar según**. Puedes pasar de un modo a otro sin perder los dos aspectos. Si hay más de dos, elige cuáles conservar antes de pasar al modo automático.
+
+| Fuente | Primer aspecto | Segundo aspecto |
+| --- | --- | --- |
+| Silencio del Mac | Con sonido | En silencio |
+| App al frente | Fuera de foco | Al frente |
+| App abierta | Cerrada | Abierta, aunque esté oculta |
+| Reproducción en Música o Spotify | En pausa o cerrada | Reproduciendo |
+
+En las opciones de app pulsa **Elegir una app**. La lista de instaladas se consulta con tu aceptación. Música y Spotify pueden pedir permiso de Automatización de macOS cuando están abiertos.
+
+Para probar el silencio, elige **Silencio del Mac**, configura en **Base** la acción de alternar silencio y pon un icono distinto en **Con sonido** y **En silencio**. Guarda y cambia el silencio desde el teclado del Mac. La tecla del N4E debe cambiar sin que la toques. Comprueba después que la pulsación en el equipo también lo cambia.
+
+Los botones del editor previsualizan cada aspecto. En el equipo, una pulsación ejecuta la acción que corresponda a la lectura actual. La base se usa hasta recibir la primera lectura. Si se pierde una lectura se conserva la anterior. El foco sigue los avisos de macOS. Las demás fuentes se comprueban cada dos segundos y tras ejecutar una acción correctamente. Solo se consultan las fuentes visibles con la botonera conectada y alguna pantalla despierta.
+
 ### GIF en teclas y zonas
 
 Elige una tecla o la perilla que está debajo de la zona y sube un GIF como imagen. Guarda el perfil. El límite por imagen admite de 1 a 30 cuadros por segundo y por defecto es 15. Los clips muy cortos pueden reproducirse más despacio para respetar ese límite.

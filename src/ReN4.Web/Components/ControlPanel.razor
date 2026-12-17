@@ -69,7 +69,8 @@
 
     @if (control.Kind is ControlKind.Key or ControlKind.Knob)
     {
-        <StateEditor Control="control" Owner="owner" States="states" BaseTitle="@(key?.Title ?? knob?.Title)" BaseStyle="key?.Style" BaseIcon="@(key?.Icon ?? knob?.Icon)"
+        <StateEditor Control="control" Owner="owner" States="states" Source="@(key?.StateSource ?? knob?.StateSource)"
+                     BaseTitle="@(key?.Title ?? knob?.Title)" BaseStyle="key?.Style" BaseIcon="@(key?.Icon ?? knob?.Icon)"
                      Path="@basePath" OnReview="OnReviewApproval" @key="basePath" />
     }
 
