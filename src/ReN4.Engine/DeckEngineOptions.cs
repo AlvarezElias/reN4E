@@ -68,6 +68,8 @@ public sealed record DeckEngineDependencies
     /// <summary>True if any display is awake. An unknown reading preserves the previous state.</summary>
     public Func<bool?>? ReadDisplayAwake { get; init; }
 
+    public Func<string, bool?>? IsAppRunning { get; init; }
+
     public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
 
     /// <summary>Creates the watcher for a user's profiles folder. Null uses <see cref="FileSystemProfileWatcher"/>.</summary>
@@ -91,6 +93,7 @@ public sealed record DeckEngineDependencies
             ScreenBrightness = new ScreenBrightness(),
             Frontmost = frontmost,
             ReadDisplayAwake = DisplayPower.IsAwake,
+            IsAppRunning = AppStatus.IsRunning,
         };
     }
 }

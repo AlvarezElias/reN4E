@@ -151,11 +151,11 @@ internal sealed class InputRouter : IDisposable
     {
         if (state.View is not { } view || state.Spec is not { } key) return;
         Press(view, new Surface(DeckSurfaceKind.Key, index), state.Control, $"/pages/{view.PageIndex}/{state.Control}",
-            key.States, key.OnPress, "press");
+            key.States, key.StateSource, key.OnPress, "press");
     }
 
     private void Press(ActiveView view, Surface surface, string control, string path,
-        IReadOnlyList<ControlState>? states, ProfileAction? fallback, string trigger)
+        IReadOnlyList<ControlState>? states, StateSource? source, ProfileAction? fallback, string trigger)
     {
         bool Run(ProfileAction? action, string pointer) => action is null || _submit(new ActionRequest
         {
@@ -175,10 +175,18 @@ internal sealed class InputRouter : IDisposable
             return;
         }
 
-        // Reserve the visible action before advancing. A rejected busy press leaves the display unchanged.
-        if (view.Cycles.Press(states, i => states[i].OnPress is { } action
+        bool SubmitAt(int i) => i >= 0 && states[i].OnPress is { } action
             ? Run(action, $"{path}/states/{i}/onPress")
-            : Run(fallback, path + "/onPress")))
+            : Run(fallback, path + "/onPress");
+
+        if (source is not null)
+        {
+            SubmitAt(view.Cycles.Index(states, source));
+            return;
+        }
+
+        // Reserve the visible action before advancing. A rejected busy press leaves the display unchanged.
+        if (view.Cycles.Press(states, SubmitAt))
         {
             _repaint(surface);
         }
@@ -289,7 +297,7 @@ internal sealed class InputRouter : IDisposable
     {
         if (ProfileControls.Knob(view.Profile, view.Page, id) is not { } knob) return;
         var path = knob.IsCommon ? $"/knobs/{id}" : $"/pages/{view.PageIndex}/knobs/{id}";
-        Press(view, new Surface(DeckSurfaceKind.Zone, index), control, path, knob.Value.States, knob.Value.OnPress, trigger);
+        Press(view, new Surface(DeckSurfaceKind.Zone, index), control, path, knob.Value.States, knob.Value.StateSource, knob.Value.OnPress, trigger);
     }
 
     private void KnobTurn(int index, bool left)

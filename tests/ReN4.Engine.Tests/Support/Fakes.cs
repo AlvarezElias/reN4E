@@ -141,7 +141,12 @@ internal sealed class FakeAudio(CallLog log) : IAudioControl
     private static AudioResult Done => new(true, "ok", new VolumeState(50, false));
 
     public AudioResult Reading { get; set; } = Done;
-    public Task<AudioResult> GetAsync(CancellationToken cancellationToken = default) => Task.FromResult(Reading);
+    public int Reads { get; private set; }
+    public Task<AudioResult> GetAsync(CancellationToken cancellationToken = default)
+    {
+        Reads++;
+        return Task.FromResult(Reading);
+    }
 
     public Task<AudioResult> SetVolumeAsync(int percent, CancellationToken cancellationToken = default)
     {

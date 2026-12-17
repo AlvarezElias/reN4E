@@ -48,7 +48,7 @@ internal sealed class DeckPainter
         {
             if (only is { } target && target != new Surface(DeckSurfaceKind.Key, i)) continue;
             var spec = view?.Page.Keys?.GetValueOrDefault(geometry.KeyCoordinate(i));
-            if (spec?.States is { } states) spec = view!.Cycles.Current(states).Apply(spec);
+            if (spec?.States is { } states) spec = view!.Cycles.Current(states, spec.StateSource).Apply(spec);
             plan.Add((new Surface(DeckSurfaceKind.Key, i), await _art.BuildKeyAsync(view, spec, ct).ConfigureAwait(false)));
         }
 
@@ -56,7 +56,7 @@ internal sealed class DeckPainter
         {
             if (only is { } target && target != new Surface(DeckSurfaceKind.Zone, i)) continue;
             var knob = view is null ? null : ProfileControls.Knob(view.Profile, view.Page, (i + 1).ToString())?.Value;
-            var state = view?.Cycles.Current(knob?.States) ?? default;
+            var state = view?.Cycles.Current(knob?.States, knob?.StateSource) ?? default;
             if (knob?.States is not null) knob = state.Apply(knob);
             plan.Add((new Surface(DeckSurfaceKind.Zone, i), await _art.BuildZoneAsync(view, knob, state.Style, ct).ConfigureAwait(false)));
         }
@@ -64,6 +64,23 @@ internal sealed class DeckPainter
         var batch = new List<DeckImage>();
         foreach (var (surface, art) in plan)
         {
+            // A system reading can change while a level or feedback frame is still visible.
+            // Update its backing image without shortening the overlay's lifetime.
+            if (only is not null && _overlays.ContainsKey(surface))
+            {
+                _shown[surface] = art;
+                if (art is AnimatedArt next)
+                {
+                    _gifs.Set(surface, next);
+                    _gifs.Pause(surface);
+                }
+                else
+                {
+                    _gifs.Remove(surface);
+                }
+                continue;
+            }
+
             var hadOverlay = ClearOverlay(surface);
             var current = _shown.GetValueOrDefault(surface);
             if (!force && !hadOverlay && current?.Key == art.Key)

@@ -99,10 +99,12 @@ public sealed partial class DeckEngine
         }
     }
 
-    private Task RepaintAsync(bool force = false) =>
-        _painter is { } painter && _displayAwake
-            ? painter.PaintAsync(Volatile.Read(ref _view), force, _shutdown.Token)
-            : Task.CompletedTask;
+    private async Task RepaintAsync(bool force = false)
+    {
+        if (_painter is not { } painter || !_displayAwake) return;
+        WatchVisibleControls(painter.Geometry);
+        await painter.PaintAsync(_view, force, _shutdown.Token).ConfigureAwait(false);
+    }
 
     /// <summary>Stores what the user chose (not what an app rule switched to) for this user and device.</summary>
     private void PersistSelection()
@@ -149,6 +151,7 @@ public sealed partial class DeckEngine
         {
             _frontmost = change.Current;
             await EvaluateAppRuleAsync().ConfigureAwait(false);
+            await UpdateFrontmostStatesAsync().ConfigureAwait(false);
             PublishStatus();
         });
 

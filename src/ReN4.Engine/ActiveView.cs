@@ -21,10 +21,22 @@ internal sealed class PressCycles
     private sealed class Cursor { public int Index; }
     private readonly ConditionalWeakTable<IReadOnlyList<ControlState>, Cursor> _positions = new();
 
-    public ControlState Current(IReadOnlyList<ControlState>? states)
+    public int Index(IReadOnlyList<ControlState> states, StateSource? source) =>
+        _positions.TryGetValue(states, out var cursor) ? Volatile.Read(ref cursor.Index) : source is null ? 0 : -1;
+
+    public ControlState Current(IReadOnlyList<ControlState>? states, StateSource? source)
     {
         if (states is not { Count: > 0 }) return default;
-        return states[_positions.TryGetValue(states, out var cursor) ? Volatile.Read(ref cursor.Index) : 0];
+        var index = Index(states, source);
+        return index < 0 ? default : states[index];
+    }
+
+    // Only the state gate writes system readings. A missing reading leaves the previous value intact.
+    public bool Observe(IReadOnlyList<ControlState> states, bool active)
+    {
+        var index = active ? 1 : 0;
+        var cursor = _positions.GetValue(states, _ => new Cursor { Index = -1 });
+        return Interlocked.Exchange(ref cursor.Index, index) != index;
     }
 
     public bool Press(IReadOnlyList<ControlState> states, Func<int, bool> submit)

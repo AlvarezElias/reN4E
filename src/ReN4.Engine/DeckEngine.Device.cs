@@ -15,10 +15,12 @@ public sealed partial class DeckEngine
     {
         if (Volatile.Read(ref _device) is not null)
         {
-            if (_deps.ReadDisplayAwake is { } read)
+            SpawnState(async () =>
             {
-                SpawnState(() => ApplyDisplayAwakeAsync(read() ?? _displayAwake));
-            }
+                var awake = _deps.ReadDisplayAwake?.Invoke() ?? _displayAwake;
+                if (awake != _displayAwake) await ApplyDisplayAwakeAsync(awake).ConfigureAwait(false);
+                else if (awake) RequestRead();
+            });
 
             return;
         }
@@ -188,6 +190,7 @@ public sealed partial class DeckEngine
 
             Volatile.Read(ref _router)?.Dispose();
             Volatile.Write(ref _router, null);
+            StopWatchingControls();
             _painter?.Reset();
             _painter = null;
             _gifs.SetPaused(true);

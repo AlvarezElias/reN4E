@@ -222,6 +222,10 @@ public sealed partial class DeckEngine : IDeckRuntime, IEngineOps, IAsyncDisposa
         {
             await RepaintAsync(force: true).ConfigureAwait(false);
         }
+        else
+        {
+            StopWatchingControls();
+        }
     }
 
     /// <summary>Waits until the engine has no work in flight. For tests and for tools that need a quiet moment.</summary>
@@ -231,7 +235,18 @@ public sealed partial class DeckEngine : IDeckRuntime, IEngineOps, IAsyncDisposa
 
     private void Emit(RuntimeEvent runtimeEvent) => _events.Enqueue(runtimeEvent);
 
-    void IEngineOps.Emit(RuntimeEvent runtimeEvent) => Emit(runtimeEvent);
+    void IEngineOps.Emit(RuntimeEvent runtimeEvent)
+    {
+        Emit(runtimeEvent);
+        if (runtimeEvent is ActionRunEvent { Outcome: ActionOutcome.Succeeded })
+        {
+            SpawnState(() =>
+            {
+                RequestRead();
+                return Task.CompletedTask;
+            });
+        }
+    }
 
     /// <summary>Runs <paramref name="work"/> in the background, if the engine is still alive.</summary>
     private void Spawn(Func<Task> work)

@@ -20,7 +20,7 @@ internal sealed class EngineHarness : IAsyncDisposable
     private readonly Lock _lock = new();
 
     public EngineHarness(bool deckAvailable = true, bool realWatcher = false, DeckEngineOptions? options = null, bool withFrontmost = false,
-        Func<bool?>? readDisplayAwake = null)
+        Func<bool?>? readDisplayAwake = null, Func<string, bool?>? isAppRunning = null)
     {
         Root = Path.Combine(Path.GetTempPath(), "ren4-engine-tests-" + Guid.NewGuid().ToString("N"));
         Db = Ren4Database.Open(DataPaths.FromRoot(Root), Time).Value!;
@@ -46,6 +46,7 @@ internal sealed class EngineHarness : IAsyncDisposable
             Frontmost = Frontmost,
             TimeProvider = Time,
             ReadDisplayAwake = readDisplayAwake,
+            IsAppRunning = isAppRunning,
             WatcherFactory = realWatcher ? null : (_ => Changes = new ManualChangeSource()),
         };
         Engine = new DeckEngine(dependencies, (options ?? new DeckEngineOptions()) with
