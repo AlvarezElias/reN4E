@@ -34,6 +34,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T15+T16 | Indicador de macOS para el volumen y brillo de la pantalla del Mac | ren4-dev (Sonnet · medium) | T05 | integrada |
 | T17 | Abrir, enfocar o alternar la visibilidad de una app | Codex | T05 | integrada |
 | T20 | [Revisión del editor](docs/revision-editor.md) y correcciones de foco, historial y avisos | Codex | T17 | integrada |
+| T18 | GIF en teclas y zonas, reparto de cuadros y reposo | Codex | T03, T05, T14 | integrada, falta prueba física |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -131,6 +132,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 | 2026-12-16 | T17 integrada. `app.open` admite `toggle: true`. StreamDock mantiene el enfoque normal. Se verificó el guardado en Chrome y se probaron las decisiones de foco con dobles. Pendiente en el Mac real — pulsar tres veces para abrir, ocultar y volver a mostrar la misma app. |
 | 2026-12-16 | T20 revisada en Chrome con datos temporales. Compilación sin advertencias. De 2 058 pruebas, 2 046 pasan y 12 manuales se omiten. T20a–e quedan priorizadas en el informe. La siguiente tarea del plan original es T18. |
 | 2026-12-17 | Selector de apps instaladas de T25c integrado para teclas y activación automática, con consentimiento por usuario y revocación. T20d y T26 avanzan con «Buscar iconos», búsqueda general y términos frecuentes en español. Compilación sin advertencias, 2 057 pruebas pasan y 12 manuales omitidas. Chrome con apps ficticias e Iconify simulado. Pendiente verificar los resultados reales en el Mac del usuario. |
+| 2026-12-17 | T18 integrada. Compilación sin advertencias, 2 061 pruebas pasan y 12 manuales se omiten. CoreGraphics detectó la pantalla encendida. En el simulador Debug, diez teclas y cuatro zonas con el mismo GIF de dos cuadros de 100 ms cada uno dieron 360 actualizaciones en seis segundos y 2,72 % de CPU de un núcleo. En otros seis segundos con reposo simulado hubo cero actualizaciones y 0,09 %. Medición puntual sin USB, tras calentar el motor. Falta la [prueba física](docs/editor.md#gif-en-teclas-y-zonas). |
 | 2026-12-17 | [Evaluación de un segundo editor en SwiftUI](docs/editor-swiftui.md). Propuesta sin iniciar, con host C# compartido. |
 
 ---
@@ -903,7 +905,7 @@ Salen de la prueba con el equipo. La idea es ir sumándolas de a una; cada una s
 - **T15 · Indicador de macOS para volumen y brillo.** Al girar la perilla, macOS no muestra su indicador porque el volumen se cambia con AppleScript. Usar las teclas de sistema (subir, bajar y silenciar) para que aparezca, como opción de la acción. Usa el permiso "Device Control and Data Access", que ya está dado. Ojo: con las teclas, el paso lo decide macOS.
 - **T16 · Brillo de la pantalla del Mac.** Hoy solo existe el brillo del N4E. Nueva acción para el brillo de la pantalla del Mac, al menos la integrada (teclas de brillo o la API del sistema). Los monitores externos (DDC) quedan para después. Sumarla a una página de controles básicos en la pantalla táctil.
 - **T17 · Integrada.** La opción de alternar oculta la app si está al frente. Por defecto se abre o enfoca, también al importar de StreamDock.
-- **T18 · GIF en teclas y zonas.** El render (T03) y el editor ya aceptan GIF. Falta verlo animado en el equipo, el límite de cuadros por segundo, el consumo de CPU, la pausa al suspender y los GIF en las zonas de la franja.
+- **T18 · Integrada, pendiente de prueba física.** [GIF en teclas y zonas](docs/editor.md#gif-en-teclas-y-zonas).
 - **T19 · Paquete inicial de perfiles.** Varios perfiles listos para usar, por ejemplo general, multimedia, desarrollo y reuniones, con teclas, perillas y franja. Se instalan desde el editor con algo como "Agregar perfiles de ejemplo". Depende de T14 y T16.
 - **T20 · Revisión de UI y accesibilidad completada.** [Informe y criterios de aceptación](docs/revision-editor.md).
   - **T20a · Alta.** Evitar que los avisos cubran controles.
@@ -923,7 +925,7 @@ Salen de la prueba con el equipo. La idea es ir sumándolas de a una; cada una s
   - el estado cambia de **dos formas**, que el usuario elige por tecla: **al tocar** (cada toque pasa al siguiente) o **por el sistema**, con una fuente que reN4 lee: `audio.muted` (ya se lee en `AudioControl`), `media.playing` (Música y Spotify por AppleScript; para otras apps, T29), `app.running` o `app.frontmost`;
   - ejemplos: Play/Pausa con dos GIF, silencio con el icono tachado, una app con un punto si está abierta;
   - el importador de StreamDock traduce `States`.
-  Primero un diseño corto.
+  [Diseño inicial y etapas de T27](docs/estados.md).
 - **T28 · GIF: buscar, cargar y adaptar a la tecla (pedido del usuario, 2026-12-16).** Los GIF por tecla ya funcionan (render, editor y `GifScheduler` con tope de cuadros por segundo); T18 tiene que confirmarlos en el equipo antes.
   - **Conversor automático:** todo GIF que entre, por búsqueda o cargado desde un archivo, se adapta solo a la tecla (112×112) o a la zona (176×112): recorte o ajuste, reducción de cuadros y de cuadros por segundo, y tope de tamaño. Aunque se vea peor, siempre entra. Lo mismo para videos cortos si es barato (MP4 a GIF).
   - **Fuentes:**
