@@ -1,6 +1,6 @@
 # Configurar reN4 con un asistente de IA (diseño de T25)
 
-**Estado:** T25a implementada (2026-12-16). La [guía generada](guia-para-ia.md) describe el formato disponible. T25b, T25c y T25d siguen pendientes.
+**Estado:** T25a implementada (2026-12-16). La [guía generada](guia-para-ia.md) describe el formato disponible. El selector de apps de T25c ya funciona en el editor mediante la [API local](api-local.md#apps-instaladas). Quedan T25b, la vista previa en imagen y el comando `ren4 apps` de T25c, y T25d.
 
 ## Objetivo
 

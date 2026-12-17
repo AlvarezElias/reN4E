@@ -198,7 +198,16 @@ Al importar:
 
 Para usar un icono en un perfil, el editor descarga la imagen y la sube con `PUT /api/profiles/{id}/assets/...`: el perfil no depende del pack instalado.
 
+### Apps instaladas
+
+- `GET /api/apps` devuelve `{ enabled, apps: [{ name, bundleId }] }` con `Cache-Control: no-store`. Sin permiso devuelve `enabled: false` y una lista vacía sin explorar carpetas.
+- `PUT /api/apps/settings` recibe y devuelve `{ enabled }`. Requiere la sesión local, el origen y el token CSRF. La preferencia `apps.installed` pertenece al usuario activo. La interfaz solicita aceptación explícita antes de activarla.
+
+Se buscan paquetes `.app` en `/Applications`, `/System/Applications` y `~/Applications`, hasta tres niveles de subcarpetas. Se omiten directorios ocultos, enlaces, apps auxiliares dentro de otros paquetes de aplicación e identificadores incompatibles. CoreFoundation lee los metadatos. Solo se devuelve un resultado por identificador. No se envían rutas ni se guarda el inventario en la base. Un perfil conserva el identificador elegido.
+
 ### Iconos desde internet (Iconify)
+
+El editor inicia una búsqueda general sin `prefix` tras una pausa de 350 ms. Convierte localmente algunas palabras comunes del español al inglés y cancela las consultas obsoletas. El host consulta hasta cuatro colecciones en paralelo por búsqueda y conserva el orden de los resultados.
 
 Búsqueda de iconos en el catálogo público **Iconify** (`https://api.iconify.design`) para guardarlos como un pack local. Es lo único que hace que el host salga a internet. Las respuestas de errores de red no son excepciones: son un mensaje en español (por ejemplo "No se pudo conectar con Iconify…") con **502**.
 

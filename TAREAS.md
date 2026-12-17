@@ -130,6 +130,8 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 | 2026-12-16 | T25a integrada. Catálogo de 22 acciones, [guía](docs/guia-para-ia.md), editor, API y CLI. Compilación sin advertencias. De 2 048 pruebas, 2 036 pasan y 12 manuales se omiten. En Chrome con datos temporales y `--offline` se verificaron el diálogo, los errores, la réplica, el guardado y el reemplazo con respaldo. Se simuló el portapapeles. Siguen T17, T20 y T18. |
 | 2026-12-16 | T17 integrada. `app.open` admite `toggle: true`. StreamDock mantiene el enfoque normal. Se verificó el guardado en Chrome y se probaron las decisiones de foco con dobles. Pendiente en el Mac real — pulsar tres veces para abrir, ocultar y volver a mostrar la misma app. |
 | 2026-12-16 | T20 revisada en Chrome con datos temporales. Compilación sin advertencias. De 2 058 pruebas, 2 046 pasan y 12 manuales se omiten. T20a–e quedan priorizadas en el informe. La siguiente tarea del plan original es T18. |
+| 2026-12-17 | Selector de apps instaladas de T25c integrado para teclas y activación automática, con consentimiento por usuario y revocación. T20d y T26 avanzan con «Buscar iconos», búsqueda general y términos frecuentes en español. Compilación sin advertencias, 2 057 pruebas pasan y 12 manuales omitidas. Chrome con apps ficticias e Iconify simulado. Pendiente verificar los resultados reales en el Mac del usuario. |
+| 2026-12-17 | [Evaluación de un segundo editor en SwiftUI](docs/editor-swiftui.md). Propuesta sin iniciar, con host C# compartido. |
 
 ---
 
@@ -907,7 +909,7 @@ Salen de la prueba con el equipo. La idea es ir sumándolas de a una; cada una s
   - **T20a · Alta.** Evitar que los avisos cubran controles.
   - **T20b · Alta.** Resumir reemplazos y acciones pendientes antes de guardar.
   - **T20c · Media.** Mejorar pestañas, selección y alcance en ventanas angostas.
-  - **T20d · Media.** Unificar entradas de importación e iconos.
+  - **T20d · Media.** Selector de apps y búsqueda general de iconos integrados. Queda unificar las entradas de importación.
   - **T20e · Media.** Mejorar los mensajes de problemas y las fechas del historial.
 
 - **T21 · Sonidos de Discord (investigar).** Teclas que reproducen sonidos de la soundboard de Discord, o una integración configurable parecida. Primero investigar qué permite Discord: soundboard, atajos de teclado propios, API para bots o RPC local, y los límites de sus términos. Después, proponer cómo configurarlo desde el editor. Solo investigación hasta que el usuario elija un camino.

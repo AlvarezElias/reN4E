@@ -41,7 +41,13 @@ Al terminar se muestra el **informe**: cuántos perfiles se crearon (y si se ren
 
 Arriba: volver, nombre, estado (**Guardado**, **Cambios sin guardar**, **Guardando…**), **Activar en el equipo** (o la etiqueta **Activo en el equipo** si ya lo está; no se puede activar con errores), **Deshacer**, **Rehacer** y **Guardar**. Debajo, las páginas, la réplica del equipo y el panel de edición.
 
-**Alternar una app.** Elige una tecla y selecciona «Abrir o enfocar una app» en «Al presionar». Indica su identificador o la ruta del archivo `.app`. Marca **Alternar visibilidad** si quieres ocultarla cuando ya esté al frente. La siguiente pulsación vuelve a mostrarla. Si no está marcada, las pulsaciones siguientes mantienen la app al frente.
+**Elegir una app.** Elige una tecla y selecciona «Abrir o enfocar una app» en «Al presionar». Pulsa **Elegir una app…** y, la primera vez, **Aceptar**. Busca por nombre y elige la app. Si instalaste una nueva, pulsa **Actualizar lista**. El selector también está en **Perfil → Activación automática → Agregar app…**.
+
+La lista es local y el permiso se guarda por usuario de reN4. Para revocarlo, abre el selector y pulsa **Desactivar acceso**. Las teclas ya configuradas conservan la app elegida. Si una app está en otra carpeta, puedes indicar su ruta en la sección manual.
+
+**Alternar una app.** Marca **Alternar visibilidad** si quieres ocultarla cuando ya esté al frente. La siguiente pulsación vuelve a mostrarla. Si no está marcada, las pulsaciones siguientes mantienen la app al frente.
+
+**Buscar iconos.** En Imagen, pulsa **Buscar iconos…** y escribe lo que necesitas. La búsqueda incluye todas las colecciones compatibles de Iconify. Se reconocen términos frecuentes como «micrófono», «brillo», «volumen» y «silencio». También puedes buscar en inglés. Elige el color y pulsa el resultado para guardarlo localmente. La pestaña **Mis packs** conserva los iconos locales. Para impedir consultas a Iconify, desmarca **Buscar iconos en internet**.
 
 **Páginas.** Pestañas con las páginas del perfil y `+` para agregar. La página activa se puede renombrar, mover a la izquierda o a la derecha, duplicar y borrar (con confirmación).
 

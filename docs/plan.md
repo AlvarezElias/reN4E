@@ -48,6 +48,10 @@ Opcional, para después de la v1: publicar el mismo editor como página estátic
 
 El estilo visual no depende de esto: la interfaz principal es web, así que puede parecerse a macOS (tipografía del sistema, translucidez, modo oscuro) sin estar atada a las guías de Apple.
 
+### Segundo editor para macOS
+
+La [evaluación de SwiftUI](editor-swiftui.md) estudia una interfaz nativa que comparte el host en C#. Queda propuesta para decidir después de probar un prototipo.
+
 ### Qué tomamos de FreeDock
 
 FreeDock suma ~900 KB de Python. Se porta el **núcleo**, no todo:
