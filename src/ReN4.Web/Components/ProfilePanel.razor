@@ -9,10 +9,23 @@
                ValueChanged="@(v => Ctx.Edit(p => ProfileOps.SetName(p, v), "profile-name"))" />
     <p class="help">Id: <code>@profile.Id</code> (no cambia: otros perfiles y atajos pueden apuntar a él).</p>
 
-    <StringListEditor Label="Se activa solo con estas apps" Value="@profile.ActivateWhen?.Apps" Path="/activateWhen/apps"
-                      Placeholder="com.apple.Safari" AddText="Agregar app"
-                      Help="Identificadores (bundle id) de las apps. Cuando una de ellas pasa al frente, este perfil se activa en el equipo."
-                      ValueChanged="@(v => Ctx.Edit(p => ProfileOps.SetActivateApps(p, v), "profile-apps"))" />
+    <h3>Activación automática</h3>
+    <p class="help">Este perfil se activa cuando una de estas apps pasa al frente.</p>
+    @foreach (var id in profile.ActivateWhen?.Apps ?? [])
+    {
+        <div class="row">
+            <span>@Ctx.App.AppName(id)</span>
+            <button type="button" class="icon-btn" aria-label="@($"Quitar {Ctx.App.AppName(id)}")"
+                    @onclick="() => SetApps((profile.ActivateWhen?.Apps ?? []).Where(a => a != id).ToList())">×</button>
+        </div>
+    }
+    <AppPicker Label="Agregar app…" Excluded="@profile.ActivateWhen?.Apps"
+               OnPick="@(app => SetApps([.. profile.ActivateWhen?.Apps ?? [], app.BundleId]))" />
+    <details class="app-manual">
+        <summary>Editar identificadores manualmente</summary>
+        <StringListEditor Label="Identificadores" Value="@profile.ActivateWhen?.Apps" Path="/activateWhen/apps"
+                          Placeholder="com.apple.Safari" AddText="Agregar identificador" ValueChanged="SetApps" />
+    </details>
     <PickFrontApp />
 
     <KeyValueEditor Label="Variables" Value="@profile.Variables" Path="/variables" NewPlaceholder="nombre (por ejemplo, repo)"
@@ -27,6 +40,9 @@
 
 @code {
     [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
+
+    private void SetApps(IReadOnlyList<string> apps) =>
+        Ctx.Edit(p => ProfileOps.SetActivateApps(p, apps), "profile-apps");
 
     private async Task Activate()
     {

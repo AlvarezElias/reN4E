@@ -108,6 +108,8 @@ public sealed record RunInfo(int Port, int Pid, string Secret, DateTimeOffset St
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     UseStringEnumConverter = true)]
 [JsonSerializable(typeof(ErrorResponse))]
+[JsonSerializable(typeof(AppListSettings))]
+[JsonSerializable(typeof(AppListResponse))]
 [JsonSerializable(typeof(SessionResponse))]
 [JsonSerializable(typeof(AuthCodeRequest))]
 [JsonSerializable(typeof(AuthCodeResponse))]

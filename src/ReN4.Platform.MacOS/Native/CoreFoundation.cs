@@ -17,6 +17,8 @@ internal static unsafe partial class CoreFoundation
     public static readonly nint TypeDictionaryValueCallBacks = NativeLibrary.GetExport(Handle, "kCFTypeDictionaryValueCallBacks");
     public static readonly nint BooleanTrue = *(nint*)NativeLibrary.GetExport(Handle, "kCFBooleanTrue");
 
+    [LibraryImport(Lib)] public static partial nint CFURLCreateFromFileSystemRepresentation(nint allocator, byte* bytes, nint length, byte directory);
+    [LibraryImport(Lib)] public static partial nint CFBundleCopyInfoDictionaryForURL(nint url);
     [LibraryImport(Lib)] public static partial void CFRelease(nint cf);
     [LibraryImport(Lib)] public static partial nuint CFGetTypeID(nint cf);
     [LibraryImport(Lib)] public static partial nuint CFStringGetTypeID();

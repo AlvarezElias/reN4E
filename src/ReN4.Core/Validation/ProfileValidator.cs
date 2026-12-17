@@ -260,7 +260,7 @@ public static class ProfileValidator
                 case AppOpenAction a:
                     if (string.IsNullOrWhiteSpace(a.BundleId) && string.IsNullOrWhiteSpace(a.Path))
                     {
-                        Missing(path + "/bundleId", "bundleId o path");
+                        Error(path + "/bundleId", IssueCodes.FieldMissing, "Falta el campo obligatorio «Aplicación». Elige una app de la lista o indica su identificador o ruta.");
                     }
 
                     Vars(a.BundleId, path + "/bundleId");

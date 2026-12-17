@@ -13,11 +13,15 @@
     @switch (Action)
     {
         case AppOpenAction a:
-            <TextField Label="Identificador de la app (bundle id)" Value="@a.BundleId" Path="@P("bundleId")" Mono="true"
-                       Placeholder="com.apple.Safari" Help="Es el identificador que macOS da a la app. Si no lo conoces, usa la ruta."
-                       ValueChanged="@(v => Set(a with { BundleId = N(v) }, "bundleId"))" />
-            <TextField Label="Ruta de la app (opcional)" Value="@a.Path" Path="@P("path")" Mono="true"
-                       Placeholder="/Applications/Safari.app" ValueChanged="@(v => Set(a with { Path = N(v) }, "path"))" />
+            <AppPicker BundleId="@a.BundleId" AppPath="@a.Path"
+                       OnPick="@(app => Ctx.SetAction(Pointer, a with { BundleId = app.BundleId, Path = null }))" />
+            <details class="app-manual">
+                <summary>Ingresar identificador o ruta manualmente</summary>
+                <TextField Label="Identificador de la app" Value="@a.BundleId" Path="@P("bundleId")" Mono="true"
+                           Placeholder="com.apple.Safari" ValueChanged="@(v => Set(a with { BundleId = N(v), Path = null }, "bundleId"))" />
+                <TextField Label="Ruta de la app" Value="@a.Path" Path="@P("path")" Mono="true"
+                           Placeholder="/Applications/Safari.app" ValueChanged="@(v => Set(a with { Path = N(v), BundleId = null }, "path"))" />
+            </details>
             <CheckField Label="Alternar visibilidad" Value="@(a.Toggle == true)"
                         Help="Si la app está al frente, la oculta sin cerrarla. Vuelve a pulsar para mostrarla."
                         ValueChanged="@(v => Set(a with { Toggle = v ? true : null }, "toggle"))" />

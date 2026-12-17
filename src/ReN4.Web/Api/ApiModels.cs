@@ -101,6 +101,8 @@ public sealed record StreamDockAnalyzeRequest(string Path);
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     UseStringEnumConverter = true)]
 [JsonSerializable(typeof(ApiError))]
+[JsonSerializable(typeof(AppListSettings))]
+[JsonSerializable(typeof(AppListResponse))]
 [JsonSerializable(typeof(SessionInfo))]
 [JsonSerializable(typeof(ProfileDocument))]
 [JsonSerializable(typeof(SaveResponse))]

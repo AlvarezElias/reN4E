@@ -20,6 +20,8 @@ public sealed record HostOptions
     /// <summary>Explicit user; otherwise the active user stored in the database.</summary>
     public string? UserId { get; init; }
 
+    internal Func<CancellationToken, IReadOnlyList<(string Name, string BundleId)>>? AppScanner { get; init; }
+
     public TimeProvider? Clock { get; init; }
     public int MaxProfileBytes { get; init; } = DefaultMaxProfileBytes;
     public int MaxAssetBytes { get; init; } = DefaultMaxAssetBytes;

@@ -10,7 +10,7 @@
 @if (!string.IsNullOrEmpty(front) && !apps.Contains(front))
 {
     <p class="help">
-        App al frente ahora: <code>@front</code>
+        App al frente ahora: @App.AppName(front)
         <button type="button" class="btn small" @onclick="() => Add(front)">Usar esta app</button>
     </p>
 }

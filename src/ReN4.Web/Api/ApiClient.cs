@@ -174,6 +174,14 @@ public sealed partial class ApiClient(HttpClient http)
 
     public const string ExportAllUrl = "/api/export";
 
+    public Task<ApiResult<AppListResponse>> AppsAsync() =>
+        GetAsync("/api/apps", WebJsonContext.Default.AppListResponse, default);
+
+    public Task<ApiResult<AppListSettings>> SetAppListAsync(bool enabled) =>
+        SendAsync("/api/apps/settings", HttpMethod.Put,
+            JsonContent(new AppListSettings(enabled), WebJsonContext.Default.AppListSettings),
+            WebJsonContext.Default.AppListSettings, default);
+
     public Task<ApiResult<JsonImportResponse>> ImportJsonAsync(JsonImportRequest request, CancellationToken ct = default) =>
         SendAsync("/api/import/json", HttpMethod.Post,
             JsonContent(request, WebJsonContext.Default.JsonImportRequest), WebJsonContext.Default.JsonImportResponse, ct);
