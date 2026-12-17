@@ -434,7 +434,7 @@ internal sealed class StreamDockActionConverter(ConversionContext ctx)
         var cycle = J.Bool(settings["enablingCycle"]);
         var warn = problems > 0 || cycle;
         var message = "Convertida a sequence.";
-        if (cycle) message += " El modo cíclico (enablingCycle) no existe en reN4 y se ignoró.";
+        if (cycle) message += " Se conservó la secuencia sin repetirla. El ciclo de una rutina (enablingCycle) no equivale a alternar estados al tocar.";
         if (problems > 0) message += $" {problems} paso(s) con aviso o sin equivalente.";
         return new Conversion(new SequenceAction { Steps = steps, OnError = "continue" },
             warn ? ActionStatus.ConvertedWithWarning : ActionStatus.Converted, message);

@@ -365,10 +365,21 @@ internal sealed class StreamDockProfileBuilder(
             return;
         }
 
-        var onPress = _converter.ConvertKey(action, location, $"{pagePath}/keys/{key}/onPress");
-        var look = Look(action, page, location);
-        if (onPress is null && look.Title is null && look.Icon is null) return;
-        keys[key] = new KeySpec { Title = look.Title, Icon = look.Icon, Style = look.Style, OnPress = onPress };
+        var target = $"{pagePath}/keys/{key}";
+        if (SwitchStates(action, page, location, target) is { } cycle)
+        {
+            keys[key] = new KeySpec { States = cycle };
+            return;
+        }
+
+        var onPress = _converter.ConvertKey(action, location, target + "/onPress");
+        var (look, states, source) = Appearance(action, page, location, onPress);
+        if (onPress is null && states is null && look.Title is null && look.Icon is null) return;
+        keys[key] = new KeySpec
+        {
+            Title = look.Title, Icon = look.Icon, Style = look.Style, OnPress = onPress,
+            States = states, StateSource = source,
+        };
     }
 
     private void AddKnob(Dictionary<string, KnobSpec> knobs, string knob, JsonObject action, string location, PageSource page, string pagePath)
@@ -379,11 +390,19 @@ internal sealed class StreamDockProfileBuilder(
             return;
         }
 
-        var converted = _converter.ConvertKnob(action, location, $"{pagePath}/knobs/{knob}");
-        // The knob's image is the one of its zone on the strip, which the engine draws from KnobSpec.Icon.
-        var look = Look(action, page, location);
+        var target = $"{pagePath}/knobs/{knob}";
+        if (SwitchStates(action, page, location, target) is { } cycle)
+        {
+            knobs[knob] = new KnobSpec { States = cycle };
+            return;
+        }
+
+        var converted = _converter.ConvertKnob(action, location, target);
+        var (look, states, source) = Appearance(action, page, location, converted.OnPress);
         knobs[knob] = new KnobSpec
         {
+            States = states,
+            StateSource = source,
             Title = look.Title,
             Icon = look.Icon,
             OnRotateLeft = converted.OnRotateLeft,
@@ -424,6 +443,9 @@ internal sealed class StreamDockProfileBuilder(
             _nextZone++;
             var zone = _nextZone.ToString();
             ctx.NoteOnce("streamdock.strip", "Las acciones de la franja se asignaron a las zonas 1 a 4 en el orden en que aparecen; esa asignación no está confirmada.");
+            if (child["States"] is JsonArray { Count: > 1 })
+                ctx.Messages.Add(new(MessageSeverity.Warning, "streamdock.state-zone",
+                    "La zona usa los estados de la perilla de abajo. No se copiaron los aspectos propios de la zona.", childLocation));
             var onTap = _converter.ConvertKey(child, childLocation, $"{pagePath}/strip/zones/{zone}/onTap");
             if (onTap is not null) zones[zone] = new ZoneSpec { OnTap = onTap };
         }
@@ -439,12 +461,133 @@ internal sealed class StreamDockProfileBuilder(
 
     // ---- look and images -----------------------------------------------------------------------
 
-    private (string? Title, IconSpec? Icon, KeyStyle? Style) Look(JsonObject action, PageSource page, string location)
+    private int VisibleIndex(JsonObject action, string location)
+    {
+        var index = J.Int(action["State"]) ?? 0;
+        if (action["States"] is not JsonArray { Count: > 0 } states) return Math.Max(0, index);
+        var visible = Math.Clamp(index, 0, states.Count - 1);
+        if (index != visible)
+            ctx.Messages.Add(new(MessageSeverity.Warning, "streamdock.state-index",
+                $"El estado {index} está fuera de rango. Se usó el índice {visible}.", location));
+        return visible;
+    }
+
+    // An explicit plugin veto wins. Missing metadata does not establish how a control advances.
+    private bool? AutomaticStates(JsonObject action)
+    {
+        var flags = images.PluginActions(StreamDockActionConverter.TypeOf(action))
+            .Select(plugin => plugin.Action["DisableAutomaticStates"]).Prepend(action["DisableAutomaticStates"]);
+        bool? automatic = null;
+        foreach (var flag in flags)
+        {
+            if (J.Bool(flag)) return false;
+            if (flag is JsonValue value && value.TryGetValue<bool>(out var disabled) && !disabled) automatic = true;
+        }
+        return automatic;
+    }
+
+    // A switch is safe to split only when every appearance has an unambiguous matching action.
+    private ControlState[]? SwitchStates(JsonObject action, PageSource page, string location, string target)
+    {
+        var kind = StreamDockActionConverter.Kind(action);
+        if (kind is not ("system.hotkeySwitch" or "multiactions.toggle" or "multiactions.LunBo")
+            || action["States"] is not JsonArray { Count: >= 2 } states || states.Any(s => s is not JsonObject)
+            || AutomaticStates(action) == false) return null;
+
+        var settings = action["Settings"] as JsonObject;
+        var branches = new List<JsonObject>();
+        if (kind == "system.hotkeySwitch")
+        {
+            if (states.Count != 2 || settings?["Hotkeys"] is not JsonArray { Count: 2 } slots
+                || slots.Any(slot => slot is not JsonObject key
+                    || (J.Int(key["VKeyCode"]) is null && J.Int(key["NativeCode"]) is null))) return null;
+            foreach (var slot in slots)
+            {
+                branches.Add(new JsonObject
+                {
+                    ["UUID"] = "com.hotspot.streamdock.system.hotkey",
+                    ["Settings"] = new JsonObject { ["Hotkeys"] = new JsonArray(slot!.DeepClone()) },
+                });
+            }
+        }
+        else
+        {
+            if ((action["Actions"] ?? settings?["Actions"]) is not JsonArray actions || actions.Count != states.Count
+                || action["MultiActionDelays"] is not null || settings?["MultiActionDelays"] is not null) return null;
+            foreach (var branch in actions)
+            {
+                if (branch is JsonObject child && J.Str(child["UUID"]) is { Length: > 0 })
+                    branches.Add(child);
+                else if (branch is JsonArray { Count: > 0 } steps && steps.All(s => s is JsonObject))
+                    branches.Add(new JsonObject { ["UUID"] = "com.hotspot.streamdock.multiactions.routine", ["Actions"] = steps.DeepClone() });
+                else return null;
+            }
+        }
+
+        var start = VisibleIndex(action, location);
+        var result = new ControlState[states.Count];
+        for (var i = 0; i < result.Length; i++)
+        {
+            var original = (start + i) % result.Length;
+            var path = $"{location}/States[{original}]";
+            var press = _converter.ConvertKey(branches[original], path, $"{target}/states/{i}/onPress");
+            result[i] = Look(action, page, path, original) with { OnPress = press };
+        }
+        ctx.Entries.Add(new ActionReportEntry(ActionStatus.ConvertedWithWarning, StreamDockActionConverter.TypeOf(action),
+            location, $"{profileId}{target}/states",
+            $"Se importaron {result.Length} estados al tocar. Revisa el orden y las acciones antes de aprobarlas."));
+        return result;
+    }
+
+    private (ControlState Base, ControlState[]? States, StateSource? Source) Appearance(
+        JsonObject action, PageSource page, string location, ProfileAction? press)
+    {
+        var start = VisibleIndex(action, location);
+        if (action["States"] is not JsonArray { Count: >= 2 } states)
+            return (Look(action, page, location, start), null, null);
+
+        var mute = press is AudioMuteAction { Mode: "toggle" } && states.Count == 2;
+        var playPause = press is MediaAction { Command: "playpause" } && states.Count == 2;
+        var automatic = AutomaticStates(action);
+        if (press is UnknownAction || states.Any(s => s is not JsonObject) || automatic == false
+            || (!mute && !playPause && automatic != true))
+        {
+            ctx.Messages.Add(new(MessageSeverity.Warning, "streamdock.state-static",
+                "No se pudo determinar cómo cambian los estados. Se conservó solo el aspecto visible.", location));
+            return (Look(action, page, location, start), null, null);
+        }
+
+        var looks = new ControlState[states.Count];
+        for (var i = 0; i < states.Count; i++)
+        {
+            // System states have fixed semantics. Local cycles start at the saved position.
+            var original = mute ? i : (start + i) % states.Count;
+            looks[i] = Look(action, page, $"{location}/States[{original}]", original);
+        }
+
+        if (mute)
+        {
+            ctx.Messages.Add(new(MessageSeverity.Warning, "streamdock.state-mute",
+                "Los dos aspectos siguen el silencio del Mac. Comprueba que el primero sea con sonido y el segundo en silencio.", location));
+            // Never let a missing field inherit the other state's image or label.
+            var initial = looks[start] with
+            {
+                Title = looks.All(s => s.Title is not null) ? looks[start].Title : null,
+                Icon = looks.All(s => s.Icon is not null) ? looks[start].Icon : null,
+                Style = looks.All(s => s.Style is not null) ? looks[start].Style : null,
+            };
+            return (initial, looks, new StateSource { Type = "audio.muted" });
+        }
+        if (playPause)
+            ctx.Messages.Add(new(MessageSeverity.Warning, "streamdock.state-playback",
+                "Los aspectos alternan al tocar. Elige Música o Spotify en el editor para seguir la reproducción real.", location));
+        return (default, looks, null);
+    }
+
+    private ControlState Look(JsonObject action, PageSource page, string location, int stateIndex)
     {
         var uuid = J.Str(action["UUID"]);
-        var states = action["States"] as JsonArray;
-        var stateIndex = Math.Max(0, J.Int(action["State"]) ?? 0);
-        var state = states is { Count: > 0 } ? states[Math.Min(stateIndex, states.Count - 1)] as JsonObject : null;
+        var state = action["States"] is JsonArray states && stateIndex < states.Count ? states[stateIndex] as JsonObject : null;
 
         var title = state is not null && J.Str(state["Title"]) is { Length: > 0 } t && !string.IsNullOrWhiteSpace(t) ? t : null;
 
@@ -460,7 +603,7 @@ internal sealed class StreamDockProfileBuilder(
 
         if (icon is null && title is null) title = FallbackTitle(action, uuid);
 
-        if (state is null) return (title, icon, null);
+        if (state is null) return new ControlState { Title = title, Icon = icon };
 
         var color = NormalizeColor(J.Str(state["TitleColor"]));
         int? size = J.Int(state["FontSize"]) is { } fs ? Math.Clamp(fs, 6, 72) : null;
@@ -475,7 +618,7 @@ internal sealed class StreamDockProfileBuilder(
         var style = color is null && size is null && position is null && show is null
             ? null
             : new KeyStyle { TitleColor = color, TitleSize = size, TitlePosition = position, ShowTitle = show };
-        return (title, icon, style);
+        return new ControlState { Title = title, Icon = icon, Style = style };
     }
 
     /// <summary>
