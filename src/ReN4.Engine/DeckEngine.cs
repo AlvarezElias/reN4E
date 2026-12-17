@@ -207,20 +207,22 @@ public sealed partial class DeckEngine : IDeckRuntime, IEngineOps, IAsyncDisposa
 
     /// <summary>Tells the engine whether the display is on. Animations pause while it is off.</summary>
     public void SetDisplayAwake(bool awake) =>
-        SpawnState(async () =>
-        {
-            if (_displayAwake == awake)
-            {
-                return;
-            }
+        SpawnState(() => ApplyDisplayAwakeAsync(awake));
 
-            _displayAwake = awake;
-            _gifs.SetPaused(!awake || _device is null);
-            if (awake)
-            {
-                await RepaintAsync(force: true).ConfigureAwait(false);
-            }
-        });
+    private async Task ApplyDisplayAwakeAsync(bool awake)
+    {
+        if (_displayAwake == awake)
+        {
+            return;
+        }
+
+        _displayAwake = awake;
+        _gifs.SetPaused(!awake || _device is null);
+        if (awake)
+        {
+            await RepaintAsync(force: true).ConfigureAwait(false);
+        }
+    }
 
     /// <summary>Waits until the engine has no work in flight. For tests and for tools that need a quiet moment.</summary>
     internal Task WaitIdleAsync(CancellationToken cancellationToken = default) => _tracker.WaitIdleAsync(cancellationToken);

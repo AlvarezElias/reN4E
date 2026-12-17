@@ -65,7 +65,7 @@ internal sealed class ArtBuilder(DeckGeometry geometry, IProfileFileStore files)
             return;
         }
 
-        var keep = inUse.ToDictionary(a => a.Key);
+        var keep = inUse.DistinctBy(a => a.Key).ToDictionary(a => a.Key);
         _arts.Clear();
         foreach (var (key, art) in keep)
         {
@@ -210,7 +210,11 @@ internal sealed class ArtBuilder(DeckGeometry geometry, IProfileFileStore files)
                 }
 
                 return frames.Value!.Count > 1
-                    ? new AnimatedArt(key, frames.Value, animation.RepeatCount)
+                    ? new AnimatedArt(key, frames.Value.Select(f => f with
+                    {
+                        // The last group may be short. Respect the cap across loop boundaries too.
+                        DurationMs = Math.Max(f.DurationMs, (int)Math.Ceiling(1000d / maxFps)),
+                    }).ToArray(), animation.RepeatCount)
                     : new StaticArt(key, frames.Value[0].Jpeg);
             }
         }

@@ -90,6 +90,19 @@ Salir con cambios sin guardar pide confirmación, y el navegador avisa si cierra
 
 **Deshacer y rehacer.** Hasta 100 pasos. Escribir seguido en el mismo campo cuenta como un solo paso (se agrupa si pasan menos de 1,5 s entre una tecla y otra). Ctrl/Cmd+Z deshace y Ctrl/Cmd+Mayús+Z o Ctrl/Cmd+Y rehace; dentro de un campo de texto esos atajos los maneja el navegador.
 
+### GIF en teclas y zonas
+
+Elige una tecla o la perilla que está debajo de la zona y sube un GIF como imagen. Guarda el perfil. El límite por imagen admite de 1 a 30 cuadros por segundo y por defecto es 15. Los clips muy cortos pueden reproducirse más despacio para respetar ese límite.
+
+Las diez teclas y las cuatro zonas comparten un presupuesto de 60 actualizaciones de animación por segundo. Si coinciden muchos cuadros, el motor da prioridad a las superficies que llevan más tiempo esperando y descarta cuadros atrasados. El dibujo inicial y los indicadores de nivel se cuentan aparte.
+
+**Prueba con el N4E**
+
+1. Asigna un GIF en bucle a una tecla y a la perilla de volumen. Verifica que ambos se muevan y que la zona recupere su animación tras mostrar el nivel durante un segundo y medio.
+2. Asigna a otra tecla un GIF de una sola reproducción y espera a que termine.
+3. Deja que todas las pantallas del Mac entren en reposo sin desconectar la botonera. El motor comprueba su estado cada dos segundos. Al despertar, los bucles deben continuar y la otra tecla debe conservar el último cuadro.
+4. Con varias animaciones simultáneas, comprueba que también se actualice la última zona y que la botonera siga respondiendo al giro y al cambio de página.
+
 ### Aprobaciones
 
 Las acciones que ejecutan programas, comandos, atajos de teclado o texto no se ejecutan solas. La pestaña **Aprobaciones** del perfil lista las pendientes, cada una con un resumen legible:

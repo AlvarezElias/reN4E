@@ -52,7 +52,7 @@
         @if (IconNaming.IsAnimatable(Icon.File))
         {
             <NumberField Label="Cuadros por segundo (máximo)" Value="@Icon.MaxFps" Path="@(Path + "/maxFps")" Min="1" Max="30"
-                         Placeholder="15" Help="Una imagen animada se reproduce en el equipo. Menos cuadros por segundo es más fluido para el USB."
+                         Placeholder="15" Help="De 1 a 30, con 15 por defecto. Las teclas y las zonas comparten 60 actualizaciones por segundo."
                          ValueChanged="@(v => Change(Icon with { MaxFps = v }, "maxFps"))" />
         }
     }

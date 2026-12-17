@@ -16,7 +16,7 @@ public sealed record DeckEngineOptions
 
     public string HomeDirectory { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
-    /// <summary>How often to look for the deck while it is not connected.</summary>
+    /// <summary>How often to look for a deck or check display power while connected.</summary>
     public TimeSpan ScanInterval { get; init; } = TimeSpan.FromSeconds(2);
 
     public TimeSpan LongPress { get; init; } = TimeSpan.FromMilliseconds(500);
@@ -65,6 +65,9 @@ public sealed record DeckEngineDependencies
     /// <summary>Source of "which app is in front". Null disables switching profiles by app.</summary>
     public IFrontmostApp? Frontmost { get; init; }
 
+    /// <summary>True if any display is awake. An unknown reading preserves the previous state.</summary>
+    public Func<bool?>? ReadDisplayAwake { get; init; }
+
     public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
 
     /// <summary>Creates the watcher for a user's profiles folder. Null uses <see cref="FileSystemProfileWatcher"/>.</summary>
@@ -87,6 +90,7 @@ public sealed record DeckEngineDependencies
             Shortcuts = new ShortcutsRunner(runner),
             ScreenBrightness = new ScreenBrightness(),
             Frontmost = frontmost,
+            ReadDisplayAwake = DisplayPower.IsAwake,
         };
     }
 }

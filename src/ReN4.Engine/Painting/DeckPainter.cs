@@ -74,8 +74,7 @@ internal sealed class DeckPainter
                     batch.Add(new DeckImage(surface.Kind, surface.Index, still.Jpeg));
                     break;
                 case AnimatedArt animated:
-                    batch.Add(new DeckImage(surface.Kind, surface.Index, animated.Frames[0].Jpeg));
-                    _gifs.Set(surface, animated);
+                    batch.Add(new DeckImage(surface.Kind, surface.Index, _gifs.Set(surface, animated)));
                     break;
             }
         }

@@ -13,7 +13,17 @@ public sealed partial class DeckEngine
 {
     private void OnScanDue()
     {
-        if (Volatile.Read(ref _device) is not null || Interlocked.CompareExchange(ref _scanning, 1, 0) != 0)
+        if (Volatile.Read(ref _device) is not null)
+        {
+            if (_deps.ReadDisplayAwake is { } read)
+            {
+                SpawnState(() => ApplyDisplayAwakeAsync(read() ?? _displayAwake));
+            }
+
+            return;
+        }
+
+        if (Interlocked.CompareExchange(ref _scanning, 1, 0) != 0)
         {
             return;
         }
@@ -114,6 +124,7 @@ public sealed partial class DeckEngine
             () => Volatile.Read(ref _view), _runner.Submit, Emit));
         _painter = new DeckPainter(
             device, new ArtBuilder(device.Geometry, _files!), _gifs, _time, OnOverlayElapsed, _log);
+        _displayAwake = _deps.ReadDisplayAwake?.Invoke() ?? _displayAwake;
         _gifs.SetPaused(!_displayAwake);
 
         TryRestoreFor(device.Serial);
@@ -222,7 +233,11 @@ public sealed partial class DeckEngine
     private void OnOverlayElapsed(Surface surface) =>
         SpawnState(() =>
         {
-            _painter?.RestoreOverlay(surface);
+            if (_displayAwake)
+            {
+                _painter?.RestoreOverlay(surface);
+            }
+
             return Task.CompletedTask;
         });
 
@@ -236,7 +251,11 @@ public sealed partial class DeckEngine
 
         SpawnState(() =>
         {
-            _painter?.ShowFrame(surface, kind, _options.FrameDuration);
+            if (_displayAwake)
+            {
+                _painter?.ShowFrame(surface, kind, _options.FrameDuration);
+            }
+
             return Task.CompletedTask;
         });
     }
@@ -251,7 +270,7 @@ public sealed partial class DeckEngine
 
         SpawnState(() =>
         {
-            if (_painter is { } painter && painter.Art.BuildLevel(surface.Kind, label, percent, muted) is { } jpeg)
+            if (_displayAwake && _painter is { } painter && painter.Art.BuildLevel(surface.Kind, label, percent, muted) is { } jpeg)
             {
                 painter.ShowOverlay(surface, jpeg, _options.LevelDuration);
             }

@@ -123,6 +123,14 @@ public sealed class AnimatedImage : IDisposable
             clock += DelaysMs[i];
         }
 
+        // Keep motion even when the entire clip fits inside one sampling interval.
+        if (kept.Count == 1 && _frames.Length > 1)
+        {
+            var last = _frames.Length - 1;
+            kept[0] = (0, kept[0].Duration - DelaysMs[last]);
+            kept.Add((last, DelaysMs[last]));
+        }
+
         var result = new List<KeyFrame>(kept.Count);
         foreach (var (index, duration) in kept)
         {
