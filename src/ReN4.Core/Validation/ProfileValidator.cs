@@ -119,7 +119,7 @@ public static class ProfileValidator
             {
                 var keyPath = JsonPointer.Append(path + "/keys", coord);
                 ValidateKeyCoordinate(coord, keyPath);
-                ValidateStates(key.States, keyPath);
+                ValidateStates(key.States, key.StateSource, keyPath);
                 ValidateIcon(key.Icon, keyPath + "/icon");
                 ValidateStyle(key.Style, keyPath + "/style");
                 Action(key.OnPress, keyPath + "/onPress");
@@ -140,7 +140,7 @@ public static class ProfileValidator
                     Error(knobPath, IssueCodes.KnobOutOfRange, $"La perilla \"{id}\" no existe: usa un número del 1 al {options.Layout.Knobs}.");
                 }
 
-                ValidateStates(knob.States, knobPath);
+                ValidateStates(knob.States, knob.StateSource, knobPath);
                 ValidateIcon(knob.Icon, knobPath + "/icon");
                 Action(knob.OnRotateLeft, knobPath + "/onRotateLeft");
                 Action(knob.OnRotateRight, knobPath + "/onRotateRight");
@@ -184,10 +184,25 @@ public static class ProfileValidator
             }
         }
 
-        private void ValidateStates(IReadOnlyList<ControlState>? states, string path)
+        private void ValidateStates(IReadOnlyList<ControlState>? states, StateSource? source, string path)
         {
+            if (source is not null)
+            {
+                if (states?.Count != 2)
+                    Error(path + "/states", IssueCodes.StatesInvalid, "Según el sistema requiere dos estados, inactivo y activo.");
+                var valid = source.Type switch
+                {
+                    "audio.muted" => source.BundleId is null,
+                    "app.frontmost" or "app.running" => !string.IsNullOrWhiteSpace(source.BundleId)
+                        && !source.BundleId.Any(char.IsControl),
+                    "media.playing" => source.BundleId is "com.apple.Music" or "com.spotify.client",
+                    _ => false,
+                };
+                if (!valid)
+                    Error(path + "/stateSource", IssueCodes.StatesInvalid, "Elige una fuente de estado válida y, si corresponde, una app.");
+            }
             if (states is null) return;
-            if (states.Count < 2)
+            if (source is null && states.Count < 2)
             {
                 Error(path + "/states", IssueCodes.StatesInvalid, "Añade al menos dos estados o elige un solo aspecto.");
             }

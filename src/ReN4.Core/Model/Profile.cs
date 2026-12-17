@@ -57,8 +57,16 @@ public readonly record struct ControlState
     };
 }
 
+/// <summary>When present, the two states follow a system reading instead of cycling on press.</summary>
+public sealed record StateSource
+{
+    public string Type { get; init; } = "";
+    public string? BundleId { get; init; }
+}
+
 public sealed record KeySpec
 {
+    public StateSource? StateSource { get; init; }
     public IReadOnlyList<ControlState>? States { get; init; }
     public string? Title { get; init; }
     public IconSpec? Icon { get; init; }
@@ -70,6 +78,7 @@ public sealed record KeySpec
 
 public sealed record KnobSpec
 {
+    public StateSource? StateSource { get; init; }
     public IReadOnlyList<ControlState>? States { get; init; }
     public string? Title { get; init; }
     public IconSpec? Icon { get; init; }

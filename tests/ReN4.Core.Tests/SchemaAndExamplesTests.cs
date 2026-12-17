@@ -98,4 +98,23 @@ public class SchemaAndExamplesTests
         foreach (var field in new[] { "icon", "style", "onPress" })
             Assert.Contains(issues, i => i.Path.StartsWith("/pages/0/keys/1,1/states/1/" + field, StringComparison.Ordinal));
     }
+
+    [Theory]
+    [InlineData("audio.muted", null, 2, true)]
+    [InlineData("app.frontmost", "org.example.app", 2, true)]
+    [InlineData("app.running", null, 2, false)]
+    [InlineData("audio.muted", null, 3, false)]
+    [InlineData("audio.muted", null, 0, false)]
+    [InlineData("media.playing", "org.example.app", 2, false)]
+    [InlineData("media.playing", "com.spotify.client", 2, true)]
+    [InlineData("unknown", null, 2, false)]
+    public void System_state_source_requires_a_known_source_and_two_states(string type, string? app, int count, bool valid)
+    {
+        var source = new Model.StateSource { Type = type, BundleId = app };
+        var key = new Model.KeySpec { States = count == 0 ? null : new Model.ControlState[count], StateSource = source };
+        var page = new Model.Page { Id = "a", Keys = new Dictionary<string, Model.KeySpec> { ["1,1"] = key } };
+        var profile = new Model.Profile { Id = "demo", Name = "Demo", Pages = [page] };
+        var issues = ProfileValidator.Validate(ProfileJson.Deserialize(ProfileJson.Serialize(profile))!);
+        Assert.Equal(valid, !issues.Any(i => i.Code == IssueCodes.StatesInvalid));
+    }
 }
