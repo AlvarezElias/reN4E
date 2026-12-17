@@ -3,13 +3,23 @@
     var action = ProfileOps.GetAction(Ctx.State.Profile, Pointer);
     var pointer = Pointer.ToString();
     var approval = Ctx.ApprovalFor(pointer);
+    if (approval is not null && action is { IsSensitive: true } && Ctx.State.IsDirty)
+    {
+        // A reordered state can put a different action at a previously approved path.
+        var saved = Ctx.State.Saved;
+        if (ProfileOps.GetAction(saved, Pointer) is not { } previous
+            || ApprovalKey.Compute(previous, saved.Variables) != ApprovalKey.Compute(action, Ctx.State.Profile.Variables))
+        {
+            approval = null;
+        }
+    }
 }
 
 <section class="slot @(action is null ? "empty-slot" : "")" aria-label="@Label">
     <div class="slot-head">
         <h4>@Label</h4>
         <select aria-label="@($"Acción: {Label}")" @onchange="ChangeType">
-            <option value="" selected="@(action is null)">Sin acción</option>
+            <option value="" selected="@(action is null)">@(Pointer.StateIndex is null ? "Sin acción" : "Usar la acción base")</option>
             @foreach (var group in ActionKinds.Grouped)
             {
                 <optgroup label="@group.Key">
@@ -25,6 +35,12 @@
             }
         </select>
     </div>
+
+    @if (action is null && Pointer.StateIndex is not null)
+    {
+        var inherited = ProfileOps.GetAction(Ctx.State.Profile, Pointer with { StateIndex = null });
+        <p class="help">@(inherited is null ? "Solo cambia el aspecto." : $"Acción base · {ActionKinds.LabelOf(inherited)}")</p>
+    }
 
     @if (action is not null)
     {

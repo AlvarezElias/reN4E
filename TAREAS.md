@@ -35,6 +35,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T17 | Abrir, enfocar o alternar la visibilidad de una app | Codex | T05 | integrada |
 | T20 | [Revisión del editor](docs/revision-editor.md) y correcciones de foco, historial y avisos | Codex | T17 | integrada |
 | T18 | GIF en teclas y zonas, reparto de cuadros y reposo | Codex | T03, T05, T14 | integrada, falta prueba física |
+| T27a | [Teclas y perillas que cambian al tocar](docs/editor.md#cambiar-al-tocar) | Codex | T14, T18 | integrada, falta prueba física |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -133,6 +134,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 | 2026-12-16 | T20 revisada en Chrome con datos temporales. Compilación sin advertencias. De 2 058 pruebas, 2 046 pasan y 12 manuales se omiten. T20a–e quedan priorizadas en el informe. La siguiente tarea del plan original es T18. |
 | 2026-12-17 | Selector de apps instaladas de T25c integrado para teclas y activación automática, con consentimiento por usuario y revocación. T20d y T26 avanzan con «Buscar iconos», búsqueda general y términos frecuentes en español. Compilación sin advertencias, 2 057 pruebas pasan y 12 manuales omitidas. Chrome con apps ficticias e Iconify simulado. Pendiente verificar los resultados reales en el Mac del usuario. |
 | 2026-12-17 | T18 integrada. Compilación sin advertencias, 2 061 pruebas pasan y 12 manuales se omiten. CoreGraphics detectó la pantalla encendida. En el simulador Debug, diez teclas y cuatro zonas con el mismo GIF de dos cuadros de 100 ms cada uno dieron 360 actualizaciones en seis segundos y 2,72 % de CPU de un núcleo. En otros seis segundos con reposo simulado hubo cero actualizaciones y 0,09 %. Medición puntual sin USB, tras calentar el motor. Falta la [prueba física](docs/editor.md#gif-en-teclas-y-zonas). |
+| 2026-12-17 | T27a integrada. Compilación sin advertencias. Pasan 2 075 pruebas y se omiten 12 manuales. En Chrome offline se verificaron la réplica, las perillas comunes, edición y recarga, y que un atajo importado en el segundo estado siga pendiente al moverlo y guardar. Pendiente confirmar en el N4E la pulsación, la zona y los GIF. |
 | 2026-12-17 | [Evaluación de un segundo editor en SwiftUI](docs/editor-swiftui.md). Propuesta sin iniciar, con host C# compartido. |
 
 ---
@@ -920,12 +922,10 @@ Salen de la prueba con el equipo. La idea es ir sumándolas de a una; cada una s
 - **T25 · Configurar en lenguaje natural (pedido del usuario, 2026-12-16).** Es uno de los motivos del proyecto: configurar el equipo diciendo lo que se quiere ("en la perilla 2 el brillo del Mac, y una página para reuniones con silenciar el micrófono") en lugar de aprender el editor y hacer clic en todo, como pasa con StreamDock. Primero un diseño corto para acordar con el usuario. Caminos a evaluar: un servidor MCP local que expone la API de `ren4` (listar perfiles, leer y escribir con validación, buscar acciones e iconos, vista previa) para que Claude u otro asistente configure; y comandos de la CLI pensados para eso. Lo que se cree así sigue la regla de aprobación de las acciones sensibles (§8 y T13). Toca seguridad: revisor con Opus. **Decidido con el usuario (2026-12-16):** el MCP usa el SDK oficial de C# (`ModelContextProtocol`, de Microsoft con Anthropic); el coordinador lo agrega a la caché local y a `Directory.Packages.props` al lanzar T25d. El listado de apps instaladas es opcional: el editor lo activa con un aviso ("reN4 va a leer la lista de apps instaladas para elegirlas en las teclas y traer al frente la que ya está abierta, sin abrir otra") y un botón de aceptar; sin aceptar, no se lee. La lista no sale de la máquina.
 - **T26 · Iconos desde una fuente pública.** El usuario no tiene packs. Buscar iconos en un catálogo público con licencias abiertas (por ejemplo Iconify, Lucide, Tabler o Material Symbols), elegir y descargar desde el editor, y guardarlos como un pack local con su licencia. Son solicitudes de red, así que hay que definir el host permitido, el tamaño máximo, sanear los SVG y registrar el origen. Encaja con T25: "ponele un icono de micrófono".
 
-- **T27 · Teclas con estados (pedido del usuario, 2026-12-16).** Hoy una tecla tiene un solo aspecto, y el importador de StreamDock toma solo el estado actual (`States[State]`). Es una ventaja grande frente a StreamDock. Propuesta:
-  - `states` en teclas y perillas, cada uno con su título, icono (también GIF) y estilo, y opcionalmente su propia acción;
-  - el estado cambia de **dos formas**, que el usuario elige por tecla: **al tocar** (cada toque pasa al siguiente) o **por el sistema**, con una fuente que reN4 lee: `audio.muted` (ya se lee en `AudioControl`), `media.playing` (Música y Spotify por AppleScript; para otras apps, T29), `app.running` o `app.frontmost`;
-  - ejemplos: Play/Pausa con dos GIF, silencio con el icono tachado, una app con un punto si está abierta;
-  - el importador de StreamDock traduce `States`.
-  [Diseño inicial y etapas de T27](docs/estados.md).
+- **T27 · [Teclas y perillas con estados](docs/estados.md).**
+  - **T27a integrada.** Cambiar al tocar, aspecto y acción por estado, con herencia de la base.
+  - **T27b pendiente.** Según el sistema. Primero silencio y app al frente. Después app abierta y reproducción en Música o Spotify. Para otras apps, T29.
+  - **T27c pendiente.** Traducir los estados de StreamDock. Hoy solo se importa el estado visible.
 - **T28 · GIF: buscar, cargar y adaptar a la tecla (pedido del usuario, 2026-12-16).** Los GIF por tecla ya funcionan (render, editor y `GifScheduler` con tope de cuadros por segundo); T18 tiene que confirmarlos en el equipo antes.
   - **Conversor automático:** todo GIF que entre, por búsqueda o cargado desde un archivo, se adapta solo a la tecla (112×112) o a la zona (176×112): recorte o ajuste, reducción de cuadros y de cuadros por segundo, y tope de tamaño. Aunque se vea peor, siempre entra. Lo mismo para videos cortos si es barato (MP4 a GIF).
   - **Fuentes:**

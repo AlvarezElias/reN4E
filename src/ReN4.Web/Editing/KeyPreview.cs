@@ -34,8 +34,8 @@ public sealed record KeyPreview(
         Build(key?.Title, key?.Icon, key?.Style, KeySize, KeySize);
 
     /// <summary>A zone shows the title and icon of the knob below it; the knob has no style of its own.</summary>
-    public static KeyPreview ForZone(KnobSpec? knob) =>
-        Build(knob?.Title, knob?.Icon, null, ZoneWidth, KeySize);
+    public static KeyPreview ForZone(KnobSpec? knob, KeyStyle? style = null) =>
+        Build(knob?.Title, knob?.Icon, style, ZoneWidth, KeySize);
 
     public static KeyPreview Build(string? title, IconSpec? icon, KeyStyle? style, int width, int height)
     {

@@ -60,9 +60,10 @@ public sealed class IssueIndex
         if (parts[0] == "variables") return "Variables" + (parts.Length > 1 ? $" · {parts[1]}" : "");
         if (parts[0] == "activateWhen") return "Perfil · apps que lo activan";
         var location = PointerLocation.Parse(pointer);
+        var state = location.StateIndex is { } position ? $" · Estado {position + 1}" : "";
         if (location.IsCommon && location.Control is { } common)
         {
-            return "Común a todas las páginas · " + common.Label
+            return "Común a todas las páginas · " + common.Label + state
                 + (location.Slot is { } commonSlot ? " · " + ControlRef.SlotLabel(commonSlot) : "");
         }
 
@@ -71,7 +72,7 @@ public sealed class IssueIndex
             ? profile.Pages[page].Name ?? profile.Pages[page].Id
             : $"{page + 1}";
         var text = $"Página \"{pageName}\"";
-        if (location.Control is { } control) text += " · " + control.Label;
+        if (location.Control is { } control) text += " · " + control.Label + state;
         if (location.Slot is { } slot) text += " · " + ControlRef.SlotLabel(slot);
         return text;
     }

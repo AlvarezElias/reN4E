@@ -1,0 +1,119 @@
+@{
+    var index = Ctx.State.StateIndex;
+    var selected = States is not null && index >= 0 && index < States.Count;
+}
+
+@if (States is null)
+{
+    <button type="button" class="btn small" @onclick="() => Save([new(), new()], 0)">Cambiar al tocar</button>
+}
+else
+{
+    <fieldset class="field">
+        <legend>Cambiar al tocar</legend>
+        <p class="help">Cada pulsación ejecuta la acción visible y pasa al siguiente estado. Aquí solo cambias la vista previa.</p>
+        <div class="panel-foot">
+            <button type="button" class="btn small @(!selected ? "primary" : "")" aria-pressed="@(!selected ? "true" : "false")"
+                    @onclick="() => Select(-1)">Base</button>
+            @for (var i = 0; i < States.Count; i++)
+            {
+                var n = i;
+                <button type="button" class="btn small @(index == n ? "primary" : "")" aria-pressed="@(index == n ? "true" : "false")"
+                        @onclick="() => Select(n)">Estado @(n + 1)</button>
+            }
+            <button type="button" class="btn small" @onclick="() => Save([.. States, new()], States.Count)">+ Añadir estado</button>
+        </div>
+        @if (selected)
+        {
+            <div class="panel-foot">
+                <button type="button" class="btn small" disabled="@(index == 0)" @onclick="() => Move(index, -1)">Mover antes</button>
+                <button type="button" class="btn small" disabled="@(index == States.Count - 1)" @onclick="() => Move(index, 1)">Mover después</button>
+                <button type="button" class="btn small" @onclick="() => Duplicate(index)">Duplicar estado</button>
+                <button type="button" class="btn small danger" disabled="@(States.Count <= 2)" @onclick="() => Remove(index)">Quitar estado</button>
+            </div>
+            <p class="help">Los campos sin definir usan la base. Los giros y las pulsaciones largas se editan en Base.</p>
+        }
+        @if (confirm)
+        {
+            <p>Se conservará la base y se quitarán los @States.Count estados.</p>
+            <button type="button" class="btn small danger" @onclick="() => Save(null, -1)">Quitar todos los estados</button>
+            <button type="button" class="btn small" @onclick="() => confirm = false">Cancelar</button>
+        }
+        else
+        {
+            <button type="button" class="link" @onclick="() => confirm = true">Volver a un solo aspecto</button>
+        }
+    </fieldset>
+    @if (selected)
+    {
+        var state = States[index];
+        var prefix = $"{Path}/states/{index}";
+        var pointer = ActionPointer.Of(Owner, Control, "onPress") with { StateIndex = index };
+        <div @key="prefix">
+            <TextField Label="Título del estado" Value="@state.Title" Path="@(prefix + "/title")" Placeholder="@(BaseTitle ?? "Sin título")"
+                       ValueChanged="@(v => Change(index, s => s with { Title = ProfileOps.NullIfEmpty(v) }, prefix + "/title"))" />
+            <StyleEditor Style="@(state.Style ?? BaseStyle)" Path="@(prefix + "/style")"
+                         StyleChanged="@(c => Change(index, s => s with { Style = c.Style }, prefix + "/style/" + c.Field))" />
+            @if (state.Style is not null && BaseStyle is not null)
+            {
+                <button type="button" class="link" @onclick="() => Change(index, s => s with { Style = null })">Usar el aspecto base</button>
+            }
+            <IconEditor Icon="@state.Icon" InheritedIcon="BaseIcon" Path="@(prefix + "/icon")" Name="@($"{Control.Label}, estado {index + 1}")"
+                        IconChanged="i => Change(index, s => s with { Icon = i })" />
+            <ActionSlot Pointer="pointer" Label="@($"Al presionar en el estado {index + 1}")" OnReview="OnReview" />
+        </div>
+    }
+}
+
+@code {
+    [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
+    [Parameter] public ControlRef Control { get; set; }
+    [Parameter] public int Owner { get; set; }
+    [Parameter] public string? BaseTitle { get; set; }
+    [Parameter] public KeyStyle? BaseStyle { get; set; }
+    [Parameter] public IconSpec? BaseIcon { get; set; }
+    [Parameter] public string Path { get; set; } = "";
+    [Parameter] public IReadOnlyList<ControlState>? States { get; set; }
+    [Parameter] public EventCallback<string> OnReview { get; set; }
+    private bool confirm;
+
+    private void Select(int index)
+    {
+        confirm = false;
+        Ctx.State.PreviewState(index);
+    }
+
+    private void Save(List<ControlState>? states, int index)
+    {
+        Ctx.Edit(p => ProfileOps.SetStates(p, Owner, Control, states));
+        Select(index);
+    }
+
+    private void Change(int index, Func<ControlState, ControlState> change, string? field = null)
+    {
+        var copy = States!.ToArray();
+        copy[index] = change(copy[index]);
+        Ctx.Edit(p => ProfileOps.SetStates(p, Owner, Control, copy), field);
+    }
+
+    private void Move(int index, int delta)
+    {
+        var copy = States!.ToList();
+        (copy[index], copy[index + delta]) = (copy[index + delta], copy[index]);
+        Save(copy, index + delta);
+    }
+
+    private void Duplicate(int index)
+    {
+        var copy = States!.ToList();
+        copy.Insert(index + 1, copy[index]);
+        Save(copy, index + 1);
+    }
+
+    private void Remove(int index)
+    {
+        var copy = States!.ToList();
+        copy.RemoveAt(index);
+        Save(copy, Math.Min(index, copy.Count - 1));
+    }
+}

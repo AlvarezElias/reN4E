@@ -90,6 +90,19 @@ Salir con cambios sin guardar pide confirmación, y el navegador avisa si cierra
 
 **Deshacer y rehacer.** Hasta 100 pasos. Escribir seguido en el mismo campo cuenta como un solo paso (se agrupa si pasan menos de 1,5 s entre una tecla y otra). Ctrl/Cmd+Z deshace y Ctrl/Cmd+Mayús+Z o Ctrl/Cmd+Y rehace; dentro de un campo de texto esos atajos los maneja el navegador.
 
+### Cambiar al tocar
+
+1. Elige una tecla o una perilla y pulsa **Cambiar al tocar**. Aparecen **Base**, **Estado 1** y **Estado 2**.
+2. En **Base** configura lo que comparten los estados. Por ejemplo, elige la acción multimedia de reproducir o pausar.
+3. En **Estado 1** escribe «Reproducir» y en **Estado 2** escribe «Pausa». Puedes elegir una imagen o un GIF diferente en cada uno. La réplica muestra el estado que estás editando. Cambiar de pestaña no ejecuta acciones.
+4. Guarda. La primera pulsación ejecuta la acción del estado 1 y muestra el 2. La siguiente ejecuta la del 2 y vuelve al 1. Puedes añadir, duplicar, mover y quitar estados. Para eliminarlos todos usa **Volver a un solo aspecto** y confirma. Se conserva la base.
+
+Los campos omitidos toman el valor base. El aspecto se hereda como un bloque. Si quieres personalizar una acción, elígela en el estado correspondiente. Si la base y el estado carecen de acción, la pulsación solo cambia la imagen o el título.
+
+El ciclo cuenta pulsaciones aceptadas, incluso si después la acción falla o requiere aprobación. Una segunda pulsación ignorada porque la anterior sigue en curso conserva el estado. La reproducción iniciada desde otra app puede dejar el ejemplo desincronizado. Al recargar el perfil se vuelve al primer estado.
+
+La pulsación larga con acción propia, los giros y las zonas con acción propia conservan el estado. Una zona sin acción propia avanza la perilla de abajo. Una perilla común mantiene su posición al cambiar de página.
+
 ### GIF en teclas y zonas
 
 Elige una tecla o la perilla que está debajo de la zona y sube un GIF como imagen. Guarda el perfil. El límite por imagen admite de 1 a 30 cuadros por segundo y por defecto es 15. Los clips muy cortos pueden reproducirse más despacio para respetar ese límite.

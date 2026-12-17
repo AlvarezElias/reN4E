@@ -28,6 +28,8 @@ public static class Pointers
 /// </summary>
 public sealed record ActionPointer(int PageIndex, ControlRef Control, string Slot, IReadOnlyList<int> Steps)
 {
+    public int? StateIndex { get; init; }
+
     public const int CommonIndex = -1;
 
     public bool IsCommon => PageIndex == CommonIndex;
@@ -51,6 +53,11 @@ public sealed record ActionPointer(int PageIndex, ControlRef Control, string Slo
     {
         var segments = IsCommon ? [] : new List<string> { "pages", PageIndex.ToString(CultureInfo.InvariantCulture) };
         segments.AddRange(Control.Path.Split('/'));
+        if (StateIndex is { } index)
+        {
+            segments.Add("states");
+            segments.Add(index.ToString(CultureInfo.InvariantCulture));
+        }
         segments.Add(Slot);
         foreach (var step in Steps)
         {
@@ -99,6 +106,14 @@ public sealed record ActionPointer(int PageIndex, ControlRef Control, string Slo
 
         if (!ControlRef.TryParse(controlPath, out var control) || next >= parts.Length) return false;
         if (page == CommonIndex && control.Kind == ControlKind.Key) return false;
+        int? state = null;
+        if (parts[next] == "states")
+        {
+            if (control.Kind is not (ControlKind.Key or ControlKind.Knob) || next + 2 >= parts.Length
+                || !TryIndex(parts[next + 1], out var index) || parts[next + 2] != "onPress") return false;
+            state = index;
+            next += 2;
+        }
         var slot = parts[next++];
         if (!control.Slots.Any(s => s.Name == slot)) return false;
 
@@ -110,7 +125,7 @@ public sealed record ActionPointer(int PageIndex, ControlRef Control, string Slo
             next += 2;
         }
 
-        result = new ActionPointer(page, control, slot, steps);
+        result = new ActionPointer(page, control, slot, steps) { StateIndex = state };
         return true;
     }
 
@@ -120,7 +135,7 @@ public sealed record ActionPointer(int PageIndex, ControlRef Control, string Slo
 
 /// <summary>The part of a profile an issue or pointer refers to, as far as the editor can show it.</summary>
 /// <param name="IsCommon">The pointer is to a control shared by every page, so there is no page.</param>
-public sealed record PointerLocation(int? PageIndex, ControlRef? Control, string? Slot, bool IsCommon = false)
+public sealed record PointerLocation(int? PageIndex, ControlRef? Control, string? Slot, bool IsCommon = false, int? StateIndex = null)
 {
     public static PointerLocation Parse(string? pointer)
     {
@@ -167,7 +182,14 @@ public sealed record PointerLocation(int? PageIndex, ControlRef? Control, string
         }
 
         if (control is null) return new(page, null, null, common);
+        int? state = null;
+        if (next + 1 < parts.Length && parts[next] == "states"
+            && int.TryParse(parts[next + 1], NumberStyles.None, CultureInfo.InvariantCulture, out var position))
+        {
+            state = position;
+            next += 2;
+        }
         var slot = next < parts.Length && control.Value.Slots.Any(s => s.Name == parts[next]) ? parts[next] : null;
-        return new(page, control, slot, common);
+        return new(page, control, slot, common, state);
     }
 }

@@ -209,4 +209,26 @@ public class ProfileOpsTests
         Assert.Equal(
             ActionTypes.Known.Keys.Order(StringComparer.Ordinal),
             ActionKinds.All.Select(k => k.Type).Order(StringComparer.Ordinal));
+
+    [Theory]
+    [InlineData("/pages/0/keys/1,1/states/1/onPress")]
+    [InlineData("/knobs/2/states/1/onPress")]
+    public void State_actions_round_trip_including_sequences_and_undo(string path)
+    {
+        Assert.True(ActionPointer.TryParse(path, out var pointer));
+        Assert.Equal(path, pointer.ToString());
+        var profile = ProfileOps.SetStates(Samples.Small(), pointer.PageIndex, pointer.Control, [new(), new()]);
+        var session = new EditorState(profile, null);
+        var action = new SequenceAction { Steps = [new MediaAction { Command = "next" }] };
+        Assert.True(session.Apply(p => ProfileOps.SetAction(p, pointer, action)));
+        Assert.True(ActionPointer.TryParse(path + "/steps/0", out var step));
+        Assert.IsType<MediaAction>(ProfileOps.GetAction(session.Profile, step));
+        Assert.True(session.Reveal(path));
+        Assert.Equal(1, session.StateIndex);
+        Assert.Contains("Estado 2", IssueIndex.Describe(session.Profile, path));
+        Assert.True(session.Undo());
+        Assert.Null(ProfileOps.GetAction(session.Profile, pointer));
+        Assert.True(session.Redo());
+        Assert.IsType<SequenceAction>(ProfileOps.GetAction(session.Profile, pointer));
+    }
 }

@@ -12,6 +12,7 @@
         @foreach (var control in ControlRef.AllKeys())
         {
             var spec = page?.Keys?.GetValueOrDefault(control.Id);
+            if (spec?.States is { } states) spec = State.Preview(control, states).Apply(spec);
             var preview = KeyPreview.ForKey(spec);
             var path = IssueIndex.ControlPointer(pageIndex, control);
             var errors = State.Issues.HasErrorsWithin(path);
@@ -43,7 +44,9 @@
         {
             var control = ControlRef.Zone(n);
             var knob = EffectiveControls.Knob(profile, pageIndex, n.ToString());
-            var preview = KeyPreview.ForZone(knob);
+            var state = State.Preview(ControlRef.Knob(n), knob?.States);
+            if (knob?.States is not null) knob = state.Apply(knob);
+            var preview = KeyPreview.ForZone(knob, state.Style);
             var errors = HasErrors(control);
             var pending = IsPending(control);
             var common = EffectiveControls.IsCommon(profile, pageIndex, control) || EffectiveControls.IsCommon(profile, pageIndex, ControlRef.Knob(n));

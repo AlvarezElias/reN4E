@@ -11,6 +11,9 @@
         ? EffectiveControls.Knob(profile, pageIndex, control.Id)
         : null;
     var live = Ctx.IsLit(control);
+    var states = key?.States ?? knob?.States;
+    var editingState = control.Kind is ControlKind.Key or ControlKind.Knob && states is not null
+        && Ctx.State.StateIndex >= 0 && Ctx.State.StateIndex < states.Count;
 }
 
 <div class="control-panel" aria-label="@($"Edición de {control.Label.ToLowerInvariant()}")">
@@ -64,8 +67,17 @@
         </div>
     }
 
+    @if (control.Kind is ControlKind.Key or ControlKind.Knob)
+    {
+        <StateEditor Control="control" Owner="owner" States="states" BaseTitle="@(key?.Title ?? knob?.Title)" BaseStyle="key?.Style" BaseIcon="@(key?.Icon ?? knob?.Icon)"
+                     Path="@basePath" OnReview="OnReviewApproval" @key="basePath" />
+    }
+
     @switch (control.Kind)
     {
+        case ControlKind.Key when editingState:
+        case ControlKind.Knob when editingState:
+            break;
         case ControlKind.Key:
             <TextField Label="Título" Value="@key?.Title" Path="@(basePath + "/title")" Placeholder="Texto que se ve en la tecla"
                        Help="Usa una línea nueva para partirlo en dos."

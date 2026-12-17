@@ -174,6 +174,21 @@ public sealed class EditorState
 
     // ---- selection and clipboard ----
 
+    // -1 shows the base fields. Other controls preview their initial position.
+    public int StateIndex { get; private set; } = -1;
+
+    public void PreviewState(int index)
+    {
+        StateIndex = index;
+        Changed?.Invoke();
+    }
+
+    public ControlState Preview(ControlRef control, IReadOnlyList<ControlState>? states)
+    {
+        var index = Selected == control ? StateIndex : 0;
+        return states is not null && index >= 0 && index < states.Count ? states[index] : default;
+    }
+
     public void SelectPage(int index)
     {
         if (index < 0 || index >= Profile.Pages.Count || index == PageIndex) return;
@@ -185,6 +200,7 @@ public sealed class EditorState
     public void Select(ControlRef? control)
     {
         if (Selected == control) return;
+        StateIndex = 0;
         Selected = control;
         Changed?.Invoke();
     }
@@ -193,6 +209,7 @@ public sealed class EditorState
     public bool Reveal(string pointer)
     {
         var location = PointerLocation.Parse(pointer);
+        StateIndex = location.StateIndex ?? -1;
         if (location is { IsCommon: true, Control: { } common })
         {
             // Shared controls show on every page: stay on the current one.

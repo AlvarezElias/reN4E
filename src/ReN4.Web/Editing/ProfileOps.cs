@@ -14,7 +14,7 @@ public static class ProfileOps
     public static ProfileAction? GetAction(Profile profile, ActionPointer pointer)
     {
         if (Owner(profile, pointer.PageIndex) is not { } owner) return null;
-        var action = ReadSlot(owner, pointer.Control, pointer.Slot);
+        var action = ReadSlot(owner, pointer);
         foreach (var step in pointer.Steps)
         {
             if (action is not SequenceAction { Steps: { } steps } || step < 0 || step >= steps.Count) return null;
@@ -28,9 +28,17 @@ public static class ProfileOps
     public static Profile SetAction(Profile profile, ActionPointer pointer, ProfileAction? action)
     {
         if (Owner(profile, pointer.PageIndex) is not { } page) return profile;
-        var root = ReadSlot(page, pointer.Control, pointer.Slot);
+        var root = ReadSlot(page, pointer);
         var replaced = pointer.IsRoot ? action : ReplaceStep(root, pointer.Steps, 0, action);
         if (ReferenceEquals(replaced, root)) return profile;
+        if (pointer.StateIndex is { } index)
+        {
+            var states = States(page, pointer.Control);
+            if (states is null || index < 0 || index >= states.Count) return profile;
+            var copy = states.ToArray();
+            copy[index] = copy[index] with { OnPress = replaced };
+            return SetStates(profile, pointer.PageIndex, pointer.Control, copy);
+        }
         var updated = UpdatePage(profile, pointer.PageIndex, p => WriteSlot(p, pointer.Control, pointer.Slot, replaced));
         return pointer.Control.Kind switch
         {
@@ -91,6 +99,25 @@ public static class ProfileOps
         if (steps.Count == before.Count && steps.Zip(before).All(pair => ReferenceEquals(pair.First, pair.Second))) return profile;
         return SetAction(profile, pointer, sequence with { Steps = steps });
     }
+
+    private static IReadOnlyList<ControlState>? States(Page page, ControlRef control) => control.Kind switch
+    {
+        ControlKind.Key => page.Keys?.GetValueOrDefault(control.Id)?.States,
+        ControlKind.Knob => page.Knobs?.GetValueOrDefault(control.Id)?.States,
+        _ => null,
+    };
+
+    public static Profile SetStates(Profile profile, int owner, ControlRef control, IReadOnlyList<ControlState>? states) =>
+        control.Kind switch
+        {
+            ControlKind.Key => UpdateKey(profile, owner, control.Id, k => k with { States = states }),
+            ControlKind.Knob => UpdateKnob(profile, owner, control.Id, k => k with { States = states }),
+            _ => profile,
+        };
+
+    private static ProfileAction? ReadSlot(Page page, ActionPointer pointer) =>
+        pointer.StateIndex is { } index ? States(page, pointer.Control)?.ElementAtOrDefault(index).OnPress
+            : ReadSlot(page, pointer.Control, pointer.Slot);
 
     private static ProfileAction? ReadSlot(Page page, ControlRef control, string slot) => control.Kind switch
     {
@@ -338,10 +365,10 @@ public static class ProfileOps
     }
 
     public static bool KeyIsEmpty(KeySpec k) =>
-        k.Title is null && k.Icon is null && k.Style is null && k.OnPress is null && k.OnRelease is null && k.OnLongPress is null;
+        k.States is null && k.Title is null && k.Icon is null && k.Style is null && k.OnPress is null && k.OnRelease is null && k.OnLongPress is null;
 
     public static bool KnobIsEmpty(KnobSpec k) =>
-        k.Title is null && k.Icon is null && k.OnPress is null && k.OnRotateLeft is null && k.OnRotateRight is null;
+        k.States is null && k.Title is null && k.Icon is null && k.OnPress is null && k.OnRotateLeft is null && k.OnRotateRight is null;
 
     private static bool StripIsEmpty(StripSpec s) =>
         s.Zones is null && s.OnSwipeLeft is null && s.OnSwipeRight is null;
