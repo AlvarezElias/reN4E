@@ -240,6 +240,7 @@ pre.raw { background: var(--surface-2); padding: .75rem; border-radius: var(--ra
   position: absolute; left: 4px; bottom: 3px; font-size: .62rem; color: #fff; background: rgb(0 0 0 / 60%);
   padding: 0 .3rem; border-radius: 4px; pointer-events: none;
 }
+.zone .tile-common { top: 3px; left: 26px; bottom: auto; }
 .knob .tile-common { left: 50%; bottom: -10px; transform: translateX(-50%); }
 .scope .panel-foot { margin: .25rem 0 .5rem; }
 .tile-badges { position: absolute; top: 3px; right: 3px; display: flex; gap: 3px; pointer-events: none; }

@@ -40,6 +40,8 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T27c | [Estados importados desde StreamDock](docs/formato-streamdock.md#estados-de-teclas-y-perillas) | Codex | T27b, T23 | integrada, pendiente contrastar variantes reales |
 | T28a | [Buscar GIF locales y adaptarlos al panel](docs/editor.md#gif-en-teclas-y-zonas) | Codex | T18, T26 | integrada, pendiente probar en el N4E |
 | T28b | [Iconos animados de Iconify](docs/editor.md) | Codex | T26, T28a | integrada, pendiente probar en el N4E |
+| T30 | Biblioteca de plantillas en el editor | — | T07, T31 | pendiente |
+| T31 | [Escritorio, ventanas y micrófono](docs/escritorio.md) | Codex | T14, T17, T27b | integrada, pendiente prueba en el N4E |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -143,6 +145,8 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 | 2026-12-17 | T27c integrada para formatos reconocibles. Compilación sin advertencias. Pasan 2 106 pruebas y se omiten 12 manuales. En Chrome offline se verificaron un perfil ficticio con dos atajos pendientes y el [ejemplo de estados](examples/profiles/estados/profile.json) desde Pegar JSON. Queda contrastar las variantes con exportaciones reales y probar el N4E. |
 | 2026-12-18 | T28a integrada. Compilación sin advertencias. Pasan 2 113 pruebas y se omiten 12 manuales. En Chrome sin conexión se verificó la búsqueda sin tildes, la copia de un GIF de un pack temporal, su reutilización en una zona y el guardado del perfil. |
 | 2026-12-18 | GIPHY en línea y T28b integradas. Compilación sin advertencias. Pasan 2 123 pruebas y se omiten 12 manuales. Chrome guardó una referencia de GIPHY con respuestas simuladas y WebP animados de Iconify real para «anillo» y «casa». Pendiente probar la clave en el Llavero y la reproducción en el N4E. |
+| 2026-12-18 | GIPHY con clave beta en usuario temporal. Alta y borrado de la clave en el Llavero, 24 resultados y vista previa real en Chrome. Queda probar la reproducción en el panel. |
+| 2026-12-18 | T31 integrada. Importación del paquete y tres páginas verificadas en Chrome. Pasan 2 133 pruebas y se omiten 12 manuales. El micrófono predeterminado admite silencio según la consulta de capacidades. No se modificó el audio. |
 | 2026-12-17 | [Evaluación de un segundo editor en SwiftUI](docs/editor-swiftui.md). Propuesta sin iniciar, con host C# compartido. |
 
 ---
@@ -942,6 +946,7 @@ Salen de la prueba con el equipo. La idea es ir sumándolas de a una; cada una s
     - **Tenor (Google):** [sin acceso para clientes nuevos desde enero de 2026](https://developers.google.com/tenor/guides/quickstart?hl=es).
     - **Wikimedia Commons:** abierta y sin clave, pero pocos GIF útiles.
   - Encaja con T25: "ponele un GIF de fuego a la tecla de deploy".
+- **T30 · Biblioteca de plantillas (próxima tarea).** Incorporar al editor una galería local con vista previa de las páginas, las teclas y las perillas. Empezar con [Escritorio](examples/escritorio.ren4). Ofrecer una copia editable con nombre propio, detectar apps que necesiten ajustes y mostrar las acciones pendientes de aprobación. Permitir guardar y reutilizar una plantilla propia sin incluir aprobaciones, claves ni historial.
 - **T29 · Lo que suena ahora, en una tecla o en la franja (para analizar).** Un tipo de tecla o de zona que muestra el título, el artista, la carátula y el avance de lo que se reproduce, y un uso como estado de T27. Música y Spotify salen por AppleScript (público). Para cualquier otra app, como YouTube en el navegador, solo hay una vía no pública (ver [docs/macos-integracion.md](docs/macos-integracion.md) §3.10): queda desactivada hasta que el usuario lea un aviso y lo acepte, y si no acepta, no se instala ni se ejecuta nada. Abre la puerta a otras teclas de información, como hora, CPU o temperatura.
 
 Orden propuesto: T23 y T24 (paridad con StreamDock, pedido del 2026-12-14) → cerrar T10 (hecho el 2026-12-16) → T13 y T14 (arreglos chicos que se notan en el uso diario) → T15 y T16 → T17 → T20 → T18 → T19 → T22. T18 → T27 → T28 (estados y GIF, pedido del 2026-12-16), T29 para analizar. T25: el usuario decide dónde entra; el diseño de T25 puede hacerse en paralelo. T21 cuando haya tiempo para investigar. T09 (empaquetado) puede ir antes o después: lo decide el usuario.

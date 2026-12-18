@@ -10,6 +10,10 @@ reN4 es software libre para el **MiraBox N4E** en macOS. Permite configurar la b
 
 > Estado: **en construcción, pero ya se usa**. Con `ren4 run` el equipo funciona y el editor web permite crear, importar y probar perfiles. Falta el empaquetado como app instalable (ver [Instalación](#instalación)) y la verificación completa con el usuario ([TAREAS.md](TAREAS.md), T09 y T10).
 
+## Plantilla de escritorio
+
+[Importa Escritorio](examples/escritorio.ren4) para empezar con tres páginas, nueve teclas y controles comunes de volumen, brillo y navegación. La [guía de la plantilla](docs/escritorio.md) explica los permisos y cómo adaptar las aplicaciones.
+
 ## Cómo funciona
 
 `ren4` es un programa local que hace dos cosas a la vez:

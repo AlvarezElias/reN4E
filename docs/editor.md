@@ -30,6 +30,8 @@ Una tarjeta por perfil, con insignias: **Activo en el equipo**, errores, avisos 
 
 ### Importar
 
+Puedes empezar con la [plantilla Escritorio](escritorio.md). Al abrir una app, activa **Recorrer ventanas** para ir pasando de una a otra cuando la app ya está al frente. Esta opción requiere Accesibilidad y es excluyente con **Alternar visibilidad**.
+
 Un diálogo con dos pestañas.
 
 - **Archivo .ren4**: se elige un paquete exportado desde reN4 (hasta 64 MB). Si el id ya existe, el perfil entra con otro (`id-2`), nunca reemplaza.
@@ -116,6 +118,7 @@ Elige una tecla o una perilla y pulsa **Según el sistema**. Si ya tiene dos est
 | Fuente | Primer aspecto | Segundo aspecto |
 | --- | --- | --- |
 | Silencio del Mac | Con sonido | En silencio |
+| Micrófono del Mac | Micrófono activo | Micrófono silenciado |
 | App al frente | Fuera de foco | Al frente |
 | App abierta | Cerrada | Abierta, aunque esté oculta |
 | Reproducción en Música o Spotify | En pausa o cerrada | Reproduciendo |
@@ -128,7 +131,7 @@ Los botones del editor previsualizan cada aspecto. En el equipo, una pulsación 
 
 ### GIF de GIPHY
 
-En **Imagen → Buscar GIF… → GIPHY**, pega una [clave de API](https://developers.giphy.com/dashboard/) y pulsa **Guardar y activar**. Se guarda en el Llavero de macOS para el usuario actual de reN4. Escribe una búsqueda, pulsa **Buscar**, elige el GIF y guarda el perfil. **Desactivar y borrar clave** detiene la reproducción en línea y elimina la clave.
+En **Imagen → Buscar GIF… → GIPHY**, pega una [clave de API](https://developers.giphy.com/dashboard/) o usa **Elegir archivo .key…** con un archivo de texto que contenga solo la clave. Pulsa **Guardar y activar**. Se guarda en el Llavero de macOS para el usuario actual de reN4. Escribe una búsqueda, pulsa **Buscar**, elige el GIF y guarda el perfil. **Desactivar y borrar clave** detiene la reproducción en línea y elimina la clave.
 
 GIPHY recibe las búsquedas, las consultas de los GIF visibles y las solicitudes de miniaturas. Los resultados se muestran por separado. El perfil guarda solo `icon.giphyId`. Los cuadros se preparan en memoria mientras se muestra el control. Si no hay acceso, la botonera avisa y las acciones siguen funcionando. Cambia de página y vuelve para reintentar. En otro Mac o usuario hay que activar el servicio y elegir el GIF para autorizarlo. Para usar la botonera sin conexión, elige un archivo local.
 
