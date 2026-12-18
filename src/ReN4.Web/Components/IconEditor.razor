@@ -23,6 +23,7 @@
                 <InputFile OnChange="Upload" accept="@IconNaming.Accept" aria-label="@($"Elegir una imagen para {Name ?? "el control"}")" />
             </label>
             <button type="button" class="btn small" @onclick="() => _picker = true">Buscar iconos…</button>
+            <button type="button" class="btn small" @onclick="() => _gifs = true">Buscar GIF…</button>
             @if (Icon is null && InheritedIcon is not null)
             {
                 <small class="help">Usa la imagen base.</small>
@@ -55,12 +56,18 @@
                      ValueChanged="@(v => Change(Icon with { Fit = v == "contain" ? null : v }, "fit"))" />
         @if (IconNaming.IsAnimatable(Icon.File))
         {
+            <p class="help">El equipo adapta la animación a @(Path.Contains("/knobs/") ? "la zona de 176 × 112" : "la tecla de 112 × 112") píxeles. Si es muy larga, reduce cuadros. El archivo original se conserva.</p>
             <NumberField Label="Cuadros por segundo (máximo)" Value="@Icon.MaxFps" Path="@(Path + "/maxFps")" Min="1" Max="30"
                          Placeholder="15" Help="De 1 a 30, con 15 por defecto. Las teclas y las zonas comparten 60 actualizaciones por segundo."
                          ValueChanged="@(v => Change(Icon with { MaxFps = v }, "maxFps"))" />
         }
     }
 </fieldset>
+
+@if (_gifs)
+{
+    <GifPicker OnClose="() => _gifs = false" OnReuse="Reuse" OnPicked="PickedFromPack" />
+}
 
 @if (_picker)
 {
@@ -70,6 +77,14 @@
 @code {
     private bool _busy;
     private bool _picker;
+    private bool _gifs;
+
+    private async Task Reuse(string file)
+    {
+        _gifs = false;
+        _error = null;
+        await IconChanged.InvokeAsync((Icon ?? new IconSpec()) with { File = file });
+    }
     private string? _error;
 
     [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
@@ -99,6 +114,7 @@
             _busy = false;
             // Closed even on failure: the error shows in the editor, where the dialog would hide it.
             _picker = false;
+            _gifs = false;
         }
     }
 

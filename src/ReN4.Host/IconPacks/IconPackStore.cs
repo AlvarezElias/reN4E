@@ -5,6 +5,10 @@ public sealed record InstalledPack(
 
 public sealed record PackProblem(string Id, string Message);
 
+public sealed record GifEntry(string PackId, string PackName, string Path, string Name);
+
+public sealed record GifPage(int Total, IReadOnlyList<GifEntry> Items);
+
 public sealed record IconPage(int Total, int Offset, IReadOnlyList<PackIcon> Icons);
 
 /// <summary>Reads the packs installed for one user (<c>users/&lt;id&gt;/iconpacks</c>).</summary>
@@ -43,6 +47,32 @@ public sealed class IconPackStore(string packsDirectory)
         }
 
         return (packs.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList(), problems);
+    }
+
+    /// <summary>Search all installed packs without opening image files or collecting unbounded results.</summary>
+    public GifPage SearchGifs(string query, int offset, int limit, CancellationToken ct)
+    {
+        var items = new List<GifEntry>();
+        if (!Directory.Exists(packsDirectory)) return new GifPage(0, items);
+        var words = IconPackFormat.Normalize(query).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var count = 0;
+        foreach (var directory in Directory.EnumerateDirectories(packsDirectory).Order(StringComparer.Ordinal))
+        {
+            ct.ThrowIfCancellationRequested();
+            var id = Path.GetFileName(directory);
+            if (!IconPackFormat.IsValidId(id) || new DirectoryInfo(directory).LinkTarget is not null) continue;
+            var contents = IconPackFormat.Read(directory);
+            if (contents.Manifest is not { } manifest || contents.Error is not null) continue;
+            foreach (var icon in contents.Icons)
+            {
+                if (!icon.Path.EndsWith(".gif", StringComparison.OrdinalIgnoreCase)) continue;
+                var text = IconPackFormat.Normalize($"{manifest.Name} {icon.Name} {icon.Path} {string.Join(' ', icon.Tags)}");
+                if (!words.All(word => text.Contains(word, StringComparison.Ordinal))) continue;
+                if (count++ < offset || items.Count >= limit) continue;
+                items.Add(new GifEntry(id, manifest.Name, manifest.ImagesDirectory + "/" + icon.Path, icon.Name));
+            }
+        }
+        return new GifPage(count, items);
     }
 
     public bool Exists(string id) => IconPackFormat.IsValidId(id) && Directory.Exists(PackRoot(id));

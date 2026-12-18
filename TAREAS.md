@@ -38,6 +38,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T27a | [Teclas y perillas que cambian al tocar](docs/editor.md#cambiar-al-tocar) | Codex | T14, T18 | integrada, falta prueba física |
 | T27b | [Estados según el sistema](docs/editor.md#según-el-sistema) | Codex | T27a | integrada, falta prueba física |
 | T27c | [Estados importados desde StreamDock](docs/formato-streamdock.md#estados-de-teclas-y-perillas) | Codex | T27b, T23 | integrada, pendiente contrastar variantes reales |
+| T28a | [Buscar GIF locales y adaptarlos al panel](docs/editor.md#gif-en-teclas-y-zonas) | Codex | T18, T26 | integrada, pendiente probar en el N4E |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -139,6 +140,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 | 2026-12-17 | T27a integrada. Compilación sin advertencias. Pasan 2 075 pruebas y se omiten 12 manuales. En Chrome offline se verificaron la réplica, las perillas comunes, edición y recarga, y que un atajo importado en el segundo estado siga pendiente al moverlo y guardar. Pendiente confirmar en el N4E la pulsación, la zona y los GIF. |
 | 2026-12-17 | T27b integrada. Silencio, app al frente, app abierta y reproducción en Música o Spotify. Compilación sin advertencias, 2 091 pruebas pasan y 12 manuales omitidas. Chrome con lista simulada y perfiles temporales. Pendiente probar con el N4E, las apps reales y los permisos de Automatización de cada reproductor. |
 | 2026-12-17 | T27c integrada para formatos reconocibles. Compilación sin advertencias. Pasan 2 106 pruebas y se omiten 12 manuales. En Chrome offline se verificaron un perfil ficticio con dos atajos pendientes y el [ejemplo de estados](examples/profiles/estados/profile.json) desde Pegar JSON. Queda contrastar las variantes con exportaciones reales y probar el N4E. |
+| 2026-12-18 | T28a integrada. Compilación sin advertencias. Pasan 2 113 pruebas y se omiten 12 manuales. En Chrome sin conexión se verificó la búsqueda sin tildes, la copia de un GIF de un pack temporal, su reutilización en una zona y el guardado del perfil. |
 | 2026-12-17 | [Evaluación de un segundo editor en SwiftUI](docs/editor-swiftui.md). Propuesta sin iniciar, con host C# compartido. |
 
 ---
@@ -930,11 +932,11 @@ Salen de la prueba con el equipo. La idea es ir sumándolas de a una; cada una s
   - **T27a integrada.** Cambiar al tocar, aspecto y acción por estado, con herencia de la base.
   - **T27b integrada.** Según el sistema. Silencio, app al frente, app abierta y reproducción en Música o Spotify. Para otras apps, T29.
   - **T27c integrada.** Alternancia local, silencio y acciones por estado en formatos compatibles. Si falta información o el complemento controla el cambio, se conserva el aspecto visible y se avisa. [Formatos y límites](docs/formato-streamdock.md#estados-de-teclas-y-perillas).
-- **T28 · GIF: buscar, cargar y adaptar a la tecla (pedido del usuario, 2026-12-16).** Los GIF por tecla ya funcionan (render, editor y `GifScheduler` con tope de cuadros por segundo); T18 tiene que confirmarlos en el equipo antes.
-  - **Conversor automático:** todo GIF que entre, por búsqueda o cargado desde un archivo, se adapta solo a la tecla (112×112) o a la zona (176×112): recorte o ajuste, reducción de cuadros y de cuadros por segundo, y tope de tamaño. Aunque se vea peor, siempre entra. Lo mismo para videos cortos si es barato (MP4 a GIF).
+- **T28 · GIF en teclas y zonas (pedido del usuario, 2026-12-16).**
+  - **T28a integrada.** Búsqueda sin conexión en el perfil y todos los packs. El motor adapta el original para cada pantalla y reduce los cuadros. Los clips extremos pueden quedar recortados o estáticos. [Límites y prueba pendiente en el N4E](docs/editor.md#gif-en-teclas-y-zonas). Queda evaluar videos cortos.
   - **Fuentes:**
-    - **GIPHY (el usuario lo quiere):** pide una clave de API (la consigue el usuario; se guarda en el Llavero, nunca en el JSON) y mostrar "Powered by GIPHY". El contenido no tiene licencia abierta y sus términos limitan guardar copias: revisarlos antes de especificar, y avisar en el editor. Es como las pantallas LCD de los coolers, pero en cada tecla.
-    - **Iconify, colecciones animadas** (`svg-spinners`, `line-md`, MIT): sin clave, del mismo estilo que T26. Hay que extender el rasterizador de T26 a `animate` y `animateTransform`.
+    - **GIPHY pendiente.** La [guía oficial](https://developers.giphy.com/docs/api/) prohíbe guardar copias de los archivos obtenidos por la API. El perfil necesita conservarlas para funcionar sin conexión y exportarse. Antes de integrar hay que resolver ese permiso. Se prevén clave en el Llavero y atribución «Powered by GIPHY».
+    - **T28b pendiente.** Evaluar colecciones animadas de Iconify (`svg-spinners`, `line-md`) y compatibilidad del rasterizador con `animate` y `animateTransform`.
     - **Tenor (Google):** verificar si su API sigue abierta a apps nuevas.
     - **Wikimedia Commons:** abierta y sin clave, pero pocos GIF útiles.
   - Encaja con T25: "ponele un GIF de fuego a la tecla de deploy".

@@ -28,6 +28,7 @@ public sealed record IconPackImportResponse(
 // More entries for the host's JSON context; kept in this file so it does not collide with other changes to Dtos.cs.
 [JsonSerializable(typeof(IconPackImportRequest))]
 [JsonSerializable(typeof(IconPackListResponse))]
+[JsonSerializable(typeof(ReN4.Host.IconPacks.GifPage))]
 [JsonSerializable(typeof(IconPageResponse))]
 [JsonSerializable(typeof(IconPackImportResponse))]
 public sealed partial class HostJsonContext;

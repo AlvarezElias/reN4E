@@ -126,7 +126,13 @@ Los botones del editor previsualizan cada aspecto. En el equipo, una pulsación 
 
 ### GIF en teclas y zonas
 
-Elige una tecla o la perilla que está debajo de la zona y sube un GIF como imagen. Guarda el perfil. El límite por imagen admite de 1 a 30 cuadros por segundo y por defecto es 15. Los clips muy cortos pueden reproducirse más despacio para respetar ese límite.
+Elige una tecla o la perilla que está debajo de la zona. Con **Elegir imagen…** puedes cargar un archivo. Con **Buscar GIF…** puedes explorar sin conexión los GIF del perfil y de todos los packs instalados. Prueba con «musica» para encontrar «Música». En los packs también puedes buscar por etiquetas.
+
+Al elegir un GIF del perfil se reutiliza el archivo. Si viene de un pack, se copia al perfil para que siga disponible aunque desinstales el pack. Guarda el perfil después de elegirlo.
+
+El motor conserva el archivo original y adapta cada cuadro a la tecla (112 × 112) o la zona (176 × 112) según el ajuste de imagen elegido. Puedes limitar la reproducción entre 1 y 30 cuadros por segundo. El valor inicial es 15. Los clips muy cortos pueden reproducirse más despacio para respetar ese límite.
+
+Para animaciones largas se seleccionan hasta 300 cuadros distribuidos a lo largo del clip. Si reconstruir los cuadros parciales exige demasiado trabajo, la reproducción puede quedar recortada. Con más de 4096 cuadros de origen se muestra solo el primero. Se mantienen los límites de entrada de 32 MB y 4096 × 4096 píxeles.
 
 Las diez teclas y las cuatro zonas comparten un presupuesto de 60 actualizaciones de animación por segundo. Si coinciden muchos cuadros, el motor da prioridad a las superficies que llevan más tiempo esperando y descarta cuadros atrasados. El dibujo inicial y los indicadores de nivel se cuentan aparte.
 

@@ -71,6 +71,20 @@ internal static class IconPackEndpoints
             await ApiHelpers.WriteJsonAsync(context, StatusCodes.Status200OK, response, HostJsonContext.Default.IconPackListResponse).ConfigureAwait(false);
         });
 
+        app.MapGet("/api/iconpacks/gifs", async (HttpContext context) =>
+        {
+            if (!TryInt(context, "offset", 0, 0, int.MaxValue, out var offset, out var error)
+                || !TryInt(context, "limit", 24, 1, 100, out var limit, out error))
+            {
+                await ApiHelpers.ErrorAsync(context, StatusCodes.Status400BadRequest, error!).ConfigureAwait(false);
+                return;
+            }
+
+            var query = context.Request.Query["q"].ToString();
+            var page = Store().SearchGifs(query[..Math.Min(200, query.Length)], offset, limit, context.RequestAborted);
+            await ApiHelpers.WriteJsonAsync(context, StatusCodes.Status200OK, page, HostJsonContext.Default.GifPage).ConfigureAwait(false);
+        });
+
         app.MapGet("/api/iconpacks/{id}/icons", async (HttpContext context) =>
         {
             var id = ApiHelpers.RouteValue(context, "id")!;

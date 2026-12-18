@@ -78,6 +78,31 @@ public class IconPackTests
         report.GetProperty("omitted").EnumerateArray().Select(o => o.GetProperty("reason").GetString()!);
 
     [Fact]
+    public async Task Gif_search_matches_all_packs_by_name_or_tag_and_paginates_after_filtering()
+    {
+        using var source = new PackSource();
+        foreach (var id in new[] { "verde", "azul" })
+        {
+            var pack = source.Pack(id, ["onda.gif", "onda.png"], """
+                [{"path":"onda.gif","name":"Onda","tags":["música"]},{"path":"onda.png","name":"Onda","tags":["música"]}]
+                """);
+            File.WriteAllBytes(Path.Combine(pack, "icons", "onda.gif"), "GIF89a00000000"u8.ToArray());
+        }
+        await using var host = await TestHost.StartAsync();
+        var client = await host.LoginAsync();
+        await ImportAsync(client, source.Root);
+        var first = await GetAsync(client, "/api/iconpacks/gifs?q=musica%20onda&limit=1");
+        Assert.Equal(2, first.GetProperty("total").GetInt32());
+        var item = Assert.Single(first.GetProperty("items").EnumerateArray());
+        Assert.Equal("icons/onda.gif", item.GetProperty("path").GetString());
+        var next = await GetAsync(client, "/api/iconpacks/gifs?q=musica&offset=1");
+        var other = Assert.Single(next.GetProperty("items").EnumerateArray());
+        Assert.NotEqual(item.GetProperty("packId").GetString(), other.GetProperty("packId").GetString());
+        using var bad = await client.GetAsync("/api/iconpacks/gifs?limit=101");
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+    }
+
+    [Fact]
     public async Task Importa_un_pack_con_icons_json_y_lo_lista()
     {
         using var source = new PackSource();

@@ -18,6 +18,9 @@ public sealed partial class ApiClient
     public Task<ApiResult<IconPackList>> GetIconPacksAsync(CancellationToken ct = default) =>
         GetAsync("/api/iconpacks", WebJsonContext.Default.IconPackList, ct);
 
+    public Task<ApiResult<GifPage>> SearchGifsAsync(string query, int offset, CancellationToken ct) =>
+        GetAsync($"/api/iconpacks/gifs?q={Uri.EscapeDataString(query)}&offset={offset}", WebJsonContext.Default.GifPage, ct);
+
     public Task<ApiResult<IconPage>> GetIconsAsync(string packId, string? query, int offset, int limit = IconPageSize, CancellationToken ct = default) =>
         GetAsync(
             $"/api/iconpacks/{Uri.EscapeDataString(packId)}/icons?q={Uri.EscapeDataString(query ?? "")}&offset={offset}&limit={limit}",
