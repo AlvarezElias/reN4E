@@ -39,6 +39,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T27b | [Estados según el sistema](docs/editor.md#según-el-sistema) | Codex | T27a | integrada, falta prueba física |
 | T27c | [Estados importados desde StreamDock](docs/formato-streamdock.md#estados-de-teclas-y-perillas) | Codex | T27b, T23 | integrada, pendiente contrastar variantes reales |
 | T28a | [Buscar GIF locales y adaptarlos al panel](docs/editor.md#gif-en-teclas-y-zonas) | Codex | T18, T26 | integrada, pendiente probar en el N4E |
+| T28b | [Iconos animados de Iconify](docs/editor.md) | Codex | T26, T28a | integrada, pendiente probar en el N4E |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -141,6 +142,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 | 2026-12-17 | T27b integrada. Silencio, app al frente, app abierta y reproducción en Música o Spotify. Compilación sin advertencias, 2 091 pruebas pasan y 12 manuales omitidas. Chrome con lista simulada y perfiles temporales. Pendiente probar con el N4E, las apps reales y los permisos de Automatización de cada reproductor. |
 | 2026-12-17 | T27c integrada para formatos reconocibles. Compilación sin advertencias. Pasan 2 106 pruebas y se omiten 12 manuales. En Chrome offline se verificaron un perfil ficticio con dos atajos pendientes y el [ejemplo de estados](examples/profiles/estados/profile.json) desde Pegar JSON. Queda contrastar las variantes con exportaciones reales y probar el N4E. |
 | 2026-12-18 | T28a integrada. Compilación sin advertencias. Pasan 2 113 pruebas y se omiten 12 manuales. En Chrome sin conexión se verificó la búsqueda sin tildes, la copia de un GIF de un pack temporal, su reutilización en una zona y el guardado del perfil. |
+| 2026-12-18 | GIPHY en línea y T28b integradas. Compilación sin advertencias. Pasan 2 123 pruebas y se omiten 12 manuales. Chrome guardó una referencia de GIPHY con respuestas simuladas y WebP animados de Iconify real para «anillo» y «casa». Pendiente probar la clave en el Llavero y la reproducción en el N4E. |
 | 2026-12-17 | [Evaluación de un segundo editor en SwiftUI](docs/editor-swiftui.md). Propuesta sin iniciar, con host C# compartido. |
 
 ---
@@ -936,7 +938,7 @@ Salen de la prueba con el equipo. La idea es ir sumándolas de a una; cada una s
   - **T28a integrada.** Búsqueda sin conexión en el perfil y todos los packs. El motor adapta el original para cada pantalla y reduce los cuadros. Los clips extremos pueden quedar recortados o estáticos. [Límites y prueba pendiente en el N4E](docs/editor.md#gif-en-teclas-y-zonas). Queda evaluar videos cortos.
   - **Fuentes:**
     - **[GIPHY integrado en línea](docs/editor.md#gif-de-giphy).** El perfil conserva solo el ID según la [guía de integración](https://developers.giphy.com/docs/api/). Verificado con servicio y Llavero simulados. Pendiente probar con clave real y N4E.
-    - **T28b pendiente.** Evaluar colecciones animadas de Iconify (`svg-spinners`, `line-md`) y compatibilidad del rasterizador con `animate` y `animateTransform`.
+    - **T28b integrada.** Búsqueda general o filtro «Solo animados» para SVG Spinners y Line MD. Se convierten animaciones numéricas compatibles a WebP con transparencia. Quedan fuera la animación de rutas, las referencias entre eventos y los efectos que el rasterizador no admite.
     - **Tenor (Google):** [sin acceso para clientes nuevos desde enero de 2026](https://developers.google.com/tenor/guides/quickstart?hl=es).
     - **Wikimedia Commons:** abierta y sin clave, pero pocos GIF útiles.
   - Encaja con T25: "ponele un GIF de fuego a la tecla de deploy".

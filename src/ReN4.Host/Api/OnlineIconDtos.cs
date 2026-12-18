@@ -10,7 +10,7 @@ public sealed record OnlineCollectionItem(string Prefix, string Name, OnlineAuth
 
 public sealed record OnlineCollectionsResponse(IReadOnlyList<OnlineCollectionItem> Collections);
 
-public sealed record OnlineIconItem(string Prefix, string Name);
+public sealed record OnlineIconItem(string Prefix, string Name, bool Animated = false);
 
 public sealed record OnlineSearchResponse(IReadOnlyList<OnlineIconItem> Icons);
 

@@ -47,12 +47,12 @@ public static partial class OnlineIconPackWriter
     public static string FileName(string name, string color) => $"{name}-{color.TrimStart('#')}.png";
 
     public static async Task<OnlineResult<SavedOnlineIcon>> SaveAsync(
-        string packsDirectory, RemoteCollection collection, string name, string color, byte[] png, TimeProvider clock, CancellationToken ct)
+        string packsDirectory, RemoteCollection collection, string name, string color, byte[] imageData, TimeProvider clock, CancellationToken ct)
     {
         await IconPackImporter.Gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            return await Task.Run(() => Save(packsDirectory, collection, name, color, png, clock), ct).ConfigureAwait(false);
+            return await Task.Run(() => Save(packsDirectory, collection, name, color, imageData, clock), ct).ConfigureAwait(false);
         }
         finally
         {
@@ -61,7 +61,7 @@ public static partial class OnlineIconPackWriter
     }
 
     private static OnlineResult<SavedOnlineIcon> Save(
-        string packsDirectory, RemoteCollection collection, string name, string color, byte[] png, TimeProvider clock)
+        string packsDirectory, RemoteCollection collection, string name, string color, byte[] imageData, TimeProvider clock)
     {
         var id = PackId(collection.Prefix);
         if (!IconPackFormat.IsValidId(id))
@@ -70,13 +70,14 @@ public static partial class OnlineIconPackWriter
         }
 
         var file = FileName(name, color);
+        if (imageData.AsSpan().StartsWith("RIFF"u8)) file = Path.ChangeExtension(file, ".webp");
         var relative = ImagesDirectory + "/" + file;
         var root = Path.Combine(packsDirectory, id);
         try
         {
             Directory.CreateDirectory(packsDirectory);
             var icon = new PackIcon(file, name, [collection.Prefix, color]);
-            return Directory.Exists(root) ? Append(root, collection.Prefix, icon, png, relative, id) : Create(packsDirectory, root, collection, icon, png, clock, id, relative);
+            return Directory.Exists(root) ? Append(root, collection.Prefix, icon, imageData, relative, id) : Create(packsDirectory, root, collection, icon, imageData, clock, id, relative);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -86,14 +87,14 @@ public static partial class OnlineIconPackWriter
     }
 
     private static OnlineResult<SavedOnlineIcon> Create(
-        string packsDirectory, string root, RemoteCollection collection, PackIcon icon, byte[] png, TimeProvider clock, string id, string relative)
+        string packsDirectory, string root, RemoteCollection collection, PackIcon icon, byte[] imageData, TimeProvider clock, string id, string relative)
     {
         var temporary = Path.Combine(packsDirectory, ".tmp-" + Guid.NewGuid().ToString("N"));
         DataPaths.CreateOwnerOnlyDirectory(temporary);
         try
         {
             DataPaths.CreateOwnerOnlyDirectory(Path.Combine(temporary, ImagesDirectory));
-            WriteBytes(Path.Combine(temporary, ImagesDirectory, icon.Path), png);
+            WriteBytes(Path.Combine(temporary, ImagesDirectory, icon.Path), imageData);
             WriteText(Path.Combine(temporary, IconPackFormat.ManifestFile), Manifest(collection));
             WriteText(Path.Combine(temporary, LicenseFile), License(collection, clock.GetUtcNow()));
             IconPackImporter.WriteIconsFile(Path.Combine(temporary, IconPackFormat.IconsFile), [icon]);
@@ -106,7 +107,7 @@ public static partial class OnlineIconPackWriter
         }
     }
 
-    private static OnlineResult<SavedOnlineIcon> Append(string root, string prefix, PackIcon icon, byte[] png, string relative, string id)
+    private static OnlineResult<SavedOnlineIcon> Append(string root, string prefix, PackIcon icon, byte[] imageData, string relative, string id)
     {
         // Only a pack this feature made (its manifest points at the collection page) is extended: an imported pack that
         // happens to have the same id keeps its own files and licence.
@@ -127,18 +128,18 @@ public static partial class OnlineIconPackWriter
 
         var imagesPath = Path.Combine(root, ImagesDirectory);
         var used = Directory.Exists(imagesPath) ? new DirectoryInfo(imagesPath).EnumerateFiles().Sum(f => f.Length) : 0;
-        if (used + png.Length > limits.MaxPackBytes)
+        if (used + imageData.Length > limits.MaxPackBytes)
         {
             return OnlineResult<SavedOnlineIcon>.Fail(OnlineFailure.Invalid, "El pack superaría el tamaño máximo permitido.");
         }
 
         Directory.CreateDirectory(imagesPath);
         var target = Path.Combine(imagesPath, icon.Path);
-        var temporaryImage = Path.Combine(root, ".tmp-" + Guid.NewGuid().ToString("N") + ".png");
+        var temporaryImage = Path.Combine(root, ".tmp-" + Guid.NewGuid().ToString("N") + Path.GetExtension(icon.Path));
         var temporaryList = Path.Combine(root, ".tmp-" + Guid.NewGuid().ToString("N") + ".json");
         try
         {
-            WriteBytes(temporaryImage, png);
+            WriteBytes(temporaryImage, imageData);
             if (known < 0)
             {
                 icons.Add(icon);

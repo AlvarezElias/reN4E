@@ -133,6 +133,31 @@ public class OnlineIconTests
         return await ApiClient.ReadAsync(response);
     }
 
+    [Fact]
+    public async Task Motion_search_preview_and_pack_use_animated_webp()
+    {
+        var handler = new FakeIconifyHandler();
+        handler.Icons["mdi:ring"] = """
+            <circle cx="12" cy="4" r="2">
+                <animateTransform attributeName="transform" type="rotate" dur="1s" repeatCount="indefinite" values="0 12 12;360 12 12"/>
+            </circle>
+            """;
+        handler.SearchHits.Insert(0, "mdi:ring");
+        await using var host = await Start(handler);
+        var client = await host.LoginAsync();
+        var result = await GetAsync(client, "/api/icons/online/search?q=ring");
+        Assert.True(result.GetProperty("icons")[0].GetProperty("animated").GetBoolean());
+        using var response = await client.GetAsync("/api/icons/online/preview/mdi/ring.webp");
+        Assert.Equal("image/webp", response.Content.Headers.ContentType?.MediaType);
+        using var codec = SKCodec.Create(new SKMemoryStream(await response.Content.ReadAsByteArrayAsync()));
+        Assert.Equal(12, codec.FrameCount);
+        var saved = await SaveAsync(client, "mdi", "ring", "#00ff00");
+        Assert.Equal("icons/ring-00ff00.webp", saved.GetProperty("path").GetString());
+        using var file = SKCodec.Create(Path.Combine(PackRoot(host, "iconify-mdi"), "icons", "ring-00ff00.webp"));
+        Assert.Equal(12, file.FrameCount);
+        Assert.Equal(256, file.Info.Width);
+    }
+
     private static string PackRoot(TestHost host, string id, string user = "owner") => Path.Combine(host.Db.Paths.IconPacksDirectory(user), id);
 
     [Fact]

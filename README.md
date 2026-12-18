@@ -6,7 +6,7 @@ reN4 es software libre para el **MiraBox N4E** en macOS. Permite configurar la b
 - Apps, comandos con parámetros, atajos y controles multimedia.
 - GIF en las teclas y las cuatro zonas de la franja. [Buscar GIF](docs/editor.md#gif-en-teclas-y-zonas) reúne los del perfil y los packs instalados. El motor los adapta a cada pantalla. [GIPHY](docs/editor.md#gif-de-giphy) permite buscar y reproducir GIF en línea con tu clave.
 - [Estados al tocar o según el sistema](docs/estados.md) para teclas y perillas.
-- Selector de apps instaladas, búsqueda de iconos y configuración desde un chat de IA.
+- Selector de apps instaladas, búsqueda de iconos estáticos y animados de Iconify y configuración desde un chat de IA.
 
 > Estado: **en construcción, pero ya se usa**. Con `ren4 run` el equipo funciona y el editor web permite crear, importar y probar perfiles. Falta el empaquetado como app instalable (ver [Instalación](#instalación)) y la verificación completa con el usuario ([TAREAS.md](TAREAS.md), T09 y T10).
 

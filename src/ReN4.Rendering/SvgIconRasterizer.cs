@@ -60,17 +60,7 @@ public static partial class SvgIconRasterizer
 
         try
         {
-            using var bitmap = new SKBitmap(new SKImageInfo(size, size, SKColorType.Rgba8888, SKAlphaType.Premul));
-            using (var canvas = new SKCanvas(bitmap))
-            {
-                canvas.Clear(SKColors.Transparent);
-                var scale = (float)(size / Math.Max(width, height));
-                canvas.Translate((float)((size - width * scale) / 2), (float)((size - height * scale) / 2));
-                canvas.Scale(scale);
-                var drawer = new Drawer(canvas, current);
-                drawer.DrawChildren(root, Style.Initial, 0);
-            }
-
+            using var bitmap = DrawFrame(root, width, height, size, current);
             using var image = SKImage.FromBitmap(bitmap);
             using var data = image.Encode(SKEncodedImageFormat.Png, 100);
             return RenderResult<byte[]>.Ok(data.ToArray());
@@ -81,8 +71,33 @@ public static partial class SvgIconRasterizer
         }
     }
 
+    private static SKBitmap DrawFrame(XElement root, double width, double height, int size, SKColor current)
+    {
+        var bitmap = new SKBitmap(new SKImageInfo(size, size, SKColorType.Rgba8888, SKAlphaType.Premul));
+        try
+        {
+            using (var canvas = new SKCanvas(bitmap))
+            {
+                canvas.Clear(SKColors.Transparent);
+                var scale = (float)(size / Math.Max(width, height));
+                canvas.Translate((float)((size - width * scale) / 2), (float)((size - height * scale) / 2));
+                canvas.Scale(scale);
+                var drawer = new Drawer(canvas, current);
+                drawer.DrawChildren(root, Style.Initial, 0);
+            }
+            return bitmap;
+        }
+        catch
+        {
+            bitmap.Dispose();
+            throw;
+        }
+    }
+
     /// <summary>True when the icon can be drawn. Used by the search to leave out the ones that cannot.</summary>
-    public static bool IsSupported(string body, double width, double height) => RenderPng(body, width, height, "#000000", MinSize).IsSuccess;
+    public static bool IsSupported(string body, double width, double height) =>
+        IsAnimated(body) ? RenderMotion(body, width, height, "#000000", MinSize, true, default).IsSuccess
+            : RenderPng(body, width, height, "#000000", MinSize).IsSuccess;
 
     private static XElement Parse(string body)
     {
@@ -119,7 +134,7 @@ public static partial class SvgIconRasterizer
     private static UnsupportedSvgException Unsupported() => new();
 
     private sealed record Style(
-        SKColor? Fill, SKColor? Stroke, float StrokeWidth, SKStrokeCap Cap, SKStrokeJoin Join, bool EvenOdd, float FillOpacity, float StrokeOpacity)
+        SKColor? Fill, SKColor? Stroke, float StrokeWidth, SKStrokeCap Cap, SKStrokeJoin Join, bool EvenOdd, float FillOpacity, float StrokeOpacity, float[]? Dashes = null, float Offset = 0)
     {
         public static Style Initial { get; } = new(null, null, 1f, SKStrokeCap.Butt, SKStrokeJoin.Miter, false, 1f, 1f);
     }
@@ -205,6 +220,7 @@ public static partial class SvgIconRasterizer
                 }
                 else
                 {
+                    if (element.HasElements) throw Unsupported();
                     using var path = BuildPath(element, name);
                     Paint(path, style);
                 }
@@ -235,6 +251,8 @@ public static partial class SvgIconRasterizer
                     StrokeJoin = style.Join,
                     Color = Faded(stroke, style.StrokeOpacity),
                 };
+                using var dash = style.Dashes is { } pattern ? SKPathEffect.CreateDash(pattern, style.Offset) : null;
+                paint.PathEffect = dash;
                 canvas.DrawPath(path, paint);
             }
         }
@@ -242,6 +260,14 @@ public static partial class SvgIconRasterizer
         private Style Inherit(XElement e, Style parent)
         {
             var style = parent;
+            if (Attr(e, "stroke-dasharray") is { } pattern && pattern != "none")
+            {
+                var parts = Numbers(pattern);
+                if (parts.Length is 0 or > 32 || parts.Any(n => n is < 0 or > 10000) || parts.Sum() < 0.01f)
+                    throw Unsupported();
+                style = style with { Dashes = parts.Length % 2 == 0 ? parts : [.. parts, .. parts] };
+            }
+            if (Attr(e, "stroke-dashoffset") is { } offset) style = style with { Offset = Number(offset) };
             if (Attr(e, "fill") is { } fill) style = style with { Fill = Paint(fill, parent.Fill) };
             if (Attr(e, "stroke") is { } stroke) style = style with { Stroke = Paint(stroke, parent.Stroke) };
             if (Attr(e, "stroke-width") is { } width) style = style with { StrokeWidth = Math.Max(0, Number(width)) };

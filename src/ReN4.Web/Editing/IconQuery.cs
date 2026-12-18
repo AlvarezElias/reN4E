@@ -9,6 +9,8 @@ public static class IconQuery
         "silencio" or "silenciar" => "mute",
         "brillo" => "brightness",
         "volumen" or "sonido" => "volume",
+        "anillo" or "aro" => "ring",
+        "cargando" or "carga" => "loading",
         "pantalla" or "monitor" => "monitor",
         "cámara" or "camara" => "camera",
         "música" or "musica" => "music",

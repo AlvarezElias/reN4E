@@ -108,7 +108,7 @@ internal static class OnlineIconEndpoints
                 return;
             }
 
-            var response = new OnlineSearchResponse(icons.Select(i => new OnlineIconItem(i.Collection.Prefix, i.Name)).ToList());
+            var response = new OnlineSearchResponse(icons.Select(i => new OnlineIconItem(i.Collection.Prefix, i.Name, catalog.IsAnimated(i.Collection.Prefix, i.Name))).ToList());
             await ApiHelpers.WriteJsonAsync(context, StatusCodes.Status200OK, response, HostJsonContext.Default.OnlineSearchResponse).ConfigureAwait(false);
         });
 
@@ -129,23 +129,29 @@ internal static class OnlineIconEndpoints
             }
 
             var color = OnlineIconPackWriter.NormalizeColor(context.Request.Query.TryGetValue("color", out var c) ? c.ToString() : null);
-            if (!file.EndsWith(".png", StringComparison.Ordinal) || color is null)
+            var webp = file.EndsWith(".webp", StringComparison.Ordinal);
+            if ((!webp && !file.EndsWith(".png", StringComparison.Ordinal)) || color is null)
             {
-                await ApiHelpers.ErrorAsync(context, StatusCodes.Status400BadRequest, "Pide un archivo .png y un color como #RRGGBB.").ConfigureAwait(false);
+                await ApiHelpers.ErrorAsync(context, StatusCodes.Status400BadRequest, "Pide un archivo .png o .webp y un color como #RRGGBB.").ConfigureAwait(false);
                 return;
             }
 
-            var drawn = await DrawAsync(catalog, ApiHelpers.RouteValue(context, "prefix") ?? "", file[..^4], color, size, context.RequestAborted).ConfigureAwait(false);
-            if (drawn.Value is not { } png)
+            var drawn = await DrawAsync(catalog, ApiHelpers.RouteValue(context, "prefix") ?? "", webp ? file[..^5] : file[..^4], color, size, context.RequestAborted).ConfigureAwait(false);
+            if (drawn.Value is not { } rendered)
             {
                 await Fail(context, drawn.Failure, drawn.Error!).ConfigureAwait(false);
                 return;
             }
 
             context.Response.StatusCode = StatusCodes.Status200OK;
-            context.Response.ContentType = "image/png";
-            context.Response.ContentLength = png.Png.Length;
-            await context.Response.Body.WriteAsync(png.Png, context.RequestAborted).ConfigureAwait(false);
+            if (webp != rendered.Data.AsSpan().StartsWith("RIFF"u8))
+            {
+                await ApiHelpers.ErrorAsync(context, 400, "La extensión no corresponde al icono.").ConfigureAwait(false);
+                return;
+            }
+            context.Response.ContentType = webp ? "image/webp" : "image/png";
+            context.Response.ContentLength = rendered.Data.Length;
+            await context.Response.Body.WriteAsync(rendered.Data, context.RequestAborted).ConfigureAwait(false);
         });
 
         app.MapPost("/api/icons/online/save", async context =>
@@ -177,7 +183,7 @@ internal static class OnlineIconEndpoints
             }
 
             var packs = services.Database.Paths.EnsureIconPacksDirectory(services.Workspace.Current.UserId);
-            var saved = await OnlineIconPackWriter.SaveAsync(packs, icon.Collection, name, color, icon.Png, services.Clock, context.RequestAborted).ConfigureAwait(false);
+            var saved = await OnlineIconPackWriter.SaveAsync(packs, icon.Collection, name, color, icon.Data, services.Clock, context.RequestAborted).ConfigureAwait(false);
             if (saved.Value is not { } value)
             {
                 await Fail(context, saved.Failure, saved.Error!).ConfigureAwait(false);
@@ -188,7 +194,7 @@ internal static class OnlineIconEndpoints
         });
     }
 
-    private sealed record Drawn(RemoteCollection Collection, byte[] Png);
+    private sealed record Drawn(RemoteCollection Collection, byte[] Data);
 
     private static async Task<OnlineResult<Drawn>> DrawAsync(
         OnlineIconCatalog catalog, string prefix, string name, string color, int size, CancellationToken ct)
@@ -199,10 +205,10 @@ internal static class OnlineIconEndpoints
             return OnlineResult<Drawn>.Fail(found.Failure, found.Error!);
         }
 
-        var png = SvgIconRasterizer.RenderPng(icon.Icon.Body, icon.Icon.Width, icon.Icon.Height, color, size);
-        return png.Value is { } bytes
+        var rendered = SvgIconRasterizer.RenderIcon(icon.Icon.Body, icon.Icon.Width, icon.Icon.Height, color, size, ct);
+        return rendered.Value is { } bytes
             ? OnlineResult<Drawn>.Ok(new Drawn(icon.Collection, bytes))
-            : OnlineResult<Drawn>.Fail(OnlineFailure.Unsupported, png.Error!);
+            : OnlineResult<Drawn>.Fail(OnlineFailure.Unsupported, rendered.Error!);
     }
 
     private static Task Fail(HttpContext context, OnlineFailure failure, string message) =>

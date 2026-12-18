@@ -49,7 +49,9 @@ La lista es local y el permiso se guarda por usuario de reN4. Para revocarlo, ab
 
 **Alternar una app.** Marca **Alternar visibilidad** si quieres ocultarla cuando ya esté al frente. La siguiente pulsación vuelve a mostrarla. Si no está marcada, las pulsaciones siguientes mantienen la app al frente.
 
-**Buscar iconos.** En Imagen, pulsa **Buscar iconos…** y escribe lo que necesitas. La búsqueda incluye todas las colecciones compatibles de Iconify. Se reconocen términos frecuentes como «micrófono», «brillo», «volumen» y «silencio». También puedes buscar en inglés. Elige el color y pulsa el resultado para guardarlo localmente. La pestaña **Mis packs** conserva los iconos locales. Para impedir consultas a Iconify, desmarca **Buscar iconos en internet**.
+**Buscar iconos.** En Imagen, pulsa **Buscar iconos…** y escribe lo que necesitas. La búsqueda incluye todas las colecciones compatibles de Iconify. Se reconocen términos frecuentes como «micrófono», «brillo», «volumen» y «silencio». También puedes buscar en inglés. Elige el color y pulsa el resultado para guardarlo localmente. La pestaña **Mis packs** conserva los iconos locales.
+
+**Iconos animados.** En **Buscar iconos… → En internet**, activa **Solo animados**. Prueba «anillo» para ver giros de SVG Spinners o «casa» para ver trazos de Line MD. También aparecen en la búsqueda general con ▶. Elige el color antes de seleccionar el icono. Los giros se repiten y algunos dibujos se completan una sola vez. El editor guarda un WebP transparente en el pack y en el perfil. Sigue funcionando sin conexión y se puede reutilizar desde **Mis packs**. Los iconos que dependen de efectos incompatibles se omiten. Para impedir consultas a Iconify, desmarca **Buscar iconos en internet**.
 
 **Páginas.** Pestañas con las páginas del perfil y `+` para agregar. La página activa se puede renombrar, mover a la izquierda o a la derecha, duplicar y borrar (con confirmación).
 
@@ -63,7 +65,7 @@ La lista es local y el permiso se guarda por usuario de reN4. Para revocarlo, ab
 1. **Control**: lo del control elegido.
    - Título (una línea nueva parte el texto en dos).
    - Aspecto: fondo sólido o degradado, color, tamaño y posición del título.
-   - Imagen: se sube un PNG, JPG, GIF, WebP o BMP (hasta 32 MB). Se guarda como `assets/<nombre>-<hash>.<ext>`. Ajuste (mostrar completa o llenar la tecla) y, para GIF, **cuadros por segundo máximos**.
+   - Imagen: se sube un PNG, JPG, GIF, WebP o BMP (hasta 32 MB). Se guarda como `assets/<nombre>-<hash>.<ext>`. Ajuste (mostrar completa o llenar la tecla) y, para GIF o WebP, **cuadros por segundo máximos**.
    - Acciones, según el control:
      - tecla: al presionar, al mantener, al soltar;
      - perilla: girar a la izquierda, girar a la derecha, presionar;

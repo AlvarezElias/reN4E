@@ -183,6 +183,9 @@ public sealed class OnlineIconCatalog(OnlineIconClient client, TimeProvider cloc
             : OnlineResult<OnlineIcon>.Ok(new OnlineIcon(collection, name, icon));
     }
 
+    public bool IsAnimated(string prefix, string name) =>
+        Cached(prefix, name) is { } icon && SvgIconRasterizer.IsAnimated(icon.Body);
+
     private RemoteIcon? Cached(string prefix, string name)
     {
         lock (_icons)

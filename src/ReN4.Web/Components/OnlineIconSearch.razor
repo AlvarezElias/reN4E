@@ -26,9 +26,10 @@
         <div class="icon-search-bar">
             <TextField Label="Buscar iconos" Value="@_query" ValueChanged="Search" MaxLength="100"
                        Placeholder="Micrófono, brillo, Spotify…" />
+            <label><input type="checkbox" checked="@_animated" @onchange="ToggleMotion" /> Solo animados</label>
             <label>Color<input type="color" value="@_color" @oninput="e => ColorChanged(e.Value?.ToString())" /></label>
         </div>
-        <p class="help">Buscamos en todas las colecciones compatibles de Iconify. Iconify recibe la consulta y los nombres de los iconos.</p>
+        <p class="help">@(_animated ? "Busca en SVG Spinners y Line MD. Prueba «anillo», «cargando» o «casa»." : "Buscamos en todas las colecciones compatibles de Iconify.") Iconify recibe la consulta y los nombres de los iconos.</p>
 
         @if (ActiveCollection is { } collection)
         {
@@ -63,8 +64,8 @@
                             tabindex="@(index == _active ? 0 : -1)" title="@title" aria-label="@title"
                             disabled="@_picking" @key="@($"{icon.Prefix}:{icon.Name}:{_color}")" @ref="_cells[index]"
                             @onfocus="() => _active = index" @onclick="() => Choose(icon)">
-                        <img src="@ApiClient.OnlinePreviewUrl(icon.Prefix, icon.Name, _color)" alt="" loading="lazy" decoding="async" />
-                        <span class="icon-cell-name">@icon.Name</span>
+                        <img src="@ApiClient.OnlinePreviewUrl(icon.Prefix, icon.Name, _color, animated: icon.Animated)" alt="" loading="lazy" decoding="async" />
+                        <span class="icon-cell-name">@(icon.Animated ? "▶ " : "")@icon.Name</span>
                     </button>
                 }
             </div>
@@ -157,6 +158,14 @@
 
     public void Dispose() => _pending?.Cancel();
 
+    private bool _animated;
+
+    private Task ToggleMotion(ChangeEventArgs args)
+    {
+        _animated = args.Value is true;
+        return Search(_query);
+    }
+
     private async Task Search(string value)
     {
         _pending?.Cancel();
@@ -174,16 +183,19 @@
         try
         {
             await Task.Delay(350, pending.Token);
-            var result = await App.Api.SearchOnlineIconsAsync(IconQuery.Translate(value), null, ct: pending.Token);
+            string?[] prefixes = _animated ? ["svg-spinners", "line-md"] : [null];
+            var results = await Task.WhenAll(prefixes.Select(prefix =>
+                App.Api.SearchOnlineIconsAsync(IconQuery.Translate(value), prefix, ct: pending.Token)));
             if (version != _searchVersion) return;
             _searched = true;
-            if (!result.IsOk)
+            if (results.All(r => !r.IsOk))
             {
-                _error = result.Message ?? "No se pudo buscar.";
+                _error = results[0].Message ?? "No se pudo buscar.";
                 return;
             }
 
-            _icons = result.Value!.Icons.ToList();
+            _icons = results.Where(r => r.IsOk).SelectMany(r => r.Value!.Icons)
+                .Where(i => !_animated || i.Animated).ToList();
             _active = 0;
             if (_cells.Length < _icons.Count) Array.Resize(ref _cells, _icons.Count);
             if (_icons.Count > 0 && _collections.Count == 0)
@@ -238,6 +250,6 @@
             return;
         }
 
-        await OnPicked.InvokeAsync((ApiClient.OnlineIconFileName(icon.Name, color), bytes.Value!));
+        await OnPicked.InvokeAsync((ApiClient.OnlineIconFileName(icon.Name, color, icon.Animated), bytes.Value!));
     }
 }

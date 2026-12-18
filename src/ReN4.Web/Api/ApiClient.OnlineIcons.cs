@@ -7,11 +7,12 @@ public sealed partial class ApiClient
     public const string OnlineDefaultColor = "#ffffff";
 
     /// <summary>Address of the thumbnail the host draws. <paramref name="color"/> is <c>#RRGGBB</c>.</summary>
-    public static string OnlinePreviewUrl(string prefix, string name, string color, int size = 64) =>
-        $"/api/icons/online/preview/{Uri.EscapeDataString(prefix)}/{Uri.EscapeDataString(name)}.png?size={size}&color={Uri.EscapeDataString(color)}";
+    public static string OnlinePreviewUrl(string prefix, string name, string color, int size = 64, bool animated = false) =>
+        $"/api/icons/online/preview/{Uri.EscapeDataString(prefix)}/{Uri.EscapeDataString(name)}.{(animated ? "webp" : "png")}?size={size}&color={Uri.EscapeDataString(color)}";
 
     /// <summary>The name the picked icon gets in the profile's assets, for example <c>arrow-left-ffffff.png</c>.</summary>
-    public static string OnlineIconFileName(string name, string color) => $"{name}-{color.TrimStart('#').ToLowerInvariant()}.png";
+    public static string OnlineIconFileName(string name, string color, bool animated = false) =>
+        $"{name}-{color.TrimStart('#').ToLowerInvariant()}.{(animated ? "webp" : "png")}";
 
     public Task<ApiResult<OnlineSettings>> GetOnlineIconSettingsAsync(CancellationToken ct = default) =>
         GetAsync("/api/icons/online/settings", WebJsonContext.Default.OnlineSettings, ct);
