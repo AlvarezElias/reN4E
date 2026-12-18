@@ -24,6 +24,7 @@ internal sealed record AnimatedArt(string Key, IReadOnlyList<KeyFrame> Frames, i
 internal sealed class ArtBuilder(DeckGeometry geometry, IProfileFileStore files)
 {
     private const int MaxCachedArts = 160;
+    private const long CacheBytes = 64L * 1024 * 1024;
     private const int DefaultMaxFps = 15;
     private static readonly RgbColor WarningBackground = new(0x7F, 0x1D, 0x1D);
     private static readonly RgbColor LevelBackground = new(0x1E, 0x3A, 0x5F);
@@ -60,7 +61,14 @@ internal sealed class ArtBuilder(DeckGeometry geometry, IProfileFileStore files)
     /// <summary>Keeps the cache bounded: when it grows too much, only what is on screen stays.</summary>
     public void Trim(IEnumerable<SurfaceArt> inUse)
     {
-        if (_arts.Count <= MaxCachedArts)
+        // The editor can now reuse many large GIFs across pages and states.
+        if (_assets.Values.Sum(a => (long)(a?.Length ?? 0)) > CacheBytes) _assets.Clear();
+        if (_arts.Count <= MaxCachedArts && _arts.Values.Sum(a => a switch
+            {
+                AnimatedArt animated => animated.Frames.Sum(f => (long)f.Jpeg.Length),
+                StaticArt still => still.Jpeg.Length,
+                _ => 0L,
+            }) <= CacheBytes)
         {
             return;
         }
@@ -98,7 +106,7 @@ internal sealed class ArtBuilder(DeckGeometry geometry, IProfileFileStore files)
             return cached;
         }
 
-        var art = Render(key, request, iconBytes, fit, maxFps, problem);
+        var art = Render(key, request, iconBytes, fit, maxFps, problem, ct);
         _arts[key] = art;
         return art;
     }
@@ -184,42 +192,23 @@ internal sealed class ArtBuilder(DeckGeometry geometry, IProfileFileStore files)
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
     }
 
-    private SurfaceArt Render(string key, KeyRenderRequest request, byte[]? iconBytes, IconFit fit, int maxFps, string? problem)
+    private SurfaceArt Render(string key, KeyRenderRequest request, byte[]? iconBytes, IconFit fit, int maxFps, string? problem, CancellationToken ct)
     {
         if (problem is not null)
         {
             return Warning(key, request, problem);
         }
 
+        var withIcon = iconBytes is null ? request : request with { Icon = new RenderIcon { Data = iconBytes, Fit = fit } };
         if (iconBytes is not null && LooksAnimated(iconBytes))
         {
-            var decoded = AnimatedImage.Decode(iconBytes);
-            if (!decoded.IsSuccess)
-            {
-                return Warning(key, request, "Icono no válido");
-            }
-
-            using var animation = decoded.Value!;
-            if (animation.IsAnimated)
-            {
-                // The renderer only draws a frame when the template carries an icon spec (its bytes are not re-read).
-                var frames = animation.ToKeyFrames(request with { Icon = new RenderIcon { Data = iconBytes, Fit = fit } }, maxFps);
-                if (!frames.IsSuccess)
-                {
-                    return Warning(key, request, "Icono no válido");
-                }
-
-                return frames.Value!.Count > 1
-                    ? new AnimatedArt(key, frames.Value.Select(f => f with
-                    {
-                        // The last group may be short. Respect the cap across loop boundaries too.
-                        DurationMs = Math.Max(f.DurationMs, (int)Math.Ceiling(1000d / maxFps)),
-                    }).ToArray(), animation.RepeatCount)
-                    : new StaticArt(key, frames.Value[0].Jpeg);
-            }
+            var converted = PanelAnimation.Render(withIcon, maxFps, ct: ct);
+            if (converted.Value is not { } animation) return Warning(key, request, "Icono no válido");
+            return animation.Frames.Count > 1
+                ? new AnimatedArt(key, animation.Frames, animation.RepeatCount)
+                : new StaticArt(key, animation.Frames[0].Jpeg);
         }
 
-        var withIcon = iconBytes is null ? request : request with { Icon = new RenderIcon { Data = iconBytes, Fit = fit } };
         var rendered = KeyRenderer.Render(withIcon);
         return rendered.IsSuccess
             ? new StaticArt(key, rendered.Value!.Jpeg)

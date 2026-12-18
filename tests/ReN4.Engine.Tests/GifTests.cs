@@ -44,6 +44,16 @@ public class GifTests
     }
 
     [Fact]
+    public async Task A_long_gif_is_adapted_instead_of_showing_a_warning()
+    {
+        var clip = TestImages.Gif(4, 4, Enumerable.Range(0, 600).Select(i => (i / 2 % 2, 10)).ToArray());
+        await using var h = await StartWithGifAsync(clip);
+        Assert.True(Shows(h, 0, Red));
+        await h.AdvanceAsync(200);
+        Assert.True(Shows(h, 0, Blue));
+    }
+
+    [Fact]
     public async Task A_one_frame_gif_stays_still()
     {
         await using var h = await StartWithGifAsync(TestImages.Gif(16, 16, (1, 10)));

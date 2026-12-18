@@ -104,33 +104,7 @@ public sealed class AnimatedImage : IDisposable
     public RenderResult<IReadOnlyList<KeyFrame>> ToKeyFrames(KeyRenderRequest template, int maxFps = 15)
     {
         if (maxFps <= 0) return RenderResult<IReadOnlyList<KeyFrame>>.Fail("El límite de cuadros por segundo debe ser mayor que cero.");
-        var minInterval = 1000.0 / maxFps;
-        var kept = new List<(int Index, int Duration)>();
-        double clock = 0, lastKeptStart = double.NegativeInfinity;
-        for (var i = 0; i < _frames.Length; i++)
-        {
-            // Small tolerance so 15 fps accepts 66 ms frames (66.7 ms nominal).
-            if (clock - lastKeptStart >= minInterval - 1)
-            {
-                kept.Add((i, DelaysMs[i]));
-                lastKeptStart = clock;
-            }
-            else
-            {
-                var last = kept[^1];
-                kept[^1] = (last.Index, last.Duration + DelaysMs[i]);
-            }
-            clock += DelaysMs[i];
-        }
-
-        // Keep motion even when the entire clip fits inside one sampling interval.
-        if (kept.Count == 1 && _frames.Length > 1)
-        {
-            var last = _frames.Length - 1;
-            kept[0] = (0, kept[0].Duration - DelaysMs[last]);
-            kept.Add((last, DelaysMs[last]));
-        }
-
+        var kept = Sample(DelaysMs, maxFps, DelaysMs.Count);
         var result = new List<KeyFrame>(kept.Count);
         foreach (var (index, duration) in kept)
         {
@@ -139,6 +113,50 @@ public sealed class AnimatedImage : IDisposable
             result.Add(new KeyFrame(rendered.Value!.Jpeg, duration, rendered.Value.Quality));
         }
         return RenderResult<IReadOnlyList<KeyFrame>>.Ok(result);
+    }
+
+    internal static List<(int Index, int Duration)> Sample(IReadOnlyList<int> delays, int maxFps, int limit)
+    {
+        var minInterval = 1000.0 / maxFps;
+        var kept = new List<(int Index, int Duration)>();
+        double clock = 0, lastKeptStart = double.NegativeInfinity;
+        for (var i = 0; i < delays.Count; i++)
+        {
+            // Small tolerance so 15 fps accepts 66 ms frames (66.7 ms nominal).
+            if (clock - lastKeptStart >= minInterval - 1)
+            {
+                kept.Add((i, delays[i]));
+                lastKeptStart = clock;
+            }
+            else
+            {
+                var last = kept[^1];
+                kept[^1] = (last.Index, last.Duration + delays[i]);
+            }
+            clock += delays[i];
+        }
+
+        // Keep motion even when the entire clip fits inside one sampling interval.
+        if (kept.Count == 1 && delays.Count > 1)
+        {
+            var last = delays.Count - 1;
+            kept[0] = (0, kept[0].Duration - delays[last]);
+            kept.Add((last, delays[last]));
+        }
+
+        if (kept.Count <= limit) return kept;
+
+        // Spread the budget across the entire clip, preserving elapsed time and the final pose.
+        var sampled = new List<(int, int)>(limit);
+        for (var i = 0; i < limit; i++)
+        {
+            var start = i * kept.Count / limit;
+            var end = (i + 1) * kept.Count / limit;
+            var duration = 0;
+            for (var n = start; n < end; n++) duration += kept[n].Duration;
+            sampled.Add((i == limit - 1 && limit > 1 ? delays.Count - 1 : kept[start].Index, duration));
+        }
+        return sampled;
     }
 
     public void Dispose()
