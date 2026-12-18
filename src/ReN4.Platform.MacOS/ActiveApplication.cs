@@ -8,6 +8,7 @@ internal interface IActiveApplication
 {
     ActiveApp? Read();
     bool Hide(int pid);
+    PlatformResult CycleWindows(int pid);
 }
 
 // Use a fresh PID rather than the last profile-switching poll. No app inventory or simulated keystrokes.
@@ -35,6 +36,9 @@ internal sealed class ActiveApplication : IActiveApplication
             ObjC.objc_autoreleasePoolPop(pool);
         }
     }
+
+    private readonly WindowCycle _cycle = new();
+    public PlatformResult CycleWindows(int pid) => _cycle.Next(pid);
 
     public bool Hide(int pid)
     {

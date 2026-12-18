@@ -192,7 +192,7 @@ public static class ProfileValidator
                     Error(path + "/states", IssueCodes.StatesInvalid, "Según el sistema requiere dos estados, inactivo y activo.");
                 var valid = source.Type switch
                 {
-                    "audio.muted" => source.BundleId is null,
+                    "audio.muted" or "microphone.muted" => source.BundleId is null,
                     "app.frontmost" or "app.running" => !string.IsNullOrWhiteSpace(source.BundleId)
                         && !source.BundleId.Any(char.IsControl),
                     "media.playing" => source.BundleId is "com.apple.Music" or "com.spotify.client",
@@ -299,6 +299,8 @@ public static class ProfileValidator
                         Error(path + "/bundleId", IssueCodes.FieldMissing, "Falta el campo obligatorio «Aplicación». Elige una app de la lista o indica su identificador o ruta.");
                     }
 
+                    if (a.CycleWindows == true && a.Toggle == true)
+                        Error(path + "/cycleWindows", IssueCodes.ValueInvalid, "Elige entre recorrer ventanas y ocultar la app.");
                     Vars(a.BundleId, path + "/bundleId");
                     Vars(a.Path, path + "/path");
                     break;
@@ -348,6 +350,8 @@ public static class ProfileValidator
                     if (v.Feedback is not null) OneOf(v.Feedback, FeedbackModes, path + "/feedback", "feedback");
                     break;
                 case AudioMuteAction m:
+                    if (m.Microphone == true && m.Feedback == "system")
+                        Error(path + "/feedback", IssueCodes.ValueInvalid, "El indicador de sonido de macOS solo corresponde a la salida.");
                     OneOf(m.Mode, MuteModes, path + "/mode", "mode");
                     if (m.Feedback is not null) OneOf(m.Feedback, FeedbackModes, path + "/feedback", "feedback");
                     break;

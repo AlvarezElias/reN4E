@@ -45,6 +45,8 @@ Todo el P/Invoke vive en `src/ReN4.Platform.MacOS/Native/` (CoreFoundation, Core
 
 `app.open` abre o activa la instancia existente. No se usa `open -n`. Los perfiles de StreamDock conservan este comportamiento, incluso si se eligió una app de un catálogo.
 
+Con `"cycleWindows": true`, la primera pulsación abre o enfoca la aplicación. Si ya está al frente, `WindowCycle` consulta las ventanas estándar no minimizadas por Accesibilidad y usa `AXRaise`. Conserva su orden entre pulsaciones, aunque macOS reordene las ventanas por foco. Requiere Accesibilidad. No se puede combinar con `toggle`.
+
 Con `"toggle": true`, reN4 consulta el proceso en primer plano en el momento de pulsar mediante `GetFrontProcess` y `GetProcessPID`. Compara el identificador o la ruta completa de `NSRunningApplication.bundleURL` y comprueba otra vez el PID antes de llamar a `hide`. Oculta todas las ventanas de la app sin cerrarla. No se enumeran las apps instaladas ni se envían atajos. Si el sistema no identifica el proceso, se usa la apertura normal. Una ruta alternativa, por ejemplo un enlace simbólico, puede no coincidir. En ese caso conviene usar el identificador. La API de Process Manager es obsoleta y el comportamiento en el equipo real requiere prueba manual.
 
 ### 3.2 `ProcessRunner` y `LoginShellPath`
@@ -106,6 +108,8 @@ Para leer y fijar un valor exacto (`screen.brightness` con `value`, y el nivel q
 - **Riesgo:** al ser privada, Apple puede cambiarla o quitarla sin aviso; por eso nada depende de ella salvo `value` y el nivel. Los tests nunca la cargan (interfaz falsa); la prueba contra el Mac real es manual.
 
 ### 3.6 `AudioControl`
+
+Para `audio.mute` con `microphone: true`, reN4 controla el silencio de la entrada predeterminada por CoreAudio (`kAudioHardwarePropertyDefaultInputDevice`, `kAudioDevicePropertyMute`, ámbito de entrada y elemento principal). La acción requiere aprobación porque puede reactivar la entrada. Si el dispositivo carece del control se informa el error y se conserva el nivel de ganancia. La lectura de estado no graba audio. El indicador `feedback: "system"` corresponde solo a la salida.
 
 `osascript` con un script fijo que despacha por `argv`: `get`, `set N`, `change D`, `mute`, `unmute` y `toggle`. Cada operación devuelve el estado final (`"19 false"`), que se interpreta como `VolumeState(Percent, Muted)`. `set` limita a 0–100 y `change` a ±100; `change` limita el resultado a 0–100 y, al subir, quita el silencio, como las teclas del teclado.
 

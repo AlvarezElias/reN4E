@@ -49,6 +49,7 @@ public static class ActionKinds
     public static string LabelOf(ProfileAction? action) => action switch
     {
         null => "Sin acción",
+        AudioMuteAction { Microphone: true } => "Silencio del micrófono",
         UnknownAction u => $"Desconocida ({u.Type})",
         _ => Find(action.Type)?.Label ?? action.Type,
     };

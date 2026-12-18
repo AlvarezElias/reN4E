@@ -112,7 +112,7 @@ else
     private const string Muted = "audio.muted";
     private static readonly (string, string)[] Modes =
     [
-        ("touch", "Pulsación"), (Muted, "Silencio del Mac"), ("app.frontmost", "App al frente"),
+        ("touch", "Pulsación"), (Muted, "Silencio del Mac"), ("microphone.muted", "Micrófono del Mac"), ("app.frontmost", "App al frente"),
         ("app.running", "App abierta"), ("com.apple.Music", "Reproducción en Música"),
         ("com.spotify.client", "Reproducción en Spotify"),
     ];
@@ -120,6 +120,7 @@ else
 
     private string StateLabel(int i) => Source?.Type switch
     {
+        "microphone.muted" => i == 0 ? "Micrófono activo" : "Micrófono silenciado",
         Muted => i == 0 ? "Con sonido" : "En silencio",
         "app.frontmost" => i == 0 ? "Fuera de foco" : "Al frente",
         "app.running" => i == 0 ? "Cerrada" : "Abierta",
@@ -129,7 +130,7 @@ else
 
     private void ChangeMode(string? mode) => SetSource(mode switch
     {
-        Muted => new StateSource { Type = Muted },
+        Muted or "microphone.muted" => new StateSource { Type = mode },
         "app.frontmost" or "app.running" => new StateSource
         {
             Type = mode,

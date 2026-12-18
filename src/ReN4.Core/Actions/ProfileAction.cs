@@ -93,6 +93,7 @@ public sealed record AppOpenAction : ProfileAction
     public override string Type => ActionTypes.AppOpen;
     public string? BundleId { get; init; }
     public bool? Toggle { get; init; }
+    public bool? CycleWindows { get; init; }
     public string? Path { get; init; }
 }
 
@@ -167,6 +168,8 @@ public sealed record AudioVolumeAction : ProfileAction
 public sealed record AudioMuteAction : ProfileAction
 {
     public override string Type => ActionTypes.AudioMute;
+    public bool? Microphone { get; init; }
+    protected override bool Sensitive => Microphone == true;
     /// <summary>"toggle", "on" or "off".</summary>
     public string? Mode { get; init; }
     /// <summary>"silent" (default) or "system".</summary>

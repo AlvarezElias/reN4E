@@ -101,6 +101,7 @@ public static class ActionCatalog
             [
                 Text("bundleId", false, "Identificador de la app, por ejemplo com.apple.Safari. Indica este o path."),
                 Text("path", false, "Ruta de la app (.app), por ejemplo /Applications/Safari.app. Indica este o bundleId."),
+                Flag("cycleWindows", "Al frente recorre las ventanas visibles de la app. Incompatible con toggle."),
                 Flag("toggle", "Si es true y la app ya está al frente, la oculta sin cerrarla. Por defecto es false."),
             ],
             Sensitivity.No,
@@ -159,9 +160,11 @@ public static class ActionCatalog
             """{ "type": "audio.volume", "step": 5, "feedback": "system" }"""),
         new(ActionTypes.AudioMute, "Silencio", ActionGroups.System,
             "Activa, desactiva o alterna el silencio.",
-            [Choice("mode", true, "Alternar, silenciar o quitar el silencio.", "toggle", "on", "off"), Feedback],
-            Sensitivity.No,
-            """{ "type": "audio.mute", "mode": "toggle" }"""),
+            [Choice("mode", true, "Alternar, silenciar o quitar el silencio.", "toggle", "on", "off"), Feedback,
+                Flag("microphone", "Controla el micrófono predeterminado. Omite feedback en ese caso.")],
+            Sensitivity.Depends,
+            """{ "type": "audio.mute", "mode": "toggle" }""",
+            "Requiere aprobación si microphone es true."),
         new(ActionTypes.DeviceBrightness, "Brillo del equipo", ActionGroups.System,
             "Cambia el brillo de las pantallas del N4E (no del Mac).",
             [

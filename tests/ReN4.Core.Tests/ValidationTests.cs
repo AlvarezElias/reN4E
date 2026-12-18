@@ -200,6 +200,8 @@ public class ValidationTests
 
     [Theory]
     [InlineData("""{ "type": "media", "command": "stop" }""")]
+    [InlineData("""{ "type": "audio.mute", "mode": "toggle", "microphone": true, "feedback": "system" }""")]
+    [InlineData("""{ "type": "app.open", "bundleId": "org.example.App", "toggle": true, "cycleWindows": true }""")]
     [InlineData("""{ "type": "audio.mute", "mode": "maybe" }""")]
     [InlineData("""{ "type": "sequence", "onError": "ignore", "steps": [ { "type": "page.next" } ] }""")]
     [InlineData("""{ "type": "hotkey", "keys": "cmd+" }""")]

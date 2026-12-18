@@ -20,6 +20,8 @@ public static class ActionDescriber
         HotkeyAction h => "Atajo " + (h.Keys ?? "(sin definir)"),
         TextTypeAction => "Escribir texto",
         UrlOpenAction u => "Abrir " + Short(u.Url),
+        AudioMuteAction { Microphone: true } m => ActionKinds.MuteLabel(m.Mode ?? "toggle") + " · micrófono",
+        AppOpenAction { CycleWindows: true } a => "Recorrer ventanas de " + Short(a.BundleId ?? a.Path),
         AppOpenAction a => (a.Toggle == true ? "Mostrar u ocultar " : "Abrir ") + Short(a.BundleId ?? a.Path),
         FileOpenAction f => "Abrir " + Short(f.Path),
         PageGotoAction g => "Ir a la página " + (g.Page ?? "?"),
@@ -76,6 +78,9 @@ public static class ActionDescriber
                 break;
             case AppleScriptAction a:
                 Add("Script", a.Script);
+                break;
+            case AudioMuteAction { Microphone: true } m:
+                Add("Micrófono predeterminado de macOS", ActionKinds.MuteLabel(m.Mode ?? "toggle"));
                 break;
             case UrlOpenAction u:
                 Add("Dirección", u.Url);

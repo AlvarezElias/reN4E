@@ -14,11 +14,43 @@ public class AppToggleTests
             return app;
         }
 
+        public int? Cycled { get; private set; }
+        public PlatformResult CycleWindows(int pid)
+        {
+            Cycled = pid;
+            return PlatformResult.Ok();
+        }
+
         public bool Hide(int pid)
         {
             Hidden = pid;
             return CanHide;
         }
+    }
+
+    [Fact]
+    public async Task Cycling_focuses_the_app_first_then_uses_its_current_pid()
+    {
+        var active = new Active(new(54, "org.example.Editor", null));
+        var runner = new FakeProcessRunner();
+        var launcher = new AppLauncher(runner, active);
+        await launcher.OpenAppAsync("org.example.Other", cycleWindows: true);
+        Assert.Null(active.Cycled);
+        await launcher.OpenAppAsync("org.example.Editor", cycleWindows: true);
+        Assert.Equal(54, active.Cycled);
+        Assert.Null(active.Hidden);
+        Assert.Single(runner.Calls);
+    }
+
+    [Fact]
+    public void Cycle_order_survives_z_order_changes_and_closed_windows()
+    {
+        var order = WindowCycle.Order([1, 2, 3], [], 1, (a, b) => a == b);
+        Assert.Equal([2, 3, 1], order);
+        order = WindowCycle.Order([2, 1, 3], order, 2, (a, b) => a == b);
+        Assert.Equal([3, 1, 2], order);
+        order = WindowCycle.Order([3, 4, 1], order, 3, (a, b) => a == b);
+        Assert.Equal([1, 4, 3], order);
     }
 
     [Theory]

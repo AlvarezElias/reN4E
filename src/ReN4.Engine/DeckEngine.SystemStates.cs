@@ -117,6 +117,7 @@ public sealed partial class DeckEngine
             var source = group.Key;
             bool? active = source.Type switch
             {
+                "microphone.muted" => _deps.Audio.MicrophoneMuted(),
                 "audio.muted" => (await _deps.Audio.GetAsync(ct).ConfigureAwait(false)) is { Success: true } audio
                     ? audio.State?.Muted : null,
                 "app.running" => IsRunning(source.BundleId!),
@@ -128,12 +129,13 @@ public sealed partial class DeckEngine
                 },
                 _ => null,
             };
-            if (active is not { } value) continue;
+            // Never keep a "muted" badge when switching to an input that cannot report mute.
+            if (active is null && source.Type != "microphone.muted") continue;
             await WithGateAsync(async () =>
             {
                 if (!ReferenceEquals(watches, _watches)) return false;
                 foreach (var watch in group)
-                    if (_cycles.Observe(watch.States, value)) await PaintWatchAsync(watch).ConfigureAwait(false);
+                    if (_cycles.Observe(watch.States, active)) await PaintWatchAsync(watch).ConfigureAwait(false);
                 return true;
             }, ct).ConfigureAwait(false);
         }

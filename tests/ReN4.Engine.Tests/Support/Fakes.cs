@@ -20,9 +20,9 @@ internal sealed class FakeAppLauncher(CallLog log) : IAppLauncher
 {
     public PlatformResult Result { get; set; } = PlatformResult.Ok();
 
-    public Task<PlatformResult> OpenAppAsync(string bundleIdOrPath, CancellationToken cancellationToken = default, bool toggle = false)
+    public Task<PlatformResult> OpenAppAsync(string bundleIdOrPath, CancellationToken cancellationToken = default, bool toggle = false, bool cycleWindows = false)
     {
-        log.Add(toggle ? $"toggle:{bundleIdOrPath}" : $"app:{bundleIdOrPath}");
+        log.Add(cycleWindows ? $"cycle:{bundleIdOrPath}" : toggle ? $"toggle:{bundleIdOrPath}" : $"app:{bundleIdOrPath}");
         return Task.FromResult(Result);
     }
 
@@ -139,6 +139,15 @@ internal sealed class FakeScreenBrightness(CallLog log) : IScreenBrightness
 internal sealed class FakeAudio(CallLog log) : IAudioControl
 {
     private static AudioResult Done => new(true, "ok", new VolumeState(50, false));
+
+    public bool? InputMuted { get; set; } = false;
+    public bool? MicrophoneMuted() => InputMuted;
+    public PlatformResult SetMicrophoneMuted(bool? muted)
+    {
+        InputMuted = muted ?? !InputMuted;
+        log.Add("mic:" + InputMuted);
+        return PlatformResult.Ok();
+    }
 
     public AudioResult Reading { get; set; } = Done;
     public int Reads { get; private set; }

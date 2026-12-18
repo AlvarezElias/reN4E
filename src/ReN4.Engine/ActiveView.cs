@@ -31,10 +31,10 @@ internal sealed class PressCycles
         return index < 0 ? default : states[index];
     }
 
-    // Only the state gate writes system readings. A missing reading leaves the previous value intact.
-    public bool Observe(IReadOnlyList<ControlState> states, bool active)
+    // An explicit unknown reading restores the base appearance.
+    public bool Observe(IReadOnlyList<ControlState> states, bool? active)
     {
-        var index = active ? 1 : 0;
+        var index = active is null ? -1 : active.Value ? 1 : 0;
         var cursor = _positions.GetValue(states, _ => new Cursor { Index = -1 });
         return Interlocked.Exchange(ref cursor.Index, index) != index;
     }

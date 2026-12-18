@@ -25,6 +25,8 @@ Una tecla o perilla con `stateSource` requiere dos estados, en orden inactivo y 
 }
 ```
 
+Para el micrófono usa `"stateSource": {"type":"microphone.muted"}` y en la acción de silencio añade `"microphone":true`. La tecla refleja el silencio de la entrada predeterminada del Mac. Si el dispositivo deja de informar su estado, se vuelve al aspecto base. Una aplicación que haya elegido otra entrada puede seguir captando audio.
+
 `app.frontmost` y `app.running` siguen la app seleccionada por identificador. `media.playing` acepta únicamente `com.apple.Music` y `com.spotify.client`. Para otras apps queda T29. El motor comparte las consultas de los controles visibles y cancela las pendientes al cambiar de página, usuario o equipo, o al dormir las pantallas. La [guía del editor](editor.md#según-el-sistema) incluye una prueba manual.
 
 ## T27c · Importación de StreamDock

@@ -88,7 +88,7 @@ internal sealed class ActionExecutor(ExecutorServices services, IEngineOps ops, 
             case AppOpenAction open:
             {
                 var target = open.BundleId is { Length: > 0 } bundle ? context.Text(bundle) : context.Path(open.Path, home);
-                return await Leaf(token => Platform(services.Apps.OpenAppAsync(target, token, toggle: open.Toggle == true)), ct).ConfigureAwait(false);
+                return await Leaf(token => Platform(services.Apps.OpenAppAsync(target, token, toggle: open.Toggle == true, cycleWindows: open.CycleWindows == true)), ct).ConfigureAwait(false);
             }
 
             case UrlOpenAction url:
@@ -136,6 +136,9 @@ internal sealed class ActionExecutor(ExecutorServices services, IEngineOps ops, 
 
             case AudioVolumeAction { Feedback: "system" } volume:
                 return await SystemVolumeAsync(volume, context, ct).ConfigureAwait(false);
+
+            case AudioMuteAction { Microphone: true } mic:
+                return FromPlatform(services.Audio.SetMicrophoneMuted(mic.Mode switch { "on" => true, "off" => false, _ => null }));
 
             case AudioMuteAction { Feedback: "system" } mute:
                 return await SystemMuteAsync(mute, context, ct).ConfigureAwait(false);

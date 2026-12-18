@@ -12,6 +12,9 @@ public sealed record AudioResult(bool Success, string Message, VolumeState? Stat
 
 public interface IAudioControl
 {
+    bool? MicrophoneMuted();
+    PlatformResult SetMicrophoneMuted(bool? muted);
+
     Task<AudioResult> GetAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Sets the volume to <paramref name="percent"/> (0-100).</summary>
@@ -61,6 +64,10 @@ public sealed class AudioControl : IAudioControl
     ];
 
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+
+    private readonly Microphone _microphone = new();
+    public bool? MicrophoneMuted() => _microphone.Muted();
+    public PlatformResult SetMicrophoneMuted(bool? muted) => _microphone.Set(muted);
 
     private readonly IProcessRunner _runner;
 

@@ -14,6 +14,23 @@ public class SystemStateTests
         States + $",\"stateSource\":{{\"type\":\"{type}\",\"bundleId\":\"{id}\"}}";
 
     [Fact]
+    public async Task Microphone_source_follows_input_mute_independently()
+    {
+        await using var h = new EngineHarness();
+        h.WriteProfile("dev", J.Simple("dev", J.Key("1,1", Mute.Replace("audio.muted", "microphone.muted"))));
+        await h.StartAsync();
+        var first = h.Deck.KeyImage(0);
+        h.Audio.InputMuted = true;
+        await h.AdvanceAsync(2000);
+        Assert.NotEqual(first, h.Deck.KeyImage(0));
+        Assert.Equal(0, h.Audio.Reads);
+        var muted = h.Deck.KeyImage(0);
+        h.Audio.InputMuted = null;
+        await h.AdvanceAsync(2000);
+        Assert.NotEqual(muted, h.Deck.KeyImage(0));
+    }
+
+    [Fact]
     public async Task One_read_drives_key_and_zone_and_stops_during_sleep_or_disconnect()
     {
         await using var h = new EngineHarness();
