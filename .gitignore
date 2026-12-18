@@ -6,3 +6,6 @@ obj/
 .DS_Store
 TestResults/
 .claude/worktrees/
+
+# Local API credentials
+*.key

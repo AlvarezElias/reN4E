@@ -14,6 +14,9 @@
 else
 {
     <p>Para activar el servicio, crea una <a href="https://developers.giphy.com/dashboard/" target="_blank" rel="noreferrer">clave de API de GIPHY</a>. Se guardará en el Llavero de macOS.</p>
+    <label class="btn small file-btn">Elegir archivo .key…
+        <InputFile OnChange="ReadKey" accept=".key" disabled="@_busy" aria-label="Elegir archivo de clave" />
+    </label>
     <label>Clave de API <input type="password" maxlength="128" autocomplete="off" @bind="_key" @bind:event="oninput" /></label>
     <button type="button" class="btn" disabled="@(_busy || string.IsNullOrWhiteSpace(_key))" @onclick="() => Configure(_key)">Guardar y activar</button>
 }
@@ -58,6 +61,26 @@ else if (_items is not null)
         _enabled = result.Value?.Enabled == true;
         _error = result.Message;
         _busy = false;
+    }
+
+    private async Task ReadKey(InputFileChangeEventArgs args)
+    {
+        _key = "";
+        _error = null;
+        try
+        {
+            using var reader = new StreamReader(args.File.OpenReadStream(256, _stop.Token));
+            var key = (await reader.ReadToEndAsync(_stop.Token)).Trim();
+            if (key.Length is >= 8 and <= 128 && key.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))
+                _key = key;
+            else
+                _error = "El archivo debe contener únicamente la clave de GIPHY.";
+        }
+        catch (IOException)
+        {
+            _error = "No se pudo leer el archivo de clave o supera los 256 bytes.";
+        }
+        catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
     }
 
     private async Task Configure(string? key)
