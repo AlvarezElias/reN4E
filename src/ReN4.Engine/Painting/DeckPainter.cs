@@ -49,7 +49,7 @@ internal sealed class DeckPainter
             if (only is { } target && target != new Surface(DeckSurfaceKind.Key, i)) continue;
             var spec = view?.Page.Keys?.GetValueOrDefault(geometry.KeyCoordinate(i));
             if (spec?.States is { } states) spec = view!.Cycles.Current(states, spec.StateSource).Apply(spec);
-            plan.Add((new Surface(DeckSurfaceKind.Key, i), await _art.BuildKeyAsync(view, spec, ct).ConfigureAwait(false)));
+            plan.Add((new Surface(DeckSurfaceKind.Key, i), await _art.BuildKeyAsync(view, spec, ct, i).ConfigureAwait(false)));
         }
 
         for (var i = 0; i < geometry.Zones; i++)
@@ -58,7 +58,7 @@ internal sealed class DeckPainter
             var knob = view is null ? null : ProfileControls.Knob(view.Profile, view.Page, (i + 1).ToString())?.Value;
             var state = view?.Cycles.Current(knob?.States, knob?.StateSource) ?? default;
             if (knob?.States is not null) knob = state.Apply(knob);
-            plan.Add((new Surface(DeckSurfaceKind.Zone, i), await _art.BuildZoneAsync(view, knob, state.Style, ct).ConfigureAwait(false)));
+            plan.Add((new Surface(DeckSurfaceKind.Zone, i), await _art.BuildZoneAsync(view, knob, state.Style, ct, i).ConfigureAwait(false)));
         }
 
         var batch = new List<DeckImage>();
@@ -114,6 +114,7 @@ internal sealed class DeckPainter
         }
 
         _overlays.Clear();
+        _art.StopStreams();
         _shown.Clear();
         _gifs.Clear();
     }

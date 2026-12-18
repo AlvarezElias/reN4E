@@ -21,7 +21,8 @@ internal sealed record AnimatedArt(string Key, IReadOnlyList<KeyFrame> Frames, i
 /// Turns key and zone definitions into JPEGs (or animation frames), cached by what they look like. A broken icon
 /// becomes a visible warning on the key, never an exception.
 /// </summary>
-internal sealed class ArtBuilder(DeckGeometry geometry, IProfileFileStore files)
+internal sealed class ArtBuilder(DeckGeometry geometry, IProfileFileStore files,
+    Func<string, string, CancellationToken, Task<byte[]?>>? loadGiphy = null, Action<Surface>? repaint = null)
 {
     private const int MaxCachedArts = 160;
     private const long CacheBytes = 64L * 1024 * 1024;
@@ -36,6 +37,7 @@ internal sealed class ArtBuilder(DeckGeometry geometry, IProfileFileStore files)
     /// <summary>Points at another user's profiles and forgets everything cached.</summary>
     public void Rebind(IProfileFileStore newFiles)
     {
+        StopStreams();
         _files = newFiles;
         _assets.Clear();
         _arts.Clear();
@@ -44,19 +46,20 @@ internal sealed class ArtBuilder(DeckGeometry geometry, IProfileFileStore files)
     /// <summary>Forgets the icon files of one profile, after it changed on disk.</summary>
     public void InvalidateAssets(string profileId)
     {
+        foreach (var surface in _streams.Where(x => x.Value.Profile == profileId).Select(x => x.Key).ToArray()) Stop(surface);
         foreach (var key in _assets.Keys.Where(k => k.Profile == profileId).ToList())
         {
             _assets.Remove(key);
         }
     }
 
-    public Task<SurfaceArt> BuildKeyAsync(ActiveView? view, KeySpec? spec, CancellationToken ct) =>
-        BuildAsync(DeckSurfaceKind.Key, view, spec?.Title, spec?.Icon, spec?.Style, ct);
+    public Task<SurfaceArt> BuildKeyAsync(ActiveView? view, KeySpec? spec, CancellationToken ct, int index = 0) =>
+        BuildAsync(index, DeckSurfaceKind.Key, view, spec?.Title, spec?.Icon, spec?.Style, ct);
 
     /// <summary>A strip zone shows the title and icon of the knob below it: zones themselves only carry a tap action,
     /// and a zone without one does what pressing that knob does.</summary>
-    public Task<SurfaceArt> BuildZoneAsync(ActiveView? view, KnobSpec? knob, KeyStyle? style, CancellationToken ct) =>
-        BuildAsync(DeckSurfaceKind.Zone, view, knob?.Title, knob?.Icon, style, ct);
+    public Task<SurfaceArt> BuildZoneAsync(ActiveView? view, KnobSpec? knob, KeyStyle? style, CancellationToken ct, int index = 0) =>
+        BuildAsync(index, DeckSurfaceKind.Zone, view, knob?.Title, knob?.Icon, style, ct);
 
     /// <summary>Keeps the cache bounded: when it grows too much, only what is on screen stays.</summary>
     public void Trim(IEnumerable<SurfaceArt> inUse)
@@ -82,7 +85,7 @@ internal sealed class ArtBuilder(DeckGeometry geometry, IProfileFileStore files)
     }
 
     private async Task<SurfaceArt> BuildAsync(
-        DeckSurfaceKind kind, ActiveView? view, string? title, CoreIcon? icon, KeyStyle? style, CancellationToken ct)
+        int index, DeckSurfaceKind kind, ActiveView? view, string? title, CoreIcon? icon, KeyStyle? style, CancellationToken ct)
     {
         var variables = view?.Profile.Variables;
         var text = string.IsNullOrEmpty(title) ? null : VariableExpander.Expand(title, variables);
@@ -101,6 +104,12 @@ internal sealed class ArtBuilder(DeckGeometry geometry, IProfileFileStore files)
         var fit = icon?.Fit == "cover" ? IconFit.Cover : IconFit.Contain;
         var maxFps = icon?.MaxFps ?? DefaultMaxFps;
         var key = KeyFor(kind, request, text, style, iconBytes, problem, fit, maxFps);
+        var surface = new Surface(kind, index);
+        if (view is not null && icon?.GiphyId is { } id && CoreIcon.ValidGiphyId(id))
+        {
+            return await StreamAsync(surface, view.UserId, view.ProfileId, id, key, request, fit, maxFps).ConfigureAwait(false);
+        }
+        Stop(surface);
         if (_arts.TryGetValue(key, out var cached))
         {
             return cached;
@@ -109,6 +118,48 @@ internal sealed class ArtBuilder(DeckGeometry geometry, IProfileFileStore files)
         var art = Render(key, request, iconBytes, fit, maxFps, problem, ct);
         _arts[key] = art;
         return art;
+    }
+
+    // Only the live surface owns its playback frames. No remote content enters the profile or art cache.
+    private sealed record Playback(string Profile, string Key, CancellationTokenSource Stop, Task<SurfaceArt> Result);
+    private readonly Dictionary<Surface, Playback> _streams = [];
+
+    private void Stop(Surface surface)
+    {
+        if (!_streams.Remove(surface, out var stream)) return;
+        stream.Stop.Cancel();
+        stream.Stop.Dispose();
+    }
+
+    public void StopStreams()
+    {
+        foreach (var surface in _streams.Keys.ToArray()) Stop(surface);
+    }
+
+    private async Task<SurfaceArt> StreamAsync(Surface surface, string user, string profile, string id, string key, KeyRenderRequest request, IconFit fit, int fps)
+    {
+        key = $"giphy:{user}:{id}:{key}";
+        if (!_streams.TryGetValue(surface, out var stream) || stream.Profile != profile || stream.Key != key)
+        {
+            Stop(surface);
+            var stop = new CancellationTokenSource();
+            var token = stop.Token;
+            // Network and decoding run outside the engine lock. Completion requests a fresh read of the current view.
+            var result = Task.Run(async () =>
+            {
+                try
+                {
+                    if (loadGiphy is not null && await loadGiphy(user, id, token).ConfigureAwait(false) is { } bytes)
+                        return Render(key, request, bytes, fit, fps, null, token);
+                }
+                catch (Exception) when (!token.IsCancellationRequested) { }
+                return Warning(key, request, "GIPHY sin acceso");
+            }, token);
+            _streams[surface] = stream = new Playback(profile, key, stop, result);
+            _ = result.ContinueWith(_ => repaint?.Invoke(surface), token, TaskContinuationOptions.None, TaskScheduler.Default);
+        }
+        if (stream.Result.IsCompletedSuccessfully) return await stream.Result.ConfigureAwait(false);
+        return Render(key + ":pending", request, null, fit, fps, null, CancellationToken.None);
     }
 
     private async Task<byte[]?> ReadAssetAsync(string profileId, string path, CancellationToken ct)

@@ -4,6 +4,29 @@ namespace ReN4.Engine.Tests;
 /// <summary>The animation scheduler, driven by the fake clock: no test waits for real time.</summary>
 public class GifTests
 {
+    [Fact]
+    public async Task Giphy_loads_outside_the_engine_lock_and_refresh_discards_the_old_frames()
+    {
+        var response = new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var count = 0;
+        await using var h = new EngineHarness(options: new DeckEngineOptions
+        {
+            LoadGiphy = (_, id, ct) => Interlocked.Increment(ref count) == 1 && id == "abc123"
+                ? response.Task.WaitAsync(ct) : Task.FromResult<byte[]?>(null)
+        });
+        h.WriteProfile("dev", J.Simple("dev", J.Key("1,1", "\"icon\":{\"giphyId\":\"abc123\"}")));
+        await h.StartAsync();
+        Assert.False(Shows(h, 0, Red));
+        response.SetResult(TestImages.Gif(16, 16, (0, 10), (1, 20)));
+        for (var i = 0; i < 200 && !Shows(h, 0, Red); i++) await Task.Delay(10);
+        Assert.True(Shows(h, 0, Red));
+        await h.AdvanceAsync(100);
+        Assert.True(Shows(h, 0, Blue));
+        h.Engine.RefreshGiphy();
+        await h.IdleAsync();
+        Assert.False(Shows(h, 0, Blue));
+    }
+
     private static readonly (byte R, byte G, byte B) Red = (255, 0, 0);
     private static readonly (byte R, byte G, byte B) Blue = (0, 0, 255);
 

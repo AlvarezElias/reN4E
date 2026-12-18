@@ -5,7 +5,7 @@ using ReN4.Rendering;
 namespace ReN4.Host.Api;
 
 /// <summary>
-/// Search and save icons from a public catalogue (Iconify). The only endpoints that make the host reach the internet; they
+/// Search and save icons from a public catalogue (Iconify). These endpoints
 /// answer 403 while the user's <c>icons.online</c> preference is off.
 /// </summary>
 internal static class OnlineIconEndpoints

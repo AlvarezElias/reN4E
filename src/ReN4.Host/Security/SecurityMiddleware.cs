@@ -148,7 +148,7 @@ internal static class SecurityMiddleware
             headers["X-Frame-Options"] = "DENY";
             headers["Content-Security-Policy"] =
                 "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; " +
-                $"img-src 'self' data: blob:; connect-src 'self' ws://127.0.0.1:{port} ws://localhost:{port}; " +
+                $"img-src 'self' data: blob: https://media.giphy.com https://media0.giphy.com https://media1.giphy.com https://media2.giphy.com https://media3.giphy.com https://media4.giphy.com; connect-src 'self' ws://127.0.0.1:{port} ws://localhost:{port}; " +
                 "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
             if (context.Request.Path.StartsWithSegments("/api") || context.Request.Path.StartsWithSegments("/auth"))
             {

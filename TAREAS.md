@@ -935,9 +935,9 @@ Salen de la prueba con el equipo. La idea es ir sumándolas de a una; cada una s
 - **T28 · GIF en teclas y zonas (pedido del usuario, 2026-12-16).**
   - **T28a integrada.** Búsqueda sin conexión en el perfil y todos los packs. El motor adapta el original para cada pantalla y reduce los cuadros. Los clips extremos pueden quedar recortados o estáticos. [Límites y prueba pendiente en el N4E](docs/editor.md#gif-en-teclas-y-zonas). Queda evaluar videos cortos.
   - **Fuentes:**
-    - **GIPHY pendiente.** La [guía oficial](https://developers.giphy.com/docs/api/) prohíbe guardar copias de los archivos obtenidos por la API. El perfil necesita conservarlas para funcionar sin conexión y exportarse. Antes de integrar hay que resolver ese permiso. Se prevén clave en el Llavero y atribución «Powered by GIPHY».
+    - **[GIPHY integrado en línea](docs/editor.md#gif-de-giphy).** El perfil conserva solo el ID según la [guía de integración](https://developers.giphy.com/docs/api/). Verificado con servicio y Llavero simulados. Pendiente probar con clave real y N4E.
     - **T28b pendiente.** Evaluar colecciones animadas de Iconify (`svg-spinners`, `line-md`) y compatibilidad del rasterizador con `animate` y `animateTransform`.
-    - **Tenor (Google):** verificar si su API sigue abierta a apps nuevas.
+    - **Tenor (Google):** [sin acceso para clientes nuevos desde enero de 2026](https://developers.google.com/tenor/guides/quickstart?hl=es).
     - **Wikimedia Commons:** abierta y sin clave, pero pocos GIF útiles.
   - Encaja con T25: "ponele un GIF de fuego a la tecla de deploy".
 - **T29 · Lo que suena ahora, en una tecla o en la franja (para analizar).** Un tipo de tecla o de zona que muestra el título, el artista, la carátula y el avance de lo que se reproduce, y un uso como estado de T27. Música y Spotify salen por AppleScript (público). Para cualquier otra app, como YouTube en el navegador, solo hay una vía no pública (ver [docs/macos-integracion.md](docs/macos-integracion.md) §3.10): queda desactivada hasta que el usuario lea un aviso y lo acepte, y si no acepta, no se instala ni se ejecuta nada. Abre la puerta a otras teclas de información, como hora, CPU o temperatura.

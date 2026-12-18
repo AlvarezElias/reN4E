@@ -168,7 +168,9 @@
     "icon": {
       "type": "object",
       "description": "Imagen de la tecla o perilla.",
+      "not": { "required": ["file", "giphyId"] },
       "properties": {
+        "giphyId": { "type": "string", "pattern": "^[a-zA-Z0-9]{1,64}$" },
         "file": { "type": "string", "description": "Ruta relativa dentro de la carpeta del perfil. No puede ser absoluta ni contener \"..\"." },
         "fit": { "enum": ["contain", "cover"], "description": "Cómo se ajusta la imagen: entera (contain) o llenando el recuadro (cover)." },
         "maxFps": { "type": "integer", "minimum": 1, "maximum": 30, "description": "Cuadros por segundo máximos para un GIF." }

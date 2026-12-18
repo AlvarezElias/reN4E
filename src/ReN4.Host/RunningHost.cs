@@ -250,6 +250,7 @@ public sealed class RunningHost : IAsyncDisposable
         InterchangeEndpoints.Map(app, services);
         IconPackEndpoints.Map(app, services);
         AppEndpoints.Map(app, services);
+        GiphyEndpoints.Map(app, services);
         OnlineIconEndpoints.Map(app, services);
         RuntimeEndpoints.Map(app, services, app.Lifetime);
         app.MapFallbackToFile("index.html");

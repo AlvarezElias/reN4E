@@ -3,6 +3,16 @@
 
 <Modal Title="Buscar GIF" OnClose="OnClose" CssClass="wide icon-picker">
     <ChildContent>
+        <div class="icon-actions">
+            <button type="button" class="btn small" disabled="@(!_online)" @onclick="() => _online = false">Perfil y packs</button>
+            <button type="button" class="btn small" disabled="@_online" @onclick="() => _online = true">GIPHY</button>
+        </div>
+        @if (_online)
+        {
+            <GiphyPicker OnSelect="OnGiphy" />
+        }
+        else
+        {
         <TextField Label="Buscar GIF por nombre o etiqueta" Value="@_query" ValueChanged="Search"
                    MaxLength="200" Placeholder="Por ejemplo, música" Help="Busca en este perfil y en todos tus packs instalados. Funciona sin conexión." />
         @if (_local.Count > 0)
@@ -55,6 +65,7 @@
             <p role="status">@(string.IsNullOrWhiteSpace(_query) ? "Todavía no hay GIF en este perfil ni en tus packs." : "No se encontraron GIF para esa búsqueda.")</p>
             <p class="help">Para añadir uno desde tu Mac, cierra esta ventana y pulsa «Elegir imagen…». También puedes importar un pack en «Buscar iconos…» → «Mis packs».</p>
         }
+        }
     </ChildContent>
     <Footer>
         <button type="button" class="btn" @onclick="OnClose">Cerrar</button>
@@ -73,6 +84,8 @@
     private List<string> _local = [];
     private int _visible = 24;
     private int _total;
+    [Parameter] public EventCallback<string> OnGiphy { get; set; }
+    private bool _online;
     private bool _loading;
     private bool _picking;
     private string? _error;

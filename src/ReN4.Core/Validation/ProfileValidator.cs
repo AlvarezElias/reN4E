@@ -219,6 +219,8 @@ public static class ProfileValidator
         private void ValidateIcon(IconSpec? icon, string path)
         {
             if (icon is null) return;
+            if (icon.GiphyId is { } id && (!IconSpec.ValidGiphyId(id) || icon.File is not null))
+                Error(path + "/giphyId", IssueCodes.ValueInvalid, "Usa solo un identificador de GIPHY de hasta 64 letras y números, sin archivo.");
             if (icon.File is { } file)
             {
                 if (!IsSafeRelativePath(file))

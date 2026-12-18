@@ -104,6 +104,9 @@ public sealed record IconSpec
 {
     /// <summary>Path relative to the profile folder.</summary>
     public string? File { get; init; }
+    public string? GiphyId { get; init; }
+    public static bool ValidGiphyId(string? id) => id is { Length: >= 1 and <= 64 } && id.All(char.IsAsciiLetterOrDigit);
+
     /// <summary>"contain" or "cover".</summary>
     public string? Fit { get; init; }
     public int? MaxFps { get; init; }

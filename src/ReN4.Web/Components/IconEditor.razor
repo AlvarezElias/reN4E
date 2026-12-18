@@ -1,6 +1,7 @@
 @* Picks, previews and adjusts the image of a key or knob. *@
 @{
     var url = (Icon ?? InheritedIcon)?.File is { Length: > 0 } file && ProfileValidator.IsSafeRelativePath(file) ? Ctx.AssetUrl(file) : null;
+    var remote = (Icon ?? InheritedIcon)?.GiphyId;
     var issues = Ctx.IssuesAt(Path + "/file");
 }
 
@@ -14,7 +15,7 @@
             }
             else
             {
-                <span class="muted">Sin imagen</span>
+                <span class="muted">@(remote is null ? "Sin imagen" : "GIPHY")</span>
             }
         </div>
         <div class="icon-actions">
@@ -28,13 +29,17 @@
             {
                 <small class="help">Usa la imagen base.</small>
             }
-            @if (Icon?.File is not null)
+            @if (Icon is { File: not null } or { GiphyId: not null })
             {
                 <button type="button" class="btn small" @onclick="Clear">Quitar</button>
-                <code class="muted file-name">@Icon.File</code>
+                <code class="muted file-name">@(Icon.File ?? Icon.GiphyId)</code>
             }
         </div>
     </div>
+    @if (remote is not null && IconSpec.ValidGiphyId(remote))
+    {
+        <a href="@($"https://giphy.com/gifs/{remote}")" target="_blank" rel="noreferrer">Ver el GIF y su autor en GIPHY</a>
+    }
     @if (_busy)
     {
         <small class="help" role="status">Subiendo…</small>
@@ -49,14 +54,14 @@
     }
     <small class="help">PNG, JPG, GIF, WebP o BMP, hasta 32 MB. El equipo recibe un JPEG de máximo 10 KB por tecla; las imágenes grandes se reducen solas.</small>
 
-    @if (Icon?.File is not null)
+    @if (Icon is { File: not null } or { GiphyId: not null })
     {
         <SelectField Label="Ajuste" Value="@(Icon.Fit ?? "contain")" Path="@(Path + "/fit")"
                      Options="@(new List<(string, string)> { ("contain", "Mostrar completa"), ("cover", "Llenar la tecla (recorta)") })"
                      ValueChanged="@(v => Change(Icon with { Fit = v == "contain" ? null : v }, "fit"))" />
-        @if (IconNaming.IsAnimatable(Icon.File))
+        @if (Icon.GiphyId is not null || IconNaming.IsAnimatable(Icon.File!))
         {
-            <p class="help">El equipo adapta la animación a @(Path.Contains("/knobs/") ? "la zona de 176 × 112" : "la tecla de 112 × 112") píxeles. Si es muy larga, reduce cuadros. El archivo original se conserva.</p>
+            <p class="help">El equipo adapta la animación a @(Path.Contains("/knobs/") ? "la zona de 176 × 112" : "la tecla de 112 × 112") píxeles. Si es muy larga, reduce cuadros. @(Icon.GiphyId is null ? "El archivo original se conserva." : "GIPHY necesita conexión. El perfil solo guarda el identificador.")</p>
             <NumberField Label="Cuadros por segundo (máximo)" Value="@Icon.MaxFps" Path="@(Path + "/maxFps")" Min="1" Max="30"
                          Placeholder="15" Help="De 1 a 30, con 15 por defecto. Las teclas y las zonas comparten 60 actualizaciones por segundo."
                          ValueChanged="@(v => Change(Icon with { MaxFps = v }, "maxFps"))" />
@@ -66,7 +71,7 @@
 
 @if (_gifs)
 {
-    <GifPicker OnClose="() => _gifs = false" OnReuse="Reuse" OnPicked="PickedFromPack" />
+    <GifPicker OnGiphy="ChooseGiphy" OnClose="() => _gifs = false" OnReuse="Reuse" OnPicked="PickedFromPack" />
 }
 
 @if (_picker)
@@ -79,11 +84,18 @@
     private bool _picker;
     private bool _gifs;
 
+    private Task ChooseGiphy(string id)
+    {
+        _gifs = false;
+        _error = null;
+        return IconChanged.InvokeAsync((Icon ?? new IconSpec()) with { File = null, GiphyId = id });
+    }
+
     private async Task Reuse(string file)
     {
         _gifs = false;
         _error = null;
-        await IconChanged.InvokeAsync((Icon ?? new IconSpec()) with { File = file });
+        await IconChanged.InvokeAsync((Icon ?? new IconSpec()) with { GiphyId = null, File = file });
     }
     private string? _error;
 
@@ -122,7 +134,7 @@
     {
         var (path, error) = await Ctx.Session.UploadIconAsync(fileName, data);
         if (path is null) _error = error;
-        else await IconChanged.InvokeAsync(ProfileOps.TidyIcon((Icon ?? new IconSpec()) with { File = path }));
+        else await IconChanged.InvokeAsync(ProfileOps.TidyIcon((Icon ?? new IconSpec()) with { GiphyId = null, File = path }));
     }
 
     private async Task Upload(InputFileChangeEventArgs e)

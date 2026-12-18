@@ -390,7 +390,7 @@ public static class ProfileOps
     public static bool StyleIsEmpty(KeyStyle s) =>
         s.Background is null && s.TitleColor is null && s.TitleSize is null && s.TitlePosition is null && s.ShowTitle is null;
 
-    public static bool IconIsEmpty(IconSpec i) => i.File is null && i.Fit is null && i.MaxFps is null;
+    public static bool IconIsEmpty(IconSpec i) => i.File is null && i.GiphyId is null && i.Fit is null && i.MaxFps is null;
 
     /// <summary>Text fields send an empty string when cleared; the JSON should simply not have the property.</summary>
     public static string? NullIfEmpty(string? text) => string.IsNullOrEmpty(text) ? null : text;

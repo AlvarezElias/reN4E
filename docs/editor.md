@@ -124,6 +124,12 @@ Para probar el silencio, elige **Silencio del Mac**, configura en **Base** la ac
 
 Los botones del editor previsualizan cada aspecto. En el equipo, una pulsación ejecuta la acción que corresponda a la lectura actual. La base se usa hasta recibir la primera lectura. Si se pierde una lectura se conserva la anterior. El foco sigue los avisos de macOS. Las demás fuentes se comprueban cada dos segundos y tras ejecutar una acción correctamente. Solo se consultan las fuentes visibles con la botonera conectada y alguna pantalla despierta.
 
+### GIF de GIPHY
+
+En **Imagen → Buscar GIF… → GIPHY**, pega una [clave de API](https://developers.giphy.com/dashboard/) y pulsa **Guardar y activar**. Se guarda en el Llavero de macOS para el usuario actual de reN4. Escribe una búsqueda, pulsa **Buscar**, elige el GIF y guarda el perfil. **Desactivar y borrar clave** detiene la reproducción en línea y elimina la clave.
+
+GIPHY recibe las búsquedas, las consultas de los GIF visibles y las solicitudes de miniaturas. Los resultados se muestran por separado. El perfil guarda solo `icon.giphyId`. Los cuadros se preparan en memoria mientras se muestra el control. Si no hay acceso, la botonera avisa y las acciones siguen funcionando. Cambia de página y vuelve para reintentar. En otro Mac o usuario hay que activar el servicio y elegir el GIF para autorizarlo. Para usar la botonera sin conexión, elige un archivo local.
+
 ### GIF en teclas y zonas
 
 Elige una tecla o la perilla que está debajo de la zona. Con **Elegir imagen…** puedes cargar un archivo. Con **Buscar GIF…** puedes explorar sin conexión los GIF del perfil y de todos los packs instalados. Prueba con «musica» para encontrar «Música». En los packs también puedes buscar por etiquetas.

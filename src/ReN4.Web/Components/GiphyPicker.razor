@@ -1,0 +1,100 @@
+@implements IDisposable
+@inject AppState App
+
+<img src="powered-by-giphy.png" width="180" alt="Powered by GIPHY" />
+<p class="help">La búsqueda y los GIF elegidos se consultan en GIPHY. Necesitan internet. Al exportar se guarda solo el identificador. En otro Mac tendrás que volver a elegir el GIF.</p>
+@if (_enabled)
+{
+    <form @onsubmit="Search" @onsubmit:preventDefault>
+        <label>Buscar en GIPHY <input type="search" maxlength="50" @bind="_query" @bind:event="oninput" placeholder="Por ejemplo, fuego" /></label>
+        <button type="submit" class="btn" disabled="@(_busy || string.IsNullOrWhiteSpace(_query))">Buscar</button>
+        <button type="button" class="btn small" disabled="@_busy" @onclick="() => Configure(null)">Desactivar y borrar clave</button>
+    </form>
+}
+else
+{
+    <p>Para activar el servicio, crea una <a href="https://developers.giphy.com/dashboard/" target="_blank" rel="noreferrer">clave de API de GIPHY</a>. Se guardará en el Llavero de macOS.</p>
+    <label>Clave de API <input type="password" maxlength="128" autocomplete="off" @bind="_key" @bind:event="oninput" /></label>
+    <button type="button" class="btn" disabled="@(_busy || string.IsNullOrWhiteSpace(_key))" @onclick="() => Configure(_key)">Guardar y activar</button>
+}
+@if (_busy)
+{
+    <p role="status">Cargando…</p>
+}
+@if (_error is not null)
+{
+    <p class="banner error" role="alert">@_error</p>
+}
+@if (_items is { Count: 0 })
+{
+    <p role="status">No se encontraron GIF.</p>
+}
+else if (_items is not null)
+{
+    <div class="icon-grid">
+        @foreach (var item in _items)
+        {
+            <button type="button" class="icon-cell" title="@item.Title" disabled="@_busy" @onclick="() => Choose(item)">
+                <img src="@item.Preview" alt="@item.Title" loading="lazy" referrerpolicy="no-referrer" />
+                <span class="icon-cell-name">@item.Credit</span>
+            </button>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public EventCallback<string> OnSelect { get; set; }
+    private readonly CancellationTokenSource _stop = new();
+    private bool _enabled;
+    private bool _busy = true;
+    private string _key = "";
+    private string _query = "";
+    private string? _error;
+    private List<GiphyItem>? _items;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await App.Api.GiphySettingsAsync(_stop.Token);
+        _enabled = result.Value?.Enabled == true;
+        _error = result.Message;
+        _busy = false;
+    }
+
+    private async Task Configure(string? key)
+    {
+        _busy = true;
+        _items = null;
+        _key = "";
+        var result = await App.Api.ConfigureGiphyAsync(key, _stop.Token);
+        if (result.IsOk) _enabled = result.Value!.Enabled;
+        _error = result.Message;
+        _busy = false;
+    }
+
+    private async Task Search()
+    {
+        if (_busy || string.IsNullOrWhiteSpace(_query)) return;
+        _busy = true;
+        _items = null;
+        _error = null;
+        var result = await App.Api.SearchGiphyAsync(_query.Trim(), _stop.Token);
+        _items = result.Value?.Items;
+        _error = result.Message;
+        _busy = false;
+    }
+
+    private async Task Choose(GiphyItem item)
+    {
+        _busy = true;
+        var result = await App.Api.SelectGiphyAsync(item.Id, _stop.Token);
+        _error = result.Message;
+        _busy = false;
+        if (result.IsOk && !_stop.IsCancellationRequested) await OnSelect.InvokeAsync(item.Id);
+    }
+
+    public void Dispose()
+    {
+        _stop.Cancel();
+        _stop.Dispose();
+    }
+}

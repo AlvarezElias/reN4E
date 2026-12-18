@@ -44,6 +44,7 @@ internal sealed class EngineRuntime : IDeckRuntime, IAsyncDisposable
             new DeckEngineOptions
             {
                 UserId = services.Workspace.Current.UserId,
+                LoadGiphy = (user, id, ct) => Api.GiphyEndpoints.Play(services, user, id, ct),
                 Log = log,
             });
         return new EngineRuntime(frontmost, engine);
@@ -61,6 +62,8 @@ internal sealed class EngineRuntime : IDeckRuntime, IAsyncDisposable
         add => _engine.EventRaised += value;
         remove => _engine.EventRaised -= value;
     }
+
+    internal void RefreshGiphy() => _engine.RefreshGiphy();
 
     public RuntimeStatus GetStatus() => _engine.GetStatus();
 

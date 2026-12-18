@@ -206,11 +206,22 @@ Para usar un icono en un perfil, el editor descarga la imagen y la sube con `PUT
 
 Se buscan paquetes `.app` en `/Applications`, `/System/Applications` y `~/Applications`, hasta tres niveles de subcarpetas. Se omiten directorios ocultos, enlaces, apps auxiliares dentro de otros paquetes de aplicación e identificadores incompatibles. CoreFoundation lee los metadatos. Solo se devuelve un resultado por identificador. No se envían rutas ni se guarda el inventario en la base. Un perfil conserva el identificador elegido.
 
+### GIPHY
+
+El cliente de escritorio consulta directamente la API y descarga el GIF para el panel. El navegador carga las miniaturas desde los servidores de imágenes de GIPHY. La [guía de integración](https://developers.giphy.com/docs/api/) restringe el almacenamiento de copias. Los datos de reproducción no se escriben en disco ni se exportan.
+
+| Ruta | Resultado |
+| --- | --- |
+| `GET /api/giphy/settings` | Devuelve `{enabled}` para el usuario activo. Por defecto está desactivado. |
+| `PUT /api/giphy/settings` | Recibe `{"key":"…"}` para activar o `{"key":null}` para desactivar y eliminar la clave del Llavero. Devuelve solo `{enabled}`. |
+| `GET /api/giphy/search?q=…` | Hasta 24 resultados en `items`, con `id`, `preview`, `credit` y `title`. Consulta de hasta 50 caracteres y clasificación G. |
+| `POST /api/giphy/select/{id}` | Autoriza ese identificador para el usuario local. Los perfiles solo pueden usar identificadores alfanuméricos de 1 a 64 caracteres, excluyentes con `icon.file`. |
+
 ### Iconos desde internet (Iconify)
 
 El editor inicia una búsqueda general sin `prefix` tras una pausa de 350 ms. Convierte localmente algunas palabras comunes del español al inglés y cancela las consultas obsoletas. El host consulta hasta cuatro colecciones en paralelo por búsqueda y conserva el orden de los resultados.
 
-Búsqueda de iconos en el catálogo público **Iconify** (`https://api.iconify.design`) para guardarlos como un pack local. Es lo único que hace que el host salga a internet. Las respuestas de errores de red no son excepciones: son un mensaje en español (por ejemplo "No se pudo conectar con Iconify…") con **502**.
+Búsqueda de iconos en el catálogo público **Iconify** (`https://api.iconify.design`) para guardarlos como un pack local. Las respuestas de errores de red no son excepciones: son un mensaje en español (por ejemplo "No se pudo conectar con Iconify…") con **502**.
 
 Reglas de la salida a internet (`src/ReN4.Host/OnlineIcons/`):
 

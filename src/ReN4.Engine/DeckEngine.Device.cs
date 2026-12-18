@@ -128,7 +128,10 @@ public sealed partial class DeckEngine
                 ? painter.PaintAsync(_view, false, _shutdown.Token, surface)
                 : Task.CompletedTask)));
         _painter = new DeckPainter(
-            device, new ArtBuilder(device.Geometry, _files!), _gifs, _time, OnOverlayElapsed, _log);
+            device, new ArtBuilder(device.Geometry, _files!, _options.LoadGiphy,
+                surface => SpawnState(() => _displayAwake && _painter is { } active
+                    ? active.PaintAsync(_view, false, _shutdown.Token, surface)
+                    : Task.CompletedTask)), _gifs, _time, OnOverlayElapsed, _log);
         _displayAwake = _deps.ReadDisplayAwake?.Invoke() ?? _displayAwake;
         _gifs.SetPaused(!_displayAwake);
 
@@ -235,6 +238,14 @@ public sealed partial class DeckEngine
             return Task.CompletedTask;
         });
     }
+
+    public void RefreshGiphy() => SpawnState(() =>
+    {
+        _painter?.Art.StopStreams();
+        return _displayAwake && _painter is { } painter
+            ? painter.PaintAsync(_view, false, _shutdown.Token)
+            : Task.CompletedTask;
+    });
 
     private void OnOverlayElapsed(Surface surface) =>
         SpawnState(() =>
