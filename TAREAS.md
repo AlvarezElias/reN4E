@@ -42,7 +42,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T28b | [Iconos animados de Iconify](docs/editor.md) | Codex | T26, T28a | integrada, pendiente probar en el N4E |
 | T30 | Biblioteca de plantillas en el editor | — | T07, T31 | pendiente |
 | T31 | [Escritorio, ventanas y micrófono](docs/escritorio.md) | Codex | T14, T17, T27b | integrada, pendiente prueba en el N4E |
-| T32a | [Proteger el borrador durante el guardado](docs/revision-n4e/plan.md) | ren4-dev · high | T08, T13 | en curso |
+| T32a | [Proteger el borrador durante el guardado](docs/revision-n4e/plan.md) | ren4-dev · high | T08, T13 | integrada |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -150,6 +150,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 | 2026-12-18 | T31 integrada. Importación del paquete y tres páginas verificadas en Chrome. Pasan 2 133 pruebas y se omiten 12 manuales. El micrófono predeterminado admite silencio según la consulta de capacidades. No se modificó el audio. |
 | 2026-12-17 | [Evaluación de un segundo editor en SwiftUI](docs/editor-swiftui.md). Propuesta sin iniciar, con host C# compartido. |
 | 2026-12-20 | T32a en curso. Primera etapa de la revisión del editor N4E. |
+| 2026-12-20 | T32a integrada en `ec254fc`. Pasaron 2.139 pruebas y se omitieron 12 manuales. Sigue la confirmación de perfil y página en el N4E. |
 
 ---
 

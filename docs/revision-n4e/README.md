@@ -4,6 +4,8 @@ Revisión del 19 de diciembre de 2026 sobre `11e9e10` con cambios locales en el 
 
 [Pruebas y resultados](pruebas.md) · [Concepto de interacción](concepto.md) · [Plan de implementación](plan.md)
 
+**Actualización del 20 de diciembre de 2026.** T32a corrigió el P0 de guardado. El diagnóstico original se conserva abajo para comparar con la [verificación de T32a](pruebas.md#verificación-de-t32a).
+
 La réplica puede servir para configurar el equipo y comprobar su respuesta. Antes de sumar profundidad y movimiento, hay que corregir la identificación de la versión guardada y la persistencia de las señales físicas.
 
 ## 1. Hallazgos priorizados

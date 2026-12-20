@@ -35,9 +35,9 @@ El script imprime observaciones. Un código de salida cero indica que terminó l
 | Página | Mantener una tecla en A y pasar a B. | La tecla queda apagada en B. |
 | USB y WebSocket | Desconectar primero el equipo y después el canal de eventos. | Sin actividad ni confirmación de pantalla activa en ambos casos. |
 
-El caso de guardado reproduce la secuencia en EditorState. Queda pendiente probar la petición HTTP con respuesta demorada y la pila de deshacer. Si cambia la firma de MarkSaved, adaptar la llamada para identificar la versión enviada.
+El script comprueba el estado y el primer paso de deshacer. La prueba automatizada de T32a también verifica el cuerpo de la petición HTTP y la pila de rehacer.
 
-## Salida observada
+## Salida original
 
 Repetición del 19 de diciembre de 2026 sobre los binarios Debug locales existentes.
 
@@ -50,3 +50,16 @@ ws off lit=false showing=true
 ```
 
 La perilla 1 sigue iluminada al segundo. La confirmación de A marca B como guardada. La tecla persiste al cambiar de página y al desconectar USB. Al perder el WebSocket se apaga, pero la consulta de perfil activo sigue devolviendo verdadero.
+
+## Verificación de T32a
+
+El 20 de diciembre de 2026 se reprodujo el fallo en `411a257` con los cambios locales del editor. Con la corrección `39957db`, la misma secuencia de ediciones dio este resultado.
+
+```text
+sent=A saved=A current=B dirty=true
+undo current=A dirty=false
+```
+
+En [SessionAndLiveTests.cs](../../tests/ReN4.Web.Tests/SessionAndLiveTests.cs), el servidor simulado recibe A y permite editar B antes de responder. La prueba cubre éxito, conflicto, error del servidor y rechazo de validación. En los cuatro casos, rehacer recupera B pendiente. Los errores de validación de A no se aplican a B.
+
+La compilación de `ec254fc` con los cambios locales terminó sin advertencias ni errores. Pasaron 2.139 pruebas y se omitieron 12 manuales. Durante la revisión aislada, una prueba de concurrencia del motor agotó el tiempo una vez y pasó en las repeticiones. La simulación todavía reproduce los fallos de actividad y desconexión. Esta etapa no incluyó navegador ni equipo físico.
