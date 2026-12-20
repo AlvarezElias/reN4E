@@ -14,7 +14,13 @@ public sealed class EditorState
     /// <summary>Edits to the same field closer than this are one undo step (typing a title is not 20 steps).</summary>
     public static readonly TimeSpan CoalesceWindow = TimeSpan.FromSeconds(1.5);
 
-    private sealed record Snapshot(long Id, Profile Profile);
+    public sealed class Snapshot
+    {
+        internal Snapshot(long id, Profile profile) => (Id, Profile) = (id, profile);
+
+        internal long Id { get; }
+        public Profile Profile { get; }
+    }
 
     private readonly TimeProvider _clock;
     private readonly List<Snapshot> _undo = [];
@@ -119,13 +125,20 @@ public sealed class EditorState
         return true;
     }
 
-    /// <summary>Marks the current profile as the one on disk, with the revision the server gave.</summary>
-    public void MarkSaved(string revision)
+    /// <summary>Keep the sent version reachable by undo even if typing continues during the request.</summary>
+    public Snapshot CaptureForSave()
     {
-        _savedId = _current.Id;
-        Saved = _current.Profile;
-        Revision = revision;
         _lastKey = null;
+        return _current;
+    }
+
+    internal bool IsCurrent(Snapshot snapshot) => _current == snapshot;
+
+    public void MarkSaved(Snapshot sent, string revision)
+    {
+        _savedId = sent.Id;
+        Saved = sent.Profile;
+        Revision = revision;
         _serverIssues = [];
         _issues = Validate();
         Changed?.Invoke();

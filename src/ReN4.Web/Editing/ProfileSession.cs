@@ -172,12 +172,13 @@ public sealed class ProfileSession(ApiClient api, TimeProvider? clock = null)
 
         if (state.Revision is null) return new SaveOutcome(SaveKind.Failed, "No se conoce la revisión del archivo. Vuelve a cargar el perfil.");
 
+        var sent = state.CaptureForSave();
         Saving = true;
         Changed?.Invoke();
         try
         {
-            var result = await api.SaveProfileAsync(id, state.Profile, state.Revision, approveEdited, ct).ConfigureAwait(false);
-            return await AfterSaveAsync(state, result, ct).ConfigureAwait(false);
+            var result = await api.SaveProfileAsync(id, sent.Profile, state.Revision, approveEdited, ct).ConfigureAwait(false);
+            return await AfterSaveAsync(state, sent, result, ct).ConfigureAwait(false);
         }
         finally
         {
@@ -205,12 +206,12 @@ public sealed class ProfileSession(ApiClient api, TimeProvider? clock = null)
         return await SaveAsync(approveEdited: false, ct).ConfigureAwait(false);
     }
 
-    private async Task<SaveOutcome> AfterSaveAsync(EditorState state, ApiResult<SaveResponse> result, CancellationToken ct)
+    private async Task<SaveOutcome> AfterSaveAsync(EditorState state, EditorState.Snapshot sent, ApiResult<SaveResponse> result, CancellationToken ct)
     {
         switch (result.Status)
         {
             case ApiStatus.Ok:
-                state.MarkSaved(result.Value!.Revision);
+                state.MarkSaved(sent, result.Value!.Revision);
                 ConflictMessage = null;
                 LoadKind = LoadKind.Loaded;
                 DiskIssues = [];
@@ -221,7 +222,7 @@ public sealed class ProfileSession(ApiClient api, TimeProvider? clock = null)
                 ConflictMessage = result.Message ?? "El archivo del perfil cambió en el disco desde que lo abriste.";
                 return new SaveOutcome(SaveKind.Conflict, ConflictMessage);
             case ApiStatus.Invalid:
-                if (result.Issues is { Count: > 0 } issues) state.SetServerIssues(issues);
+                if (state.IsCurrent(sent) && result.Issues is { Count: > 0 } issues) state.SetServerIssues(issues);
                 return new SaveOutcome(SaveKind.Invalid, result.Message);
             case ApiStatus.Unauthorized:
                 return new SaveOutcome(SaveKind.Unauthorized, result.Message);
