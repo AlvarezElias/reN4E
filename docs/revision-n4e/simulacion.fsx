@@ -19,10 +19,13 @@ printfn "lit 1s %A" ([ControlRef.Knob(1); ControlRef.Knob(2);ControlRef.Zone(1);
 let profile name = Profile(Id="demo",Name=name, Pages=[|Page(Id="inicio")|])
 let s = EditorState(profile "base","r1",null)
 s.Apply((fun _ -> profile "A"),"name") |> ignore
-let sent = s.Profile
+let sent = s.CaptureForSave()
 s.Apply((fun _ -> profile "B"),"name") |> ignore
-s.MarkSaved("r2")
-printfn "sent=%s saved=%s current=%s dirty=%b" sent.Name s.Saved.Name s.Profile.Name s.IsDirty
+s.MarkSaved(sent, "r2")
+printfn "sent=%s saved=%s current=%s dirty=%b" sent.Profile.Name s.Saved.Name s.Profile.Name s.IsDirty
+
+s.Undo() |> ignore
+printfn "undo current=%s dirty=%b" s.Profile.Name s.IsDirty
 
 let status page connection = RuntimeStatus(UserId="demo", ActiveProfileId="demo",ActivePageId=page,Device=DeviceStatus(Connection=connection))
 live.SetConnected(true)

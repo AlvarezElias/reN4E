@@ -106,6 +106,51 @@ public class ProfileSessionTests
         Assert.Equal("\"r1\"", handler.Requests.Single(r => r.Method == "PUT").Headers["If-Match"]);
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.OK, SaveKind.Saved)]
+    [InlineData(HttpStatusCode.Conflict, SaveKind.Conflict)]
+    [InlineData(HttpStatusCode.InternalServerError, SaveKind.Failed)]
+    [InlineData(HttpStatusCode.UnprocessableEntity, SaveKind.Invalid)]
+    public async Task Editar_mientras_se_guarda_conserva_el_borrador_y_el_punto_de_deshacer(
+        HttpStatusCode status, SaveKind expected)
+    {
+        var (session, handler) = Make();
+        Load(handler);
+        await session.LoadAsync("demo");
+        var state = session.State!;
+        state.Apply(p => ProfileOps.SetName(p, "A"), "name");
+
+        handler.Json(HttpStatusCode.OK, Csrf).Enqueue(request =>
+        {
+            // The handler has read the PUT body, but the editor has not received the response yet.
+            Assert.Equal(HttpMethod.Put, request.Method);
+            Assert.True(session.Saving);
+            state.Apply(p => ProfileOps.SetName(p, "B"), "name");
+            var body = status == HttpStatusCode.OK
+                ? """{"id":"demo","revision":"r2","issues":[]}"""
+                : """{"error":"Error","issues":[{"severity":"Error","path":"name","code":"invalid","message":"Nombre inválido"}]}""";
+            return new HttpResponseMessage(status) { Content = new StringContent(body) };
+        }).Json(HttpStatusCode.OK, "[]").Json(HttpStatusCode.OK, "[]");
+
+        var outcome = await session.SaveAsync();
+
+        Assert.Equal(expected, outcome.Kind);
+        var put = handler.Requests.Single(r => r.Method == "PUT");
+        using var sent = System.Text.Json.JsonDocument.Parse(put.Body!);
+        Assert.Equal("A", sent.RootElement.GetProperty("name").GetString());
+        Assert.Equal(outcome.IsSaved ? "A" : "Demo", state.Saved.Name);
+        Assert.Equal(outcome.IsSaved ? "r2" : "r1", state.Revision);
+        Assert.Equal("B", state.Profile.Name);
+        Assert.True(state.IsDirty);
+        Assert.Equal(0, state.Issues.Errors);
+        Assert.True(state.Undo());
+        Assert.Equal("A", state.Profile.Name);
+        Assert.Equal(!outcome.IsSaved, state.IsDirty);
+        Assert.True(state.Redo());
+        Assert.Equal("B", state.Profile.Name);
+        Assert.True(state.IsDirty);
+    }
+
     [Fact]
     public async Task Guardar_desde_el_editor_pide_aprobar_lo_escrito_y_devuelve_lo_aprobado()
     {
