@@ -42,6 +42,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T28b | [Iconos animados de Iconify](docs/editor.md) | Codex | T26, T28a | integrada, pendiente probar en el N4E |
 | T30 | Biblioteca de plantillas en el editor | — | T07, T31 | pendiente |
 | T31 | [Escritorio, ventanas y micrófono](docs/escritorio.md) | Codex | T14, T17, T27b | integrada, pendiente prueba en el N4E |
+| T32a | [Proteger el borrador durante el guardado](docs/revision-n4e/plan.md) | ren4-dev · high | T08, T13 | en curso |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -148,8 +149,19 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 | 2026-12-18 | GIPHY con clave beta en usuario temporal. Alta y borrado de la clave en el Llavero, 24 resultados y vista previa real en Chrome. Queda probar la reproducción en el panel. |
 | 2026-12-18 | T31 integrada. Importación del paquete y tres páginas verificadas en Chrome. Pasan 2 133 pruebas y se omiten 12 manuales. El micrófono predeterminado admite silencio según la consulta de capacidades. No se modificó el audio. |
 | 2026-12-17 | [Evaluación de un segundo editor en SwiftUI](docs/editor-swiftui.md). Propuesta sin iniciar, con host C# compartido. |
+| 2026-12-20 | T32a en curso. Primera etapa de la revisión del editor N4E. |
 
 ---
+
+## T32a · Proteger el borrador durante el guardado
+
+**Alcance** en `src/ReN4.Web/Editing/{ProfileSession,EditorState}.cs` y `tests/ReN4.Web.Tests/SessionAndLiveTests.cs`. Ver el [P0](docs/revision-n4e/README.md).
+
+1. Capturar la versión enviada antes de esperar la respuesta y separar las ediciones posteriores en el historial.
+2. Asociar la revisión confirmada a esa versión y conservar el borrador visible.
+3. Simular respuestas demoradas de éxito, error y conflicto sin depender de tiempos reales.
+
+**Aceptación** al enviar A y seguir escribiendo B en el mismo campo, confirmar A deja B pendiente. Deshacer vuelve a A limpia y rehacer recupera B pendiente. Error y conflicto conservan la versión guardada anterior y el borrador.
 
 ## T01 · `ReN4.Core`: modelo de perfiles, JSON y validación
 
