@@ -4,7 +4,19 @@
 
 Objetivo de esta etapa: **una app funcional con lo básico de la app oficial**. Teclas con icono y título, páginas y perfiles, acciones habituales (atajos, webs, apps, multiacción, volumen, multimedia y brillo), perillas, franja, GIF e importación de StreamDock, todo configurable desde el navegador.
 
-Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloqueada`
+Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloqueada`. «Probada» significa que el usuario la confirmó en el N4E real.
+
+## Estado actual · 2026-12-21
+
+**Léelo antes de empezar.** Manda sobre el orden que mencionen secciones más antiguas.
+
+- **Ramas:** `main` recibió `develop` el 2026-12-21 ([PR 1](https://github.com/AlvarezElias/reN4E/pull/1)). El trabajo sigue en `develop`.
+- **Funciona y está probado en el equipo:** teclas, perillas, franja, páginas, controles comunes, orden de las dos filas, volumen con indicador de macOS, brillo del N4E y de la pantalla del Mac, traer al frente una app o recorrer sus ventanas, y GIF (unos 3 s en el equipo y 4 s en la app, estimados por el usuario).
+- **En curso:** T09, para usar reN4 sin una terminal abierta.
+- **Después:** T30 (plantillas), etapas 5 a 7 de la [revisión del editor](docs/revision-n4e/plan.md) y T25b a T25d.
+- **Sin confirmar en el equipo:** estados al tocar y según el sistema (T27a y T27b), silencio del micrófono de la plantilla Escritorio (T31) e iconos animados de Iconify (T28b).
+- **Última prueba del proyecto, por decisión del usuario:** suspender y despertar el Mac.
+- **Sin prioridad:** las importaciones de StreamDock. El usuario ya migró; no se persiguen las acciones que quedaron sin convertir.
 
 ## Resumen
 
@@ -20,7 +32,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T07 | Importar y exportar: `.ren4` y StreamDock | Sonnet · medium | T01 | integrada |
 | T07b | Importador de StreamDock: atajos y rejillas de otros equipos | Sonnet · medium | T07 | integrada |
 | T08 | `ReN4.Web`: editor Blazor | Sonnet · medium | T01, T06 | integrada |
-| T09 | App de macOS, inicio con sesión y documentación de uso | Sonnet · low | T05, T06, T08 | pendiente |
+| T09 | App de macOS, inicio con sesión y documentación de uso | Sonnet · low | T05, T06, T08 | en curso |
 | T10 | Verificar con el usuario: deslizamiento, suspensión, regreso a StreamDock, cambio de app activa, permisos de macOS e importación de StreamDock | Coordinador + usuario | T00 | integrada |
 | T11 | Pendientes antes de verificar: aprobar vía API, JSON legible, eventos sin equipo, registros, importar desde la CLI y captura en tests | ren4-dev (Sonnet · medium) | T05–T08 | integrada |
 | T12 | Errores de la prueba con el equipo: motivo en el registro, registro del motor, cierre con SIGHUP, permisos en `doctor`, `import --dry-run` y lista de perfiles sin equipo | ren4-dev (Sonnet · medium) | T11 | integrada |
@@ -28,20 +40,20 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T24 | Packs de iconos: importar los `.sdIconPack` y elegir iconos desde el editor | ren4-dev (Sonnet · medium) | T08 | integrada |
 | T26 | Iconos desde una fuente pública (Iconify): buscar, elegir y guardar como pack local | ren4-dev (Sonnet · medium) | T24 | integrada |
 | T13 | Aprobar al guardar desde el editor | ren4-dev (Sonnet · medium) | T11 | integrada |
-| T14 | Perillas y franja comunes a todas las páginas | ren4-dev (Sonnet · medium) | T05, T08 | integrada |
+| T14 | Perillas y franja comunes a todas las páginas | ren4-dev (Sonnet · medium) | T05, T08 | integrada, probada |
 | T25 | Configurar en lenguaje natural: diseño en [docs/configurar-con-ia.md](docs/configurar-con-ia.md), fases T25a–d | Coordinador (Opus) | — | diseño acordado |
 | T25a | Configurar con IA desde cualquier chat: catálogo, guía, «Pegar JSON» y CLI | ren4-dev (Sonnet · medium) | T13, T14 | integrada |
-| T15+T16 | Indicador de macOS para el volumen y brillo de la pantalla del Mac | ren4-dev (Sonnet · medium) | T05 | integrada |
-| T17 | Abrir, enfocar o alternar la visibilidad de una app | Codex | T05 | integrada |
+| T15+T16 | Indicador de macOS para el volumen y brillo de la pantalla del Mac | ren4-dev (Sonnet · medium) | T05 | integrada, probada |
+| T17 | Abrir, enfocar o alternar la visibilidad de una app | Codex | T05 | integrada, probada (traer al frente y recorrer ventanas) |
 | T20 | [Revisión del editor](docs/revision-editor.md) y correcciones de foco, historial y avisos | Codex | T17 | integrada |
-| T18 | GIF en teclas y zonas, reparto de cuadros y reposo | Codex | T03, T05, T14 | integrada, falta prueba física |
-| T27a | [Teclas y perillas que cambian al tocar](docs/editor.md#cambiar-al-tocar) | Codex | T14, T18 | integrada, falta prueba física |
-| T27b | [Estados según el sistema](docs/editor.md#según-el-sistema) | Codex | T27a | integrada, falta prueba física |
-| T27c | [Estados importados desde StreamDock](docs/formato-streamdock.md#estados-de-teclas-y-perillas) | Codex | T27b, T23 | integrada, pendiente contrastar variantes reales |
-| T28a | [Buscar GIF locales y adaptarlos al panel](docs/editor.md#gif-en-teclas-y-zonas) | Codex | T18, T26 | integrada, pendiente probar en el N4E |
-| T28b | [Iconos animados de Iconify](docs/editor.md) | Codex | T26, T28a | integrada, pendiente probar en el N4E |
+| T18 | GIF en teclas y zonas, reparto de cuadros y reposo | Codex | T03, T05, T14 | integrada, probada |
+| T27a | [Teclas y perillas que cambian al tocar](docs/editor.md#cambiar-al-tocar) | Codex | T14, T18 | integrada, sin confirmar en el N4E |
+| T27b | [Estados según el sistema](docs/editor.md#según-el-sistema) | Codex | T27a | integrada, sin confirmar en el N4E |
+| T27c | [Estados importados desde StreamDock](docs/formato-streamdock.md#estados-de-teclas-y-perillas) | Codex | T27b, T23 | integrada, sin prioridad contrastar variantes |
+| T28a | [Buscar GIF locales y adaptarlos al panel](docs/editor.md#gif-en-teclas-y-zonas) | Codex | T18, T26 | integrada, probada |
+| T28b | [Iconos animados de Iconify](docs/editor.md) | Codex | T26, T28a | integrada, sin confirmar en el N4E |
 | T30 | Biblioteca de plantillas en el editor | — | T07, T31 | pendiente |
-| T31 | [Escritorio, ventanas y micrófono](docs/escritorio.md) | Codex | T14, T17, T27b | integrada, pendiente prueba en el N4E |
+| T31 | [Escritorio, ventanas y micrófono](docs/escritorio.md) | Codex | T14, T17, T27b | integrada, falta confirmar el micrófono |
 | T32a | [Proteger el borrador durante el guardado](docs/revision-n4e/plan.md) | ren4-dev · high | T08, T13 | integrada |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
@@ -151,6 +163,26 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 | 2026-12-17 | [Evaluación de un segundo editor en SwiftUI](docs/editor-swiftui.md). Propuesta sin iniciar, con host C# compartido. |
 | 2026-12-20 | T32a en curso. Primera etapa de la revisión del editor N4E. |
 | 2026-12-20 | T32a integrada en `ec254fc`. Pasaron 2.139 pruebas y se omitieron 12 manuales. Sigue la confirmación de perfil y página en el N4E. |
+| 2026-12-21 | Etapas 2 a 4 de la revisión del editor integradas (`16eb093`): confirmar la página activa, mostrar los giros y vista previa y cancelación de GIF. 2.159 pruebas pasan y 12 manuales se omiten. |
+| 2026-12-21 | `develop` pasa a `main` con el [PR 1](https://github.com/AlvarezElias/reN4E/pull/1) (`3172a2d`). |
+| 2026-12-21 | **Prueba del usuario en el N4E:** GIF (unos 3 s en el equipo y 4 s en la app, a ojo; no se midió con `REN4_TRACE_GIF`), brillo, volumen con indicador, brillo de la pantalla del Mac, cambio de página, perillas comunes, orden de filas, traer al frente una app y recorrer sus ventanas. Ocultar no se probó ni es un objetivo. No se probó la suspensión: queda como última prueba del proyecto. Pide seguir con T09. |
+
+---
+
+## T09a y T09b · App instalada que se ejecuta siempre · *high*
+
+**Pedido del usuario (2026-12-21):** usar reN4 sin una terminal abierta; que arranque solo y que se pueda buscar y abrir como una app instalada. Preguntó por Docker: **no sirve aquí**, porque en macOS los contenedores corren en una máquina virtual Linux sin acceso al USB HID ni a las APIs de macOS que usan las acciones.
+
+**Alcance:** `src/ReN4.Host/` (`Service/`, `Cli/`, `Program.cs`), `tools/macos/`, `tests/ReN4.Host.Tests/`, `README.md` y `docs/escritorio-app.md`.
+
+1. `ren4.app` autocontenida para Apple Silicon, instalada en `~/Applications`, con `LSUIElement` y el texto de permiso de Automatización.
+2. `ren4 service install | uninstall | start | stop | status`, con un LaunchAgent de la sesión que arranca al iniciar sesión y reinicia tras un cierre inesperado.
+3. Abrir la app (Spotlight o Finder) pone en marcha el servicio si hace falta y abre el editor.
+4. Script `tools/macos/build-app.sh` que compila, arma, firma (identidad configurable) e instala. Sin paquetes nuevos.
+
+**Aceptación:** build sin warnings y tests en verde; los tests no llaman a `launchctl` ni escriben fuera de carpetas temporales. La app armada arranca sin el .NET del sistema. Falta después: que el usuario dé los permisos a `ren4.app` y confirme el arranque al iniciar sesión.
+
+T09c (icono en la barra de menús) y T09d (guía de uso) quedan aparte.
 
 ---
 

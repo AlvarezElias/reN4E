@@ -6,7 +6,9 @@ Revisión del 19 de diciembre de 2026 sobre `11e9e10` con cambios locales en el 
 
 **Actualización del 20 de diciembre de 2026.** T32a corrigió el P0 de guardado. El diagnóstico original se conserva abajo para comparar con la [verificación de T32a](pruebas.md#verificación-de-t32a).
 
-**Etapa 4 · GIF.** El selector muestra la miniatura mientras descarga y permite cambiar de elección, cancelar o reintentar. El registro opcional distingue la preparación, la cola y la escritura USB. Falta [medir en el N4E](pruebas.md#medición-en-el-n4e) para explicar la demora reportada.
+**Actualización del 21 de diciembre.** El usuario probó los GIF en el N4E: tardan unos 3 segundos en el equipo y 4 en la app, a ojo. La demora reportada antes queda cerrada sin medición instrumentada. Siguen las etapas 5 a 7.
+
+**Etapa 4 · GIF.** El selector muestra la miniatura mientras descarga y permite cambiar de elección, cancelar o reintentar. El registro opcional distingue la preparación, la cola y la escritura USB. La [medición instrumentada](pruebas.md#medición-en-el-n4e) queda disponible si la demora vuelve.
 
 **Etapa 3 · Actividad física.** La presión de una perilla se apaga sola. La réplica muestra la dirección y los pasos netos de cada giro. Los indicadores se limpian al cambiar de usuario, perfil o página activa y al perder conexión. La [simulación de la etapa 3](pruebas.md#verificación-de-la-etapa-3) confirma la corrección en memoria.
 

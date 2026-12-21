@@ -313,7 +313,7 @@ El ejecutable usaba otra instalación de .NET (`/usr/local/share/dotnet`, hasta 
 
 ### Fase 2: GIF y migración · mediana
 
-El software ya incluye las cuatro funciones siguientes. Quedan pendientes las pruebas físicas y la verificación completa con perfiles reales según los criterios de esta fase.
+El software ya incluye las cuatro funciones siguientes. El usuario probó el uso diario en el equipo (2026-12-21); el detalle de lo que falta está en el [estado actual](../TAREAS.md#estado-actual--2026-12-21).
 
 - [x] GIF con tiempos por cuadro, transparencia, caché, límites y pausa al suspender.
 - [x] Importar y exportar `.ren4`, con todos los controles de la sección 7.

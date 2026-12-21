@@ -139,7 +139,7 @@ En la copia, solo 3 perfiles eran del N4E.
 | `0,1` … `4,1` | fila 1 de teclas |
 | `0,2` … `4,2` | fila 2 de teclas |
 
-`Controller` no es confiable: muchas acciones en `y=0` lo traen vacío. Falta confirmar a la vista si `y=1` es la fila de arriba.
+`Controller` no es confiable: muchas acciones en `y=0` lo traen vacío. El usuario confirmó el orden de las filas en el equipo (2026-12-21).
 
 ### Páginas
 

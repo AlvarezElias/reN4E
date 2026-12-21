@@ -58,7 +58,7 @@ Control en el byte 9 del reporte y estado en el byte 10. Ningún evento desconoc
 | Perilla 2 | `0x35` / `0x50` / `0x51` | Igual |
 | Perilla 3 | `0x33` / `0x90` / `0x91` | Igual |
 | Perilla 4 | `0x36` / `0x70` / `0x71` | Igual |
-| Deslizar izq. / der. | `0x38` / `0x39` | **Sin verificar**: no apareció en la captura |
+| Deslizar izq. / der. | `0x38` / `0x39` | No apareció en la captura inicial; el cambio de página al deslizar se verificó en uso (T10, 2026-12-07) |
 
 Consecuencias para el diseño:
 

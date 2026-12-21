@@ -8,7 +8,7 @@ reN4 es software libre para el **MiraBox N4E** en macOS. Permite configurar la b
 - [Estados al tocar o según el sistema](docs/estados.md) para teclas y perillas.
 - Selector de apps instaladas, búsqueda de iconos estáticos y animados de Iconify y configuración desde un chat de IA.
 
-> Estado: **en construcción, pero ya se usa**. Con `ren4 run` el equipo funciona y el editor web permite crear, importar y probar perfiles. Falta el empaquetado como app instalable (ver [Instalación](#instalación)) y la verificación completa con el usuario ([TAREAS.md](TAREAS.md), T09 y T10).
+> Estado: **en construcción, pero ya se usa**. Con `ren4 run` el equipo funciona y el editor web permite crear, importar y probar perfiles. Falta el empaquetado como app instalable (ver [Instalación](#instalación)) (T09). El uso diario está probado en el equipo; queda la suspensión del Mac. Ver el estado actual en [TAREAS.md](TAREAS.md).
 
 ## Plantilla de escritorio
 

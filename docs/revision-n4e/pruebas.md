@@ -107,7 +107,7 @@ Sobre `462c392` con cambios locales, la compilación terminó sin errores ni adv
 
 ### Medición en el N4E
 
-La medición física está pendiente. Para una sesión coordinada, iniciar la compilación actual con `REN4_TRACE_GIF=1 ren4 run`. El diagnóstico queda desactivado por defecto. Consultar las entradas `gif` de `logs/ren4.log` en la carpeta de datos.
+No se hizo la medición instrumentada: el 21 de diciembre el usuario estimó unos 3 segundos en el equipo y lo dio por bueno. Si la demora vuelve, en una sesión coordinada hay que iniciar la compilación actual con `REN4_TRACE_GIF=1 ren4 run`. El diagnóstico queda desactivado por defecto. Consultar las entradas `gif` de `logs/ren4.log` en la carpeta de datos.
 
 1. Grabar juntos el navegador y el panel. Probar un GIF por vez para asociar cada consulta de red con su superficie. Comparar la referencia en línea y la copia local del mismo GIF. Separar la primera carga de las repeticiones con caché.
 2. Registrar la selección, la miniatura, el primer cuadro en la réplica, el guardado y, cuando corresponda, la activación. Probar una tecla de 112 × 112 y una zona de 176 × 112 con imagen propia y heredada.
