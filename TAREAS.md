@@ -12,7 +12,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 
 - **Ramas:** `main` recibió `develop` el 2026-12-21 ([PR 1](https://github.com/AlvarezElias/reN4E/pull/1)). El trabajo sigue en `develop`.
 - **Funciona y está probado en el equipo:** teclas, perillas, franja, páginas, controles comunes, orden de las dos filas, volumen con indicador de macOS, brillo del N4E y de la pantalla del Mac, traer al frente una app o recorrer sus ventanas, y GIF (unos 3 s en el equipo y 4 s en la app, estimados por el usuario).
-- **En curso:** T09, para usar reN4 sin una terminal abierta.
+- **En curso:** T09, para usar reN4 sin una terminal abierta. T09a y T09b están construidas en la rama local `feature/t09-app`; falta revisarlas, instalarlas y fusionarlas.
 - **Después:** T30 (plantillas), etapas 5 a 7 de la [revisión del editor](docs/revision-n4e/plan.md) y T25b a T25d.
 - **Sin confirmar en el equipo:** estados al tocar y según el sistema (T27a y T27b), silencio del micrófono de la plantilla Escritorio (T31) e iconos animados de Iconify (T28b).
 - **Última prueba del proyecto, por decisión del usuario:** suspender y despertar el Mac.
