@@ -19,6 +19,10 @@
         <image href="@IconUrl" x="0" y="0" width="@Preview.Width" height="@Preview.Height"
                preserveAspectRatio="@(Preview.IconCover ? "xMidYMid slice" : "xMidYMid meet")" />
     }
+    else if (Preview.Symbol is { } symbol)
+    {
+        <path transform="translate(32 0)" d="@symbol.Path" fill="none" stroke="@symbol.Color" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+    }
     @foreach (var line in Preview.Title)
     {
         <SvgText X="@(Preview.Width / 2.0)" Y="@line.Y" Size="@Preview.TitleSize" Color="@Preview.TitleColor" Content="@line.Text" />

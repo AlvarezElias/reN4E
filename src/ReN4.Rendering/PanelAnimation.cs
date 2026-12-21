@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using SkiaSharp;
 
 namespace ReN4.Rendering;
@@ -10,7 +11,7 @@ public sealed record PanelAnimation(IReadOnlyList<KeyFrame> Frames, int RepeatCo
     private const int MaxSourceFrames = 4096;
 
     public static RenderResult<PanelAnimation> Render(KeyRenderRequest template, int maxFps,
-        ImageLimits? limits = null, CancellationToken ct = default)
+        ImageLimits? limits = null, CancellationToken ct = default, Action<TimeSpan, TimeSpan>? timing = null)
     {
         limits ??= ImageLimits.Default;
         if (template.Icon?.Data is not { Length: > 0 } data || data.Length > limits.MaxInputBytes)
@@ -19,6 +20,8 @@ public sealed record PanelAnimation(IReadOnlyList<KeyFrame> Frames, int RepeatCo
             return RenderResult<PanelAnimation>.Fail("El límite de cuadros no es válido.");
 
         ct.ThrowIfCancellationRequested();
+        var started = timing is null ? 0 : Stopwatch.GetTimestamp();
+        var composition = TimeSpan.Zero;
         using var codec = SKCodec.Create(new SKMemoryStream(data));
         if (codec is null) return RenderResult<PanelAnimation>.Fail("No se pudo leer la animación.");
         var size = codec.Info;
@@ -70,11 +73,14 @@ public sealed record PanelAnimation(IReadOnlyList<KeyFrame> Frames, int RepeatCo
                 previous = i;
             }
             bitmap.NotifyPixelsChanged();
+            var beforeRender = timing is null ? 0 : Stopwatch.GetTimestamp();
             var rendered = KeyRenderer.RenderBitmap(template, bitmap);
+            if (timing is not null) composition += Stopwatch.GetElapsedTime(beforeRender);
             if (rendered.Value is not { } image) return RenderResult<PanelAnimation>.Fail(rendered.Error!);
             frames.Add(new KeyFrame(image.Jpeg, Math.Max(minimum, duration), image.Quality));
         }
 
+        timing?.Invoke(Stopwatch.GetElapsedTime(started) - composition, composition);
         return RenderResult<PanelAnimation>.Ok(new PanelAnimation(frames, codec.RepetitionCount));
     }
 }

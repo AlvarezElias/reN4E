@@ -131,7 +131,7 @@ public sealed partial class DeckEngine
             device, new ArtBuilder(device.Geometry, _files!, _options.LoadGiphy,
                 surface => SpawnState(() => _displayAwake && _painter is { } active
                     ? active.PaintAsync(_view, false, _shutdown.Token, surface)
-                    : Task.CompletedTask)), _gifs, _time, OnOverlayElapsed, _log);
+                    : Task.CompletedTask), _options.TraceGif), _gifs, _time, OnOverlayElapsed, _log);
         _displayAwake = _deps.ReadDisplayAwake?.Invoke() ?? _displayAwake;
         _gifs.SetPaused(!_displayAwake);
 

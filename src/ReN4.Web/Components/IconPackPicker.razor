@@ -1,20 +1,9 @@
 @* Picks one icon from the installed icon packs. Calls OnPicked with the image bytes; the caller stores it in the profile. *@
 @inject AppState App
 
-<Modal Title="Elegir un icono" OnClose="OnClose" CssClass="wide icon-picker">
+<Modal Title="Mis packs de iconos" OnClose="OnClose" CssClass="wide icon-picker">
     <ChildContent>
-        <div class="tablist" role="tablist" aria-label="Origen de los iconos">
-            <button type="button" role="tab" class="tab @(_online ? "active" : "")" aria-selected="@(_online ? "true" : "false")"
-                    @onclick="() => _online = true">En internet</button>
-            <button type="button" role="tab" class="tab @(_online ? "" : "active")" aria-selected="@(_online ? "false" : "true")"
-                    @onclick="ShowPacks">Mis packs</button>
-        </div>
-
-        @if (_online)
-        {
-            <OnlineIconSearch OnPicked="OnPicked" />
-        }
-        else if (_loadingPacks)
+        @if (_loadingPacks)
         {
             <p role="status" class="loading">Cargando packs…</p>
         }
@@ -29,7 +18,7 @@
                 <section class="icon-import" aria-label="Importar packs">
                     @if (_packs.Count == 0)
                     {
-                        <p>Todavía no hay packs de iconos. Puedes traer los que ya tienes en StreamDock: se copian a reN4 y los originales no se modifican. Cada pack trae su propia licencia.</p>
+                        <p>Todavía no tenés packs. Podés importar los de StreamDock sin modificar los originales.</p>
                     }
                     <TextField Label="Carpeta de packs (.sdIconPack)" Value="@_importPath" ValueChanged="v => _importPath = v" Mono="true"
                                Help="Es una ruta de este Mac. Puede ser la carpeta que contiene los packs o un solo pack. Admite ~/ al principio." />
@@ -133,7 +122,7 @@
         }
     </ChildContent>
     <Footer>
-        @if (_packs.Count > 0 && !_showImport && !_online)
+        @if (_packs.Count > 0 && !_showImport)
         {
             <button type="button" class="btn" @onclick="() => _showImport = true">Importar más packs…</button>
         }
@@ -160,7 +149,6 @@
     private int _loadVersion;
     private int _searchVersion;
 
-    private bool _online = true;
     private bool _showImport;
     private string _importPath = ApiClient.StreamDockIconsFolder;
     private bool _importing;
@@ -180,11 +168,7 @@
     private IReadOnlyList<(string Value, string Text)> PackOptions =>
         _packs.Select(p => (p.Id, $"{p.Name} ({p.IconCount})")).ToList();
 
-    private async Task ShowPacks()
-    {
-        _online = false;
-        if (!_loadingPacks && _packs.Count == 0) await LoadPacks();
-    }
+    protected override Task OnInitializedAsync() => LoadPacks();
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

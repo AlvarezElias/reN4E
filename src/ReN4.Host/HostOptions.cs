@@ -20,6 +20,7 @@ public sealed record HostOptions
     /// <summary>Explicit user; otherwise the active user stored in the database.</summary>
     public string? UserId { get; init; }
 
+    internal bool TraceGif { get; init; } = Environment.GetEnvironmentVariable("REN4_TRACE_GIF") == "1";
     internal IGiphyKeys GiphyKeys { get; init; } = new GiphyKeychain();
     internal HttpClient? GiphyClient { get; init; }
 

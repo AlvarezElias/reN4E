@@ -8,6 +8,7 @@ namespace ReN4.Engine;
 /// <summary>Timings and limits. The defaults are the ones the product is specified with.</summary>
 public sealed record DeckEngineOptions
 {
+    public bool TraceGif { get; init; }
     public Func<string, string, CancellationToken, Task<byte[]?>>? LoadGiphy { get; init; }
     /// <summary>User to start as. Null uses the active user stored in the database.</summary>
     public string? UserId { get; init; }

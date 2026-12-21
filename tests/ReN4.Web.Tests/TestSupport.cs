@@ -18,13 +18,19 @@ internal sealed class FakeClock : TimeProvider
 /// <summary>Answers requests with whatever the test queued, and remembers what it was asked.</summary>
 internal sealed class FakeHandler : HttpMessageHandler
 {
-    private readonly Queue<Func<HttpRequestMessage, HttpResponseMessage>> _responses = new();
+    private readonly Queue<Func<HttpRequestMessage, Task<HttpResponseMessage>>> _responses = new();
 
     public List<RecordedRequest> Requests { get; } = [];
 
     public FakeHandler Enqueue(Func<HttpRequestMessage, HttpResponseMessage> response)
     {
-        _responses.Enqueue(response);
+        _responses.Enqueue(request => Task.FromResult(response(request)));
+        return this;
+    }
+
+    public FakeHandler DelayResponse(Task<HttpResponseMessage> response)
+    {
+        _responses.Enqueue(_ => response);
         return this;
     }
 
@@ -42,7 +48,7 @@ internal sealed class FakeHandler : HttpMessageHandler
             body,
             request.Headers.ToDictionary(h => h.Key, h => string.Join(",", h.Value), StringComparer.OrdinalIgnoreCase)));
         if (_responses.Count == 0) throw new HttpRequestException("sin respuesta preparada");
-        return _responses.Dequeue()(request);
+        return await _responses.Dequeue()(request);
     }
 }
 

@@ -33,7 +33,6 @@
                     ValueChanged="@(v => Ctx.Edit(p => ProfileOps.SetVariables(p, v), "profile-vars"))" />
 
     <div class="panel-foot">
-        <button type="button" class="btn small" @onclick="Activate">Activar este perfil en el equipo</button>
         <a class="btn small" href="@ApiClient.ExportUrl(Ctx.ProfileId)" download>Exportar (.ren4)</a>
     </div>
 </div>
@@ -43,10 +42,4 @@
 
     private void SetApps(IReadOnlyList<string> apps) =>
         Ctx.Edit(p => ProfileOps.SetActivateApps(p, apps), "profile-apps");
-
-    private async Task Activate()
-    {
-        var result = await Ctx.App.Api.ActivateProfileAsync(Ctx.ProfileId, Ctx.State.CurrentPage?.Id);
-        Ctx.App.Notify(result, "Perfil activado en el equipo.");
-    }
 }

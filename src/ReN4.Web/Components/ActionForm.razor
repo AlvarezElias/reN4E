@@ -105,7 +105,7 @@
             break;
         case AudioMuteAction a:
             <CheckField Label="Silenciar el micrófono del sistema" Value="@(a.Microphone == true)"
-                        Help="Controla la entrada predeterminada de macOS si admite silencio. Requiere aprobación."
+                        Help="Silencia la entrada predeterminada del Mac si lo permite. El botón de Meet puede seguir mostrando el micrófono activo. Requiere aprobación."
                         ValueChanged="@(v => Set(a with { Microphone = v ? true : null, Feedback = null }, "microphone"))" />
             <SelectField Label="Modo" Value="@a.Mode" Path="@P("mode")"
                          Options="@(ActionKinds.MuteModes.Select(m => (m, ActionKinds.MuteLabel(m))).ToList())"

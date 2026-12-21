@@ -10,7 +10,7 @@
             var index = i;
             var page = pages[index];
             var errors = state.Issues.HasErrorsWithin($"/pages/{index}");
-            var onDevice = Ctx.Live.IsShowing(Ctx.ProfileId, page.Id);
+            var onDevice = Ctx.IsActivePage(page.Id);
             <button type="button" role="tab" id="@($"tab-{index}")" class="tab @(errors ? "has-error" : "")"
                     aria-selected="@(index == state.PageIndex ? "true" : "false")" tabindex="@(index == state.PageIndex ? 0 : -1)"
                     @onclick="() => state.SelectPage(index)" @key="page.Id">
@@ -25,7 +25,7 @@
                 }
             </button>
         }
-        <button type="button" class="tab add" aria-label="Agregar una página" title="Agregar una página" @onclick="Add">+</button>
+        <button type="button" class="tab add" aria-label="Agregar una página" title="Agregar una página" @onclick="Add">+ Nueva página</button>
     </div>
 
     <div class="page-tools">

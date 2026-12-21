@@ -24,7 +24,8 @@ public sealed class LiveState(TimeProvider? clock = null)
 
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private readonly HashSet<ControlRef> _pressed = [];
-    private readonly Dictionary<ControlRef, DateTimeOffset> _pulses = [];
+    private readonly record struct Pulse(DateTimeOffset Until, long? Steps);
+    private readonly Dictionary<ControlRef, Pulse> _pulses = [];
     private readonly Dictionary<string, string?> _reloaded = [];
     private readonly List<Notice> _notices = [];
     private long _nextNotice;
@@ -46,17 +47,25 @@ public sealed class LiveState(TimeProvider? clock = null)
     {
         if (Connected == connected) return;
         Connected = connected;
-        if (!connected)
-        {
-            _pressed.Clear();
-            _pulses.Clear();
-        }
-
+        // Each socket starts with a fresh status event. Never reuse the previous connection's page.
+        Status = null;
+        ClearInputs();
         Changed?.Invoke();
+    }
+
+    private void ClearInputs()
+    {
+        _pressed.Clear();
+        _pulses.Clear();
     }
 
     public void SetStatus(RuntimeStatus status)
     {
+        if (status.Device.Connection != DeviceConnection.Connected ||
+            Status?.UserId != status.UserId || Status?.ActiveProfileId != status.ActiveProfileId ||
+            Status?.ActivePageId != status.ActivePageId)
+            ClearInputs();
+
         Status = status;
         Changed?.Invoke();
     }
@@ -66,8 +75,8 @@ public sealed class LiveState(TimeProvider? clock = null)
         switch (runtimeEvent)
         {
             case StatusChangedEvent status:
-                Status = status.Status;
-                break;
+                SetStatus(status.Status);
+                return;
             case ControlInputEvent input:
                 ApplyInput(input);
                 break;
@@ -105,45 +114,67 @@ public sealed class LiveState(TimeProvider? clock = null)
     /// <summary>True while the control is held down or was just touched, turned or swiped.</summary>
     public bool IsLit(ControlRef control) => _pressed.Contains(control) || _pulses.ContainsKey(control);
 
+    /// <summary>Net clicks in the current burst, positive clockwise. Zero indicates a reversal to the starting point.</summary>
+    public long? RotationSteps(ControlRef control) =>
+        _pulses.TryGetValue(control, out var pulse) && pulse.Until > _clock.GetUtcNow() ? pulse.Steps : null;
+
     /// <summary>Whether the live control is on the page the editor shows.</summary>
     public bool IsShowing(string profileId, string? pageId) =>
-        Status is { } s && s.ActiveProfileId == profileId && (pageId is null || s.ActivePageId == pageId);
+        Connected && DeviceConnected && Status is { } s && s.ActiveProfileId == profileId && (pageId is null || s.ActivePageId == pageId);
+
+    public TimeSpan NextExpiration()
+    {
+        DateTimeOffset? next = _notices.Count > 0 ? _notices[0].At + NoticeLifetime : null;
+        foreach (var pulse in _pulses.Values)
+            if (next is null || pulse.Until < next) next = pulse.Until;
+        if (next is null) return Timeout.InfiniteTimeSpan;
+        var remaining = next.Value - _clock.GetUtcNow();
+        return TimeSpan.FromMilliseconds(Math.Max(1, Math.Ceiling(remaining.TotalMilliseconds)));
+    }
 
     /// <summary>Drops pulses and notices that are over. Returns true when something changed.</summary>
     public bool Expire()
     {
         var now = _clock.GetUtcNow();
         var changed = false;
-        foreach (var control in _pulses.Where(p => p.Value <= now).Select(p => p.Key).ToList())
+        foreach (var control in _pulses.Where(p => p.Value.Until <= now).Select(p => p.Key).ToList())
         {
             _pulses.Remove(control);
             changed = true;
         }
 
-        changed |= _notices.RemoveAll(n => now - n.At > NoticeLifetime) > 0;
+        changed |= _notices.RemoveAll(n => now - n.At >= NoticeLifetime) > 0;
         if (changed) Changed?.Invoke();
         return changed;
     }
 
     private void ApplyInput(ControlInputEvent input)
     {
-        if (!ControlRef.TryParse(input.Control, out var control)) return;
-        switch (input.Input)
-        {
-            case ControlInput.Down:
-                _pressed.Add(control);
-                break;
-            case ControlInput.Up:
-                _pressed.Remove(control);
-                Pulse(control);
-                break;
-            default:
-                Pulse(control);
-                break;
-        }
-    }
+        if (!Connected || !DeviceConnected || Status?.ActivePageId is null || Status.ActiveProfileId is null ||
+            !ControlRef.TryParse(input.Control, out var control)) return;
 
-    private void Pulse(ControlRef control) => _pulses[control] = _clock.GetUtcNow() + PulseLength;
+        if (control.Kind == ControlKind.Key)
+        {
+            if (input.Input == ControlInput.Down)
+            {
+                _pulses.Remove(control);
+                _pressed.Add(control);
+                return;
+            }
+
+            // A release from the previous page must not light a key on the new one.
+            if (input.Input == ControlInput.Up && !_pressed.Remove(control)) return;
+        }
+
+        long? steps = null;
+        if (control.Kind == ControlKind.Knob && input.Input is ControlInput.RotateLeft or ControlInput.RotateRight)
+        {
+            if (input.Count <= 0) return;
+            steps = (RotationSteps(control) ?? 0) + (input.Input == ControlInput.RotateRight ? input.Count : -input.Count);
+        }
+
+        _pulses[control] = new Pulse(_clock.GetUtcNow() + PulseLength, steps);
+    }
 
     private void ApplyRun(ActionRunEvent run)
     {

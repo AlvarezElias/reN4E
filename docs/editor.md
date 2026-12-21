@@ -43,28 +43,32 @@ Al terminar se muestra el **informe**: cuántos perfiles se crearon (y si se ren
 
 ### Editor de un perfil (`/perfil/{id}`)
 
-Arriba: volver, nombre, estado (**Guardado**, **Cambios sin guardar**, **Guardando…**), **Activar en el equipo** (o la etiqueta **Activo en el equipo** si ya lo está; no se puede activar con errores), **Deshacer**, **Rehacer** y **Guardar**. Debajo, las páginas, la réplica del equipo y el panel de edición.
+**Guardar perfil** queda visible arriba junto al estado de los cambios. Con el N4E conectado, **Activar en el equipo** aparece cuando el motor reconoce la revisión guardada y no hay cambios pendientes ni errores. Si el perfil ya está activo, la barra indica qué página muestra el equipo. Para cambiarla, selecciona otra pestaña y pulsa **Mostrar**. Elegir la pestaña por sí solo conserva la página del equipo. Sobre la botonera están **Configurar con IA**, **Deshacer** y **Rehacer**.
 
-**Elegir una app.** Elige una tecla y selecciona «Abrir o enfocar una app» en «Al presionar». Pulsa **Elegir una app…** y, la primera vez, **Aceptar**. Busca por nombre y elige la app. Si instalaste una nueva, pulsa **Actualizar lista**. El selector también está en **Perfil → Activación automática → Agregar app…**.
+**Para configurar una tecla**, elegila en la vista previa. En **Configurar acciones** podés buscar por nombre en cada gesto libre o usar los accesos rápidos para abrir una app, asignar un atajo o abrir una web. En **Texto e imagen** cambiás lo que se ve. **Fondo y tipografía** ajusta el diseño.
+
+**Pantalla táctil.** Elegí la zona directamente para editar su texto, su imagen y la acción al tocar. El texto y la imagen pertenecen a la perilla de abajo. Si es compartida, el cambio también se ve en las otras páginas que la usan. El toque tiene su propio alcance. Para cambiar los giros, pulsá **Editar perilla**. En perillas sin estados ni imagen, los giros de volumen, brillo y navegación de páginas muestran un icono automático. Quitar una imagen personalizada recupera el icono.
+
+**Elegir una app.** Elige una tecla y selecciona «Abrir o enfocar una app» en «Al presionar». Pulsa **Elegir una app…** y, la primera vez, **Aceptar**. Busca por nombre y elige la app. Si instalaste una nueva, pulsa **Actualizar lista**. El selector también está en **Ajustes del perfil → Activación automática → Agregar app…**.
 
 La lista es local y el permiso se guarda por usuario de reN4. Para revocarlo, abre el selector y pulsa **Desactivar acceso**. Las teclas ya configuradas conservan la app elegida. Si una app está en otra carpeta, puedes indicar su ruta en la sección manual.
 
 **Alternar una app.** Marca **Alternar visibilidad** si quieres ocultarla cuando ya esté al frente. La siguiente pulsación vuelve a mostrarla. Si no está marcada, las pulsaciones siguientes mantienen la app al frente.
 
-**Buscar iconos.** En Imagen, pulsa **Buscar iconos…** y escribe lo que necesitas. La búsqueda incluye todas las colecciones compatibles de Iconify. Se reconocen términos frecuentes como «micrófono», «brillo», «volumen» y «silencio». También puedes buscar en inglés. Elige el color y pulsa el resultado para guardarlo localmente. La pestaña **Mis packs** conserva los iconos locales.
+**Buscar iconos.** En **Imagen**, escribí en **Buscar iconos en internet** y presioná Enter o elegí una sugerencia. La búsqueda incluye todas las colecciones compatibles de Iconify. Se reconocen términos frecuentes como «micrófono», «brillo», «volumen» y «silencio». También puedes buscar en inglés. Elige el color y pulsa el resultado para guardarlo localmente. El botón **Mis packs** conserva los iconos locales.
 
-**Iconos animados.** En **Buscar iconos… → En internet**, activa **Solo animados**. Prueba «anillo» para ver giros de SVG Spinners o «casa» para ver trazos de Line MD. También aparecen en la búsqueda general con ▶. Elige el color antes de seleccionar el icono. Los giros se repiten y algunos dibujos se completan una sola vez. El editor guarda un WebP transparente en el pack y en el perfil. Sigue funcionando sin conexión y se puede reutilizar desde **Mis packs**. Los iconos que dependen de efectos incompatibles se omiten. Para impedir consultas a Iconify, desmarca **Buscar iconos en internet**.
+**Iconos animados.** En **Imagen**, activa **Solo animados**. Prueba «anillo» para ver giros de SVG Spinners o «casa» para ver trazos de Line MD. También aparecen en la búsqueda general con ▶. Elige el color antes de seleccionar el icono. Los giros se repiten y algunos dibujos se completan una sola vez. El editor guarda un WebP transparente en el pack y en el perfil. Sigue funcionando sin conexión y se puede reutilizar desde **Mis packs**. Los iconos que dependen de efectos incompatibles se omiten. Para impedir consultas a Iconify, pulsá **Desactivar búsqueda web**.
 
 **Páginas.** Pestañas con las páginas del perfil y `+` para agregar. La página activa se puede renombrar, mover a la izquierda o a la derecha, duplicar y borrar (con confirmación).
 
 **Réplica del N4E.** Dos filas de cinco teclas, la franja con cuatro zonas y cuatro perillas, y un botón para los deslizamientos de la franja. Cada tecla y zona se dibuja como en el equipo: fondo (color o degradado), imagen y título. Se elige con clic o con el teclado (Tab y Enter). Arrastrar una tecla sobre otra las intercambia.
 
 - Una **insignia roja** marca errores, una **amarilla** avisos y un **candado** una acción sensible que espera aprobación.
-- Cuando presionas un control en el equipo, se **resalta** en la réplica.
+- En la página activa, un borde interior ámbar indica la actividad física y el borde exterior conserva la selección. Las teclas se iluminan mientras las mantienes presionadas. Las perillas, las zonas y los deslizamientos generan un pulso breve. Al girar una perilla, la flecha y el número muestran los pasos netos de la ráfaga. Tres pasos a la derecha y dos a la izquierda dejan un paso a la derecha.
 
-**Panel de edición**, con cinco pestañas:
+**Botones debajo de la botonera**
 
-1. **Control**: lo del control elegido.
+1. **Editar controles** muestra la selección actual.
    - Título (una línea nueva parte el texto en dos).
    - Aspecto: fondo sólido o degradado, color, tamaño y posición del título.
    - Imagen: se sube un PNG, JPG, GIF, WebP o BMP (hasta 32 MB). Se guarda como `assets/<nombre>-<hash>.<ext>`. Ajuste (mostrar completa o llenar la tecla) y, para GIF o WebP, **cuadros por segundo máximos**.
@@ -77,14 +81,14 @@ La lista es local y el permiso se guarda por usuario de reN4. Para revocarlo, ab
    - **Secuencia**: lista de pasos que se agregan, quitan y reordenan; cada paso es una acción completa.
    - Si la acción es sensible se ve **"Requiere aprobación"**, con **Revisar y aprobar** y, si ya está aprobada, **Revocar**.
    - **Probar** ejecuta la acción en el momento con `test-action`, sin tocar el perfil guardado. Ojo: **de verdad hace lo que dice** (abre la app, escribe el texto). Una acción sensible sin aprobar no se ejecuta.
-2. **Perfil**: nombre, las apps que lo activan solas (`activateWhen.apps`, con un botón para tomar la app que esté al frente) y las **variables** (`${nombre}`).
+2. **Ajustes del perfil**: nombre, las apps que lo activan solas (`activateWhen.apps`, con un botón para tomar la app que esté al frente) y las **variables** (`${nombre}`).
 3. **Aprobaciones**: ver abajo.
 4. **Problemas**: todo lo que `ProfileValidator` encuentra, con enlace al control afectado. Si el archivo en el disco tenía errores, también se muestran aquí.
 5. **Historial**: las últimas 50 versiones guardadas, con **Restaurar**. Restaurar crea una versión nueva; no se pierde nada.
 
 **Validación en vivo.** Mientras escribes se valida el perfil completo con el mismo `ProfileValidator` que usa el programa. Cada problema aparece **debajo del campo** que lo causa (se relaciona por el puntero JSON, por ejemplo `/pages/0/keys/1,2/onPress/path`) y en la pestaña Problemas. Con errores no se puede guardar.
 
-**Guardar.** `Guardar`, Ctrl+S o Cmd+S. Envía `PUT` con `If-Match`. Si el archivo cambió en el disco desde que lo abriste (otro programa, otra pestaña, una edición a mano), aparece un diálogo de **conflicto** con tres opciones, y reN4 no elige por ti:
+**Guardar.** `Guardar perfil`, Ctrl+S o Cmd+S. Envía `PUT` con `If-Match`. Si el archivo cambió en el disco desde que lo abriste (otro programa, otra pestaña, una edición a mano), aparece un diálogo de **conflicto** con tres opciones, y reN4 no elige por ti:
 
 - **Recargar y descartar mis cambios**: abre la versión del disco.
 - **Sobrescribir con mi versión**: guarda la tuya encima.
@@ -131,13 +135,13 @@ Los botones del editor previsualizan cada aspecto. En el equipo, una pulsación 
 
 ### GIF de GIPHY
 
-En **Imagen → Buscar GIF… → GIPHY**, pega una [clave de API](https://developers.giphy.com/dashboard/) o usa **Elegir archivo .key…** con un archivo de texto que contenga solo la clave. Pulsa **Guardar y activar**. Se guarda en el Llavero de macOS para el usuario actual de reN4. Escribe una búsqueda, pulsa **Buscar**, elige el GIF y guarda el perfil. **Desactivar y borrar clave** detiene la reproducción en línea y elimina la clave.
+En **Imagen → Buscar GIF → GIPHY**, pega una [clave de API](https://developers.giphy.com/dashboard/) o usa **Elegir archivo .key…** con un archivo de texto que contenga solo la clave. Pulsa **Guardar y activar**. Se guarda en el Llavero de macOS para el usuario actual de reN4. Escribe una búsqueda, pulsa **Buscar**, elige el GIF y guarda el perfil. **Desactivar y borrar clave** detiene la reproducción en línea y elimina la clave.
 
-GIPHY recibe las búsquedas, las consultas de los GIF visibles y las solicitudes de miniaturas. Los resultados se muestran por separado. El perfil guarda solo `icon.giphyId`. Los cuadros se preparan en memoria mientras se muestra el control. Si no hay acceso, la botonera avisa y las acciones siguen funcionando. Cambia de página y vuelve para reintentar. En otro Mac o usuario hay que activar el servicio y elegir el GIF para autorizarlo. Para usar la botonera sin conexión, elige un archivo local.
+La miniatura elegida aparece en el selector mientras reN4 descarga el GIF y lo copia al perfil. Podés elegir otro, cancelar o cerrar el selector. Si falla la transferencia, pulsá **Reintentar**. La tecla o la zona conserva su imagen hasta que la copia esté lista. Al terminar, la réplica muestra el archivo local. Guardá el perfil para conservar la asignación. Desactivar GIPHY no borra estas copias. Si una tecla todavía usa una referencia en línea, pulsá **Guardar GIF en el perfil** y guardá los cambios. GIPHY recibe las búsquedas, consultas y descargas. Su [guía de integración](https://developers.giphy.com/docs/api/) prohíbe almacenar copias. Tené en cuenta que los archivos locales viajan con el perfil al exportarlo como paquete.
 
 ### GIF en teclas y zonas
 
-Elige una tecla o la perilla que está debajo de la zona. Con **Elegir imagen…** puedes cargar un archivo. Con **Buscar GIF…** puedes explorar sin conexión los GIF del perfil y de todos los packs instalados. Prueba con «musica» para encontrar «Música». En los packs también puedes buscar por etiquetas.
+Elegí una tecla, una zona o una perilla. Con **Subir imagen** puedes cargar un archivo. Con **Buscar GIF** puedes explorar sin conexión los GIF del perfil y de todos los packs instalados. Prueba con «musica» para encontrar «Música». En los packs también puedes buscar por etiquetas.
 
 Al elegir un GIF del perfil se reutiliza el archivo. Si viene de un pack, se copia al perfil para que siga disponible aunque desinstales el pack. Guarda el perfil después de elegirlo.
 

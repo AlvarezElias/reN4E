@@ -21,6 +21,13 @@ public sealed partial class ApiClient
     public Task<ApiResult<GiphyResults>> SearchGiphyAsync(string query, CancellationToken ct) =>
         GetAsync("/api/giphy/search?q=" + Uri.EscapeDataString(query), WebJsonContext.Default.GiphyResults, ct);
 
+    public async Task<ApiResult<byte[]>> DownloadGiphyAsync(string id, CancellationToken ct)
+    {
+        var selected = await SelectGiphyAsync(id, ct);
+        if (!selected.IsOk) return selected.Fail<byte[]>();
+        return await DownloadBytesAsync("/api/giphy/download/" + Uri.EscapeDataString(id), ct);
+    }
+
     public Task<ApiResult<OnlineSettings>> SelectGiphyAsync(string id, CancellationToken ct) =>
         SendAsync("/api/giphy/select/" + Uri.EscapeDataString(id), HttpMethod.Post,
             JsonContent(new OnlineSettings(true), WebJsonContext.Default.OnlineSettings), WebJsonContext.Default.OnlineSettings, ct);

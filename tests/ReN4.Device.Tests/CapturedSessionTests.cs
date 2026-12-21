@@ -96,6 +96,24 @@ public class CapturedSessionTests
         });
 
     [Fact]
+    public async Task Only_the_last_image_for_a_slot_is_timed_through_flush()
+    {
+        var transport = new FakeTransport();
+        using var device = Connect(transport);
+        var first = new ImageWriteProbe();
+        var last = new ImageWriteProbe();
+        var id = KnownModels.MiraboxN4E.KeyImageIds[0];
+        device.SetTrackedImages([(id, [1], first), (id, [2], last)]);
+        Assert.Null(await first.Completion.WaitAsync(TimeSpan.FromSeconds(3)));
+        var timing = await last.Completion.WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.NotNull(timing);
+        Assert.True(timing.Queue >= TimeSpan.Zero);
+        Assert.True(timing.WriteThroughFlush >= TimeSpan.Zero);
+        Assert.Equal(1, device.Stats.Images);
+        Assert.Equal(1, device.Stats.Flushes);
+    }
+
+    [Fact]
     public void The_capture_is_the_recorded_session()
     {
         var lines = Load();

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using ReN4.Device;
 using ReN4.Core.Model;
 using ReN4.Engine.Actions;
 using ReN4.Engine.Device;
@@ -42,6 +44,7 @@ internal sealed class DeckPainter
     /// <summary>Draws the page. Unchanged surfaces are skipped unless <paramref name="force"/> is set.</summary>
     public async Task PaintAsync(ActiveView? view, bool force, CancellationToken ct, Surface? only = null)
     {
+        var start = _art.TraceGif ? Stopwatch.GetTimestamp() : 0;
         var geometry = _device.Geometry;
         var plan = new List<(Surface Surface, SurfaceArt Art)>(geometry.KeyCount + geometry.Zones);
         for (var i = 0; i < geometry.KeyCount; i++)
@@ -96,13 +99,44 @@ internal sealed class DeckPainter
                     batch.Add(new DeckImage(surface.Kind, surface.Index, still.Jpeg));
                     break;
                 case AnimatedArt animated:
-                    batch.Add(new DeckImage(surface.Kind, surface.Index, _gifs.Set(surface, animated)));
+                    var frame = new DeckImage(surface.Kind, surface.Index, _gifs.Set(surface, animated));
+                    if (_art.TraceGif && current?.Key != animated.Key)
+                    {
+                        var probe = _device is N4DeckDevice ? new ImageWriteProbe() : null;
+                        _ = TraceFirstFrameAsync(surface, animated, start, probe);
+                        frame = frame with { Probe = probe };
+                    }
+                    batch.Add(frame);
                     break;
             }
         }
 
         Send(batch);
         _art.Trim(_shown.Values);
+    }
+
+    private async Task TraceFirstFrameAsync(Surface surface, AnimatedArt art, long paintStart, ImageWriteProbe? probe)
+    {
+        var prepared = art.Preparation;
+        art.Preparation = null;
+        var source = art.Key.StartsWith("giphy:", StringComparison.Ordinal) ? "giphy" : "local";
+        var load = prepared is null ? "cache=hit" : FormattableString.Invariant(
+            $"prepare_ms={Stopwatch.GetElapsedTime(prepared.Started, prepared.Ready).TotalMilliseconds:F1} decode_ms={prepared.Decode.TotalMilliseconds:F1} compose_ms={prepared.Compose.TotalMilliseconds:F1} repaint_ms={Stopwatch.GetElapsedTime(prepared.Ready).TotalMilliseconds:F1}");
+        var prefix = $"gif surface={surface.Kind}-{surface.Index + 1} source={source} frames={art.Frames.Count} {load}";
+        if (probe is null)
+        {
+            _log($"{prefix} transport=simulated");
+            return;
+        }
+
+        if (await probe.Completion.ConfigureAwait(false) is not { } result)
+        {
+            _log($"{prefix} status=dropped");
+            return;
+        }
+
+        var total = Stopwatch.GetElapsedTime(prepared?.Started ?? paintStart, result.QueuedAt) + result.Queue + result.WriteThroughFlush;
+        _log(FormattableString.Invariant($"{prefix} queue_ms={result.Queue.TotalMilliseconds:F1} write_flush_ms={result.WriteThroughFlush.TotalMilliseconds:F1} total_ms={total.TotalMilliseconds:F1}"));
     }
 
     /// <summary>Forgets what was on screen, for a new or returning deck. The next paint draws everything.</summary>

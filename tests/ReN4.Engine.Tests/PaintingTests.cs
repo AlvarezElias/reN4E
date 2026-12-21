@@ -10,6 +10,26 @@ public class PaintingTests
     private static string Icon(string file, string extra = "") => $"\"icon\": {{ \"file\": \"{file}\"{extra} }}";
 
     [Fact]
+    public async Task Rotations_draw_distinct_symbols_without_files_or_titles()
+    {
+        await using var h = new EngineHarness();
+        h.WriteProfile("dev", J.Simple("dev", "", knobs: string.Join(", ",
+            J.Knob(1, """ "onRotateLeft":{"type":"audio.volume","step":-5} """),
+            J.Knob(2, """ "onRotateRight":{"type":"screen.brightness","step":5} """),
+            J.Knob(4, """ "onRotateRight":{"type":"page.next"} """))));
+
+        await h.StartAsync();
+
+        var images = Enumerable.Range(0, 4).Select(i => h.Deck.ZoneImage(i)!).ToArray();
+        Assert.Equal(4, images.Select(bytes => Convert.ToBase64String(bytes)).Distinct().Count());
+        foreach (var i in new[] { 0, 1, 3 })
+        {
+            using var bitmap = SKBitmap.Decode(images[i]);
+            Assert.True(bitmap.Pixels.Count(pixel => pixel.Green > 100) > 250);
+        }
+    }
+
+    [Fact]
     public async Task Connecting_draws_every_key_and_zone_once_at_the_right_size()
     {
         await using var h = new EngineHarness();

@@ -12,6 +12,7 @@ Eres un desarrollador de reN4. El coordinador te asigna **una** tarea por su ID 
 2. Lee en `TAREAS.md` la sección de tu tarea: alcance, entregables y criterios de aceptación. Lee también el **Registro**, que tiene notas de tareas anteriores.
 3. Lee solo los documentos de `docs/` que tu tarea nombre y el código que vas a tocar.
 4. Confirma que estás en tu worktree y en tu rama (`git status`, `git branch --show-current`). Nunca trabajes en `develop` ni en `main`.
+5. Si la tarea incluye animaciones, microinteracciones o 3D, aplica las secciones «Criterios para implementar» y «Verificación y entrega» de [ren4-motion](ren4-motion.md). Si recibiste una ficha de movimiento, úsala como guía dentro del alcance asignado.
 
 ## Mientras trabajas
 

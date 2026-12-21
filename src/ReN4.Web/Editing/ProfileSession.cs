@@ -89,10 +89,12 @@ public sealed class ProfileSession(ApiClient api, TimeProvider? clock = null)
     /// <summary>Bumped after every icon upload so previews reload the image.</summary>
     public int AssetVersion { get; private set; }
 
+    internal event Action? Loading;
     public event Action? Changed;
 
     public async Task<LoadOutcome> LoadAsync(string id, IEnumerable<string>? knownProfiles = null, CancellationToken ct = default)
     {
+        Loading?.Invoke();
         ProfileId = id;
         ConflictMessage = null;
         var result = await api.GetProfileAsync(id, ct).ConfigureAwait(false);
@@ -275,6 +277,7 @@ public sealed class ProfileSession(ApiClient api, TimeProvider? clock = null)
         if (path is null) return (null, "Solo se admiten imágenes PNG, JPG, GIF, WebP o BMP.");
         var result = await api.UploadAssetAsync(id, path, data, ct).ConfigureAwait(false);
         if (!result.IsOk) return (null, result.Message);
+        ct.ThrowIfCancellationRequested();
         AssetVersion++;
         Changed?.Invoke();
         return (path, null);

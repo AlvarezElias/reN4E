@@ -208,7 +208,7 @@ Se buscan paquetes `.app` en `/Applications`, `/System/Applications` y `~/Applic
 
 ### GIPHY
 
-El cliente de escritorio consulta directamente la API y descarga el GIF para el panel. El navegador carga las miniaturas desde los servidores de imágenes de GIPHY. La [guía de integración](https://developers.giphy.com/docs/api/) restringe el almacenamiento de copias. Los datos de reproducción no se escriben en disco ni se exportan.
+El cliente de escritorio consulta directamente la API y descarga el GIF para el panel. El navegador carga las miniaturas desde los servidores de imágenes de GIPHY. La [guía de integración](https://developers.giphy.com/docs/api/) restringe el almacenamiento de copias. La selección nueva guarda una copia en los recursos del perfil mediante la API de imágenes, en conflicto con esa restricción. Las referencias anteriores siguen disponibles en línea.
 
 | Ruta | Resultado |
 | --- | --- |
@@ -216,6 +216,7 @@ El cliente de escritorio consulta directamente la API y descarga el GIF para el 
 | `PUT /api/giphy/settings` | Recibe `{"key":"…"}` para activar o `{"key":null}` para desactivar y eliminar la clave del Llavero. Devuelve solo `{enabled}`. |
 | `GET /api/giphy/search?q=…` | Hasta 24 resultados en `items`, con `id`, `preview`, `credit` y `title`. Consulta de hasta 50 caracteres y clasificación G. |
 | `POST /api/giphy/select/{id}` | Autoriza ese identificador para el usuario local. Los perfiles solo pueden usar identificadores alfanuméricos de 1 a 64 caracteres, excluyentes con `icon.file`. |
+| `GET /api/giphy/download/{id}` | Devuelve `image/gif` para una selección autorizada del usuario activo. Requiere GIPHY habilitado. |
 
 ### Iconos desde internet (Iconify)
 

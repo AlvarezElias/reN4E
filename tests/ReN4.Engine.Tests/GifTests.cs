@@ -5,12 +5,36 @@ namespace ReN4.Engine.Tests;
 public class GifTests
 {
     [Fact]
+    public async Task Timing_reports_preparation_once_per_surface_without_asset_names()
+    {
+        await using var h = new EngineHarness(options: new DeckEngineOptions { TraceGif = true });
+        h.WriteAsset("dev", "assets/private.gif", TestImages.Gif(16, 16, (0, 10), (1, 20)));
+        const string icon = """ "icon":{"file":"assets/private.gif"} """;
+        h.WriteProfile("dev", J.Simple("dev", J.Key("1,1", icon), knobs: J.Knob(1, icon)));
+        await h.StartAsync();
+        await h.AdvanceAsync(100);
+        var lines = h.Logs.Where(line => line.StartsWith("gif ", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(2, lines.Length);
+        Assert.Contains(lines, line => line.Contains("surface=Key-1"));
+        Assert.Contains(lines, line => line.Contains("surface=Zone-1"));
+        Assert.All(lines, line =>
+        {
+            Assert.Contains("source=local", line);
+            Assert.Contains("decode_ms=", line);
+            Assert.Contains("compose_ms=", line);
+            Assert.Contains("transport=simulated", line);
+            Assert.DoesNotContain("private", line);
+        });
+    }
+
+    [Fact]
     public async Task Giphy_loads_outside_the_engine_lock_and_refresh_discards_the_old_frames()
     {
         var response = new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var count = 0;
         await using var h = new EngineHarness(options: new DeckEngineOptions
         {
+            TraceGif = true,
             LoadGiphy = (_, id, ct) => Interlocked.Increment(ref count) == 1 && id == "abc123"
                 ? response.Task.WaitAsync(ct) : Task.FromResult<byte[]?>(null)
         });
@@ -20,6 +44,9 @@ public class GifTests
         response.SetResult(TestImages.Gif(16, 16, (0, 10), (1, 20)));
         for (var i = 0; i < 200 && !Shows(h, 0, Red); i++) await Task.Delay(10);
         Assert.True(Shows(h, 0, Red));
+        var firstFrame = Assert.Single(h.Logs, line => line.Contains("source=giphy"));
+        Assert.Contains("repaint_ms=", firstFrame);
+        Assert.DoesNotContain("abc123", firstFrame);
         await h.AdvanceAsync(100);
         Assert.True(Shows(h, 0, Blue));
         h.Engine.RefreshGiphy();

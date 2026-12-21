@@ -34,7 +34,7 @@ else
     <ul class="profile-list">
         @foreach (var profile in App.Profiles)
         {
-            var active = App.Live.Status?.ActiveProfileId == profile.Id;
+            var active = App.Live.Connected && App.Live.DeviceConnected && App.Live.Status?.ActiveProfileId == profile.Id;
             <li class="profile-card @(active ? "active" : "")" @key="profile.Id">
                 <div class="profile-main">
                     <h2><a href="@($"/perfil/{profile.Id}")">@profile.Name</a></h2>
@@ -208,7 +208,7 @@ else
     private async Task Activate(ProfileSummary profile)
     {
         var result = await App.Api.ActivateProfileAsync(profile.Id);
-        App.Notify(result, $"\"{profile.Name}\" está activo en el equipo.");
+        App.Notify(result, $"reN4 recibió la solicitud para activar «{profile.Name}».");
     }
 
     public void Dispose() => App.Changed -= OnChanged;

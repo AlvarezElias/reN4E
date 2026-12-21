@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using ReN4.Core.Model;
@@ -15,15 +16,22 @@ internal abstract record SurfaceArt(string Key);
 
 internal sealed record StaticArt(string Key, byte[] Jpeg) : SurfaceArt(Key);
 
-internal sealed record AnimatedArt(string Key, IReadOnlyList<KeyFrame> Frames, int RepeatCount) : SurfaceArt(Key);
+internal sealed record AnimatedArt(string Key, IReadOnlyList<KeyFrame> Frames, int RepeatCount) : SurfaceArt(Key)
+{
+    // Consumed on the first paint only. Cached art must not report the original preparation time again.
+    public GifPreparation? Preparation { get; set; }
+}
+
+internal sealed record GifPreparation(long Started, long Ready, TimeSpan Decode, TimeSpan Compose);
 
 /// <summary>
 /// Turns key and zone definitions into JPEGs (or animation frames), cached by what they look like. A broken icon
 /// becomes a visible warning on the key, never an exception.
 /// </summary>
 internal sealed class ArtBuilder(DeckGeometry geometry, IProfileFileStore files,
-    Func<string, string, CancellationToken, Task<byte[]?>>? loadGiphy = null, Action<Surface>? repaint = null)
+    Func<string, string, CancellationToken, Task<byte[]?>>? loadGiphy = null, Action<Surface>? repaint = null, bool traceGif = false)
 {
+    public bool TraceGif => traceGif;
     private const int MaxCachedArts = 160;
     private const long CacheBytes = 64L * 1024 * 1024;
     private const int DefaultMaxFps = 15;
@@ -59,7 +67,18 @@ internal sealed class ArtBuilder(DeckGeometry geometry, IProfileFileStore files,
     /// <summary>A strip zone shows the title and icon of the knob below it: zones themselves only carry a tap action,
     /// and a zone without one does what pressing that knob does.</summary>
     public Task<SurfaceArt> BuildZoneAsync(ActiveView? view, KnobSpec? knob, KeyStyle? style, CancellationToken ct, int index = 0) =>
-        BuildAsync(index, DeckSurfaceKind.Zone, view, knob?.Title, knob?.Icon, style, ct);
+        BuildAsync(index, DeckSurfaceKind.Zone, view, knob?.Title, knob?.Icon, style, ct, ZoneSymbol.For(knob));
+
+    private readonly Dictionary<ZoneSymbol, byte[]> _symbols = [];
+
+    private byte[]? SymbolImage(ZoneSymbol symbol)
+    {
+        if (_symbols.TryGetValue(symbol, out var data)) return data;
+        var body = $"""<path d="{symbol.Path}" fill="none" stroke="{symbol.Color}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>""";
+        var png = SvgIconRasterizer.RenderPng(body, 112, 112, symbol.Color, 112).Value;
+        if (png is not null) _symbols[symbol] = png;
+        return png;
+    }
 
     /// <summary>Keeps the cache bounded: when it grows too much, only what is on screen stays.</summary>
     public void Trim(IEnumerable<SurfaceArt> inUse)
@@ -85,11 +104,12 @@ internal sealed class ArtBuilder(DeckGeometry geometry, IProfileFileStore files,
     }
 
     private async Task<SurfaceArt> BuildAsync(
-        int index, DeckSurfaceKind kind, ActiveView? view, string? title, CoreIcon? icon, KeyStyle? style, CancellationToken ct)
+        int index, DeckSurfaceKind kind, ActiveView? view, string? title, CoreIcon? icon, KeyStyle? style, CancellationToken ct, ZoneSymbol? symbol = null)
     {
+        var started = traceGif ? Stopwatch.GetTimestamp() : 0;
         var variables = view?.Profile.Variables;
         var text = string.IsNullOrEmpty(title) ? null : VariableExpander.Expand(title, variables);
-        byte[]? iconBytes = null;
+        byte[]? iconBytes = symbol is null ? null : SymbolImage(symbol);
         string? problem = null;
         if (view is not null && icon?.File is { Length: > 0 } file)
         {
@@ -115,7 +135,7 @@ internal sealed class ArtBuilder(DeckGeometry geometry, IProfileFileStore files,
             return cached;
         }
 
-        var art = Render(key, request, iconBytes, fit, maxFps, problem, ct);
+        var art = Render(key, request, iconBytes, fit, maxFps, problem, ct, started);
         _arts[key] = art;
         return art;
     }
@@ -144,13 +164,14 @@ internal sealed class ArtBuilder(DeckGeometry geometry, IProfileFileStore files,
             Stop(surface);
             var stop = new CancellationTokenSource();
             var token = stop.Token;
+            var started = traceGif ? Stopwatch.GetTimestamp() : 0;
             // Network and decoding run outside the engine lock. Completion requests a fresh read of the current view.
             var result = Task.Run(async () =>
             {
                 try
                 {
                     if (loadGiphy is not null && await loadGiphy(user, id, token).ConfigureAwait(false) is { } bytes)
-                        return Render(key, request, bytes, fit, fps, null, token);
+                        return Render(key, request, bytes, fit, fps, null, token, started);
                 }
                 catch (Exception) when (!token.IsCancellationRequested) { }
                 return Warning(key, request, "GIPHY sin acceso");
@@ -243,7 +264,7 @@ internal sealed class ArtBuilder(DeckGeometry geometry, IProfileFileStore files,
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
     }
 
-    private SurfaceArt Render(string key, KeyRenderRequest request, byte[]? iconBytes, IconFit fit, int maxFps, string? problem, CancellationToken ct)
+    private SurfaceArt Render(string key, KeyRenderRequest request, byte[]? iconBytes, IconFit fit, int maxFps, string? problem, CancellationToken ct, long started = 0)
     {
         if (problem is not null)
         {
@@ -253,10 +274,13 @@ internal sealed class ArtBuilder(DeckGeometry geometry, IProfileFileStore files,
         var withIcon = iconBytes is null ? request : request with { Icon = new RenderIcon { Data = iconBytes, Fit = fit } };
         if (iconBytes is not null && LooksAnimated(iconBytes))
         {
-            var converted = PanelAnimation.Render(withIcon, maxFps, ct: ct);
+            GifPreparation? preparation = null;
+            var converted = PanelAnimation.Render(withIcon, maxFps, ct: ct, timing: traceGif
+                ? (decode, compose) => preparation = new GifPreparation(started, Stopwatch.GetTimestamp(), decode, compose)
+                : null);
             if (converted.Value is not { } animation) return Warning(key, request, "Icono no válido");
             return animation.Frames.Count > 1
-                ? new AnimatedArt(key, animation.Frames, animation.RepeatCount)
+                ? new AnimatedArt(key, animation.Frames, animation.RepeatCount) { Preparation = preparation }
                 : new StaticArt(key, animation.Frames[0].Jpeg);
         }
 

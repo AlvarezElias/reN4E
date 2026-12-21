@@ -2,7 +2,7 @@
 @inject AppState App
 
 <img src="powered-by-giphy.png" width="180" alt="Powered by GIPHY" />
-<p class="help">La búsqueda y los GIF elegidos se consultan en GIPHY. Necesitan internet. Al exportar se guarda solo el identificador. En otro Mac tendrás que volver a elegir el GIF.</p>
+<p class="help">Al elegir un GIF se descarga una copia al perfil para usar sin conexión. Se incluye al exportar el perfil. La guía de GIPHY prohíbe guardar copias.</p>
 @if (_enabled)
 {
     <form @onsubmit="Search" @onsubmit:preventDefault>
@@ -24,7 +24,7 @@ else
 {
     <p role="status">Cargando…</p>
 }
-@if (_error is not null)
+@if (_error is not null && _chosen is null)
 {
     <p class="banner error" role="alert">@_error</p>
 }
@@ -34,19 +34,47 @@ else
 }
 else if (_items is not null)
 {
-    <div class="icon-grid">
-        @foreach (var item in _items)
+    <div class="gif-results">
+        @if (_chosen is { } chosen)
         {
-            <button type="button" class="icon-cell" title="@item.Title" disabled="@_busy" @onclick="() => Choose(item)">
-                <img src="@item.Preview" alt="@item.Title" loading="lazy" referrerpolicy="no-referrer" />
-                <span class="icon-cell-name">@item.Credit</span>
-            </button>
+            <div class="icon-row gif-progress">
+                <div class="icon-thumb">
+                    <img src="@chosen.Preview" alt="@chosen.Title" referrerpolicy="no-referrer" />
+                </div>
+                <div>
+                    @if (_error is null)
+                    {
+                        <div role="status">@(_uploading ? "Copiando el GIF al perfil…" : "Descargando el GIF…")</div>
+                        <small>Al terminar, guardá el perfil para actualizar el N4E.</small>
+                        <button type="button" class="btn small" @onclick="CancelSelection">Cancelar</button>
+                    }
+                    else
+                    {
+                        <div role="alert">@_error</div>
+                        <button type="button" class="btn small" @onclick="() => Choose(chosen)">Reintentar</button>
+                    }
+                </div>
+            </div>
         }
+        <div class="icon-grid">
+            @foreach (var item in _items)
+            {
+                <button type="button" class="icon-cell" title="@item.Title" aria-pressed="@(_chosen == item ? "true" : "false")" disabled="@_busy" @onclick="() => Choose(item)">
+                    <img src="@item.Preview" alt="@item.Title" loading="lazy" referrerpolicy="no-referrer" />
+                    <span class="icon-cell-name">@item.Credit</span>
+                </button>
+            }
+        </div>
     </div>
 }
 
 @code {
-    [Parameter] public EventCallback<string> OnSelect { get; set; }
+    [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
+    [Parameter] public EventCallback<string> OnReady { get; set; }
+    private GifTransfer _transfer = null!;
+    private GiphyItem? _chosen;
+    private bool _uploading;
+    private int _selection;
     private readonly CancellationTokenSource _stop = new();
     private bool _enabled;
     private bool _busy = true;
@@ -57,6 +85,7 @@ else if (_items is not null)
 
     protected override async Task OnInitializedAsync()
     {
+        _transfer = new GifTransfer(Ctx.Session, App.Api);
         var result = await App.Api.GiphySettingsAsync(_stop.Token);
         _enabled = result.Value?.Enabled == true;
         _error = result.Message;
@@ -85,6 +114,7 @@ else if (_items is not null)
 
     private async Task Configure(string? key)
     {
+        CancelSelection();
         _busy = true;
         _items = null;
         _key = "";
@@ -97,6 +127,7 @@ else if (_items is not null)
     private async Task Search()
     {
         if (_busy || string.IsNullOrWhiteSpace(_query)) return;
+        CancelSelection();
         _busy = true;
         _items = null;
         _error = null;
@@ -106,17 +137,32 @@ else if (_items is not null)
         _busy = false;
     }
 
+    private void CancelSelection()
+    {
+        _selection++;
+        _chosen = null;
+        _error = null;
+        _transfer.Cancel();
+    }
+
     private async Task Choose(GiphyItem item)
     {
-        _busy = true;
-        var result = await App.Api.SelectGiphyAsync(item.Id, _stop.Token);
-        _error = result.Message;
-        _busy = false;
-        if (result.IsOk && !_stop.IsCancellationRequested) await OnSelect.InvokeAsync(item.Id);
+        if (_busy) return;
+        _error = null;
+        var selection = ++_selection;
+        _chosen = item;
+        _uploading = false;
+        await _transfer.RunAsync(item.Id, () =>
+        {
+            _uploading = true;
+            StateHasChanged();
+        }, path => OnReady.InvokeAsync(path), error => _error = error);
+        if (selection == _selection && _error is null) _chosen = null;
     }
 
     public void Dispose()
     {
+        _transfer.Dispose();
         _stop.Cancel();
         _stop.Dispose();
     }

@@ -23,13 +23,26 @@
     }
     else
     {
-        <div class="icon-search-bar">
-            <TextField Label="Buscar iconos" Value="@_query" ValueChanged="Search" MaxLength="100"
+        <form class="icon-search-bar" @onsubmit="() => Search(_query)" @onsubmit:preventDefault>
+            <TextField Label="Buscar iconos en internet" Value="@_query" ValueChanged="EditQuery" MaxLength="100"
                        Placeholder="Micrófono, brillo, Spotify…" />
+            <button type="submit" class="btn primary" disabled="@(_searching || _picking || string.IsNullOrWhiteSpace(_query))">Buscar</button>
+        </form>
+        <div class="icon-options">
             <label><input type="checkbox" checked="@_animated" @onchange="ToggleMotion" /> Solo animados</label>
             <label>Color<input type="color" value="@_color" @oninput="e => ColorChanged(e.Value?.ToString())" /></label>
+            <button type="button" class="btn small" disabled="@(_busy || _picking)" @onclick="() => SetEnabled(false)">Desactivar búsqueda web</button>
         </div>
-        <p class="help">@(_animated ? "Busca en SVG Spinners y Line MD. Prueba «anillo», «cargando» o «casa»." : "Buscamos en todas las colecciones compatibles de Iconify.") Iconify recibe la consulta y los nombres de los iconos.</p>
+        <small class="help">Iconify recibe la consulta y los nombres de los iconos al buscar.</small>
+        @if (string.IsNullOrWhiteSpace(_query))
+        {
+            <div class="icon-suggestions" role="group" aria-label="Buscar en Iconify">
+                @foreach (var term in Suggestions)
+                {
+                    <button type="button" class="btn small" @onclick="() => Search(term)">@term</button>
+                }
+            </div>
+        }
 
         @if (ActiveCollection is { } collection)
         {
@@ -50,10 +63,14 @@
         }
         else if (_searched && _icons.Count == 0 && !_searching)
         {
-            <p class="muted" role="status">No encontramos iconos. Prueba con otra palabra o con el nombre en inglés.</p>
+            <p class="muted" role="status">No encontramos iconos. Probá con otra palabra o con el nombre en inglés.</p>
         }
         else if (_icons.Count > 0)
         {
+            <div class="icon-results">
+                <span role="status" class="help">@(_picking ? "Aplicando icono…" : $"{_icons.Count} resultados. Elegí uno para aplicarlo.")</span>
+                <button type="button" class="btn small" @onclick="() => EditQuery(string.Empty)">Cerrar resultados</button>
+            </div>
             <div class="icon-grid" role="listbox" aria-label="Iconos encontrados" @onkeydown="OnGridKey">
                 @for (var i = 0; i < _icons.Count; i++)
                 {
@@ -69,7 +86,6 @@
                     </button>
                 }
             </div>
-            <p class="help" role="status">@_icons.Count resultados. Flechas para moverte, Enter para elegir.</p>
         }
         @if (_searching)
         {
@@ -84,13 +100,12 @@
         {
             <p class="banner error" role="alert">@_settingsError</p>
         }
-        <CheckField Label="Buscar iconos en internet" Value="true" ValueChanged="v => SetEnabled(v)"
-                    Help="Si lo desactivas, reN4 no se conecta a Iconify. Puedes volver a activarlo desde aquí." CssClass="online-toggle" />
     }
 </section>
 
 @code {
-    private const int Columns = 6;
+    private const int Columns = 4;
+    private string[] Suggestions => _animated ? ["Anillo", "Cargando", "Casa"] : ["Volumen", "Brillo", "Micrófono"];
 
     private bool _loading = true;
     private bool? _enabled;
@@ -153,7 +168,7 @@
 
         _enabled = result.Value!.Enabled;
         _error = null;
-        await Search("");
+        EditQuery("");
     }
 
     public void Dispose() => _pending?.Cancel();
@@ -163,10 +178,10 @@
     private Task ToggleMotion(ChangeEventArgs args)
     {
         _animated = args.Value is true;
-        return Search(_query);
+        return _searched || _searching ? Search(_query) : Task.CompletedTask;
     }
 
-    private async Task Search(string value)
+    private void EditQuery(string value)
     {
         _pending?.Cancel();
         _query = value;
@@ -174,15 +189,21 @@
         _searched = false;
         _error = _pickError = null;
         _focusRequest = -1;
-        var version = ++_searchVersion;
-        _searching = !string.IsNullOrWhiteSpace(value);
-        if (!_searching) return;
+        _searchVersion++;
+        _searching = false;
+    }
+
+    private async Task Search(string value)
+    {
+        if (_enabled != true || _busy || _picking || string.IsNullOrWhiteSpace(value)) return;
+        EditQuery(value);
+        var version = _searchVersion;
+        _searching = true;
 
         using var pending = new CancellationTokenSource();
         _pending = pending;
         try
         {
-            await Task.Delay(350, pending.Token);
             string?[] prefixes = _animated ? ["svg-spinners", "line-md"] : [null];
             var results = await Task.WhenAll(prefixes.Select(prefix =>
                 App.Api.SearchOnlineIconsAsync(IconQuery.Translate(value), prefix, ct: pending.Token)));
@@ -206,7 +227,7 @@
         }
         catch (OperationCanceledException) when (pending.IsCancellationRequested)
         {
-            // A new query or closing the dialog supersedes this search.
+            // A new query or leaving this control supersedes this search.
         }
         finally
         {
@@ -250,6 +271,7 @@
             return;
         }
 
+        EditQuery("");
         await OnPicked.InvokeAsync((ApiClient.OnlineIconFileName(icon.Name, color, icon.Animated), bytes.Value!));
     }
 }

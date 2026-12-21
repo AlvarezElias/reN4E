@@ -9,7 +9,7 @@
         </div>
         @if (_online)
         {
-            <GiphyPicker OnSelect="OnGiphy" />
+            <GiphyPicker OnReady="OnReuse" />
         }
         else
         {
@@ -63,7 +63,7 @@
         else if (_items.Count + _local.Count == 0)
         {
             <p role="status">@(string.IsNullOrWhiteSpace(_query) ? "Todavía no hay GIF en este perfil ni en tus packs." : "No se encontraron GIF para esa búsqueda.")</p>
-            <p class="help">Para añadir uno desde tu Mac, cierra esta ventana y pulsa «Elegir imagen…». También puedes importar un pack en «Buscar iconos…» → «Mis packs».</p>
+            <p class="help">Para cargar un GIF del Mac, cerrá esta ventana y elegí «Subir imagen». Para importar una colección, abrí «Mis packs».</p>
         }
         }
     </ChildContent>
@@ -84,7 +84,6 @@
     private List<string> _local = [];
     private int _visible = 24;
     private int _total;
-    [Parameter] public EventCallback<string> OnGiphy { get; set; }
     private bool _online;
     private bool _loading;
     private bool _picking;

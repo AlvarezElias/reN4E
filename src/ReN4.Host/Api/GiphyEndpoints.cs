@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ReN4.Core.Model;
@@ -46,13 +47,17 @@ internal static class GiphyEndpoints
     internal static async Task<byte[]?> Play(HostServices services, string user, string id, CancellationToken ct)
     {
         var prefs = services.Database.Preferences;
-        if (!IconSpec.ValidGiphyId(id) || prefs.GetBoolean(user, Enabled) != true
-            || prefs.GetBoolean(user, Approval + id) != true) return null;
+        bool Allowed() => prefs.GetBoolean(user, Enabled) == true && prefs.GetBoolean(user, Approval + id) == true;
+        if (!IconSpec.ValidGiphyId(id) || !Allowed()) return null;
+        var start = Stopwatch.GetTimestamp();
         using var doc = await Get(services, user, id + "?rating=g", ct);
         var item = doc.RootElement.GetProperty("data");
-        if (Field(item, "id") != id || Media(item, "fixed_width", "fixed_height", "downsized") is not { } url) return null;
+        if (!Allowed() || Field(item, "id") != id || Media(item, "fixed_width", "fixed_height", "downsized") is not { } url) return null;
+        var metadata = Stopwatch.GetTimestamp();
         var gif = await (services.Options.GiphyClient ?? Client).GetByteArrayAsync(url, ct);
-        return gif.AsSpan().StartsWith("GIF8"u8) ? gif : null;
+        if (services.Options.TraceGif)
+            services.Log(FormattableString.Invariant($"gif metadata_ms={Stopwatch.GetElapsedTime(start, metadata).TotalMilliseconds:F1} download_ms={Stopwatch.GetElapsedTime(metadata).TotalMilliseconds:F1} bytes={gif.Length}"));
+        return Allowed() && gif.AsSpan().StartsWith("GIF8"u8) ? gif : null;
     }
 
     public static void Map(IEndpointRouteBuilder app, HostServices services)
@@ -93,6 +98,34 @@ internal static class GiphyEndpoints
             }
             prefs.SetBoolean(user, Approval + id, true);
             await Status(ctx, user);
+        });
+        app.MapGet("/api/giphy/download/{id}", async ctx =>
+        {
+            var user = User();
+            var id = ApiHelpers.RouteValue(ctx, "id")!;
+            if (!IconSpec.ValidGiphyId(id) || prefs.GetBoolean(user, Enabled) != true
+                || prefs.GetBoolean(user, Approval + id) != true)
+            {
+                await ApiHelpers.ErrorAsync(ctx, 403, "Activá GIPHY y elegí el GIF para descargarlo.");
+                return;
+            }
+            byte[]? gif;
+            try
+            {
+                gif = await Play(services, user, id, ctx.RequestAborted);
+            }
+            catch (Exception e) when (e is HttpRequestException or OperationCanceledException or InvalidOperationException or JsonException or KeyNotFoundException)
+            {
+                gif = null;
+            }
+            if (ctx.RequestAborted.IsCancellationRequested) return;
+            if (gif is null || !(gif.AsSpan().StartsWith("GIF89a"u8) || gif.AsSpan().StartsWith("GIF87a"u8)))
+            {
+                await ApiHelpers.ErrorAsync(ctx, 502, "No se pudo descargar el GIF. Volvé a intentarlo.");
+                return;
+            }
+            ctx.Response.ContentType = "image/gif";
+            await ctx.Response.Body.WriteAsync(gif, ctx.RequestAborted);
         });
         app.MapGet("/api/giphy/search", async ctx =>
         {

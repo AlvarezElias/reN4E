@@ -1,3 +1,4 @@
+@inject ShortcutService Shortcuts
 @* The editing panel of the selected key, knob, zone or strip. *@
 @{
     var control = Ctx.State.Selected!.Value;
@@ -26,12 +27,108 @@
         <button type="button" class="btn small" @onclick="() => Ctx.State.Select(null)">Cerrar</button>
     </div>
 
+    @if (!editingState && control.Kind != ControlKind.Strip)
+    {
+        <div class="edit-links row">
+            <button class="btn" @onclick="() => Shortcuts.RevealAsync(actions)">Configurar acciones</button>
+            <button class="btn" @onclick="() => Shortcuts.RevealAsync(appearance)">Texto e imagen</button>
+            @if (control.Kind == ControlKind.Key)
+            {
+                <button class="btn" @onclick="() => Shortcuts.RevealAsync(colors)">Fondo y tipografía</button>
+            }
+            else
+            {
+                var other = new ControlRef(control.Kind == ControlKind.Zone ? ControlKind.Knob : ControlKind.Zone, control.Id);
+                <button class="btn" @onclick="() => Ctx.State.Select(other)">Editar @other.Label.ToLowerInvariant()</button>
+            }
+        </div>
+    }
+
+    @if (states is not null && control.Kind is ControlKind.Key or ControlKind.Knob)
+    {
+        <StateEditor Control="control" Owner="owner" States="states" Source="@(key?.StateSource ?? knob?.StateSource)"
+                     BaseTitle="@(key?.Title ?? knob?.Title)" BaseStyle="key?.Style" BaseIcon="@(key?.Icon ?? knob?.Icon)"
+                     Path="@basePath" OnReview="OnReviewApproval" @key="basePath" />
+    }
+
+    @if (!editingState)
+    {
+        @if (control.Kind == ControlKind.Key)
+        {
+            <h3 tabindex="-1" @ref="appearance">Texto e imagen</h3>
+            <TextField Label="Texto de la tecla" Value="@key?.Title" Path="@(basePath + "/title")" Placeholder="Ej. Reunión"
+                       Multiline="true" Rows="2" Help="Presioná Enter para escribir en dos líneas."
+                       ValueChanged="@(v => UpdateKey(k => k with { Title = ProfileOps.NullIfEmpty(v) }, basePath + "/title"))" />
+            <IconEditor Icon="@key?.Icon" Path="@(basePath + "/icon")" Name="@control.Label"
+                        IconChanged="i => UpdateKey(k => k with { Icon = i })" />
+        }
+        else if (control.Kind is ControlKind.Knob or ControlKind.Zone)
+        {
+            var dial = new ControlRef(ControlKind.Knob, control.Id);
+            var dialOwner = EffectiveControls.OwnerIndex(profile, pageIndex, dial);
+            var dialPath = IssueIndex.ControlPointer(dialOwner, dial);
+            var symbol = ZoneSymbol.For(knob);
+            <h3 tabindex="-1" @ref="appearance">Pantalla sobre la perilla @control.Id</h3>
+            @if (dialOwner == ActionPointer.CommonIndex)
+            {
+                <p class="help">El texto y la imagen se comparten en todas las páginas que usan esta perilla.</p>
+            }
+            @if (states is not null && control.Kind == ControlKind.Zone)
+            {
+                <p class="help">Esta es la imagen base. Para cambiar la de cada estado, elegí «Editar perilla @control.Id».</p>
+            }
+            <TextField Label="Texto en pantalla" Value="@knob?.Title" Path="@(dialPath + "/title")" Placeholder="Ej. Volumen"
+                       ValueChanged="@(v => UpdateKnob(k => k with { Title = ProfileOps.NullIfEmpty(v) }, dialPath + "/title"))" />
+            <IconEditor Icon="@knob?.Icon" Symbol="symbol" Path="@(dialPath + "/icon")" Name="@control.Label"
+                        IconChanged="i => UpdateKnob(k => k with { Icon = i })" />
+        }
+
+        <div class="slots">
+            <h3 tabindex="-1" @ref="actions">Acciones</h3>
+            @if (control.Kind == ControlKind.Zone)
+            {
+                <p class="help">Si dejás el toque sin acción, al soltar se ejecuta lo mismo que al presionar la perilla @control.Id.</p>
+            }
+            else if (control.Kind == ControlKind.Strip)
+            {
+                <p class="help">Deslizá el dedo de un extremo al otro de la pantalla táctil.</p>
+            }
+            else if (control.Kind == ControlKind.Knob)
+            {
+                <p class="help">Cada paso del giro ejecuta la acción una vez.</p>
+            }
+            @foreach (var slot in control.Slots)
+            {
+                <ActionSlot Pointer="ActionPointer.Of(EffectiveControls.OwnerIndex(profile, pageIndex, control, slot.Name), control, slot.Name)" Label="@slot.Label" OnReview="OnReviewApproval" @key="@(control.Path + slot.Name)" />
+            }
+        </div>
+        @if (control.Kind == ControlKind.Key)
+        {
+            <h3 tabindex="-1" @ref="colors">Fondo y tipografía</h3>
+            <StyleEditor Style="@key?.Style" Path="@(basePath + "/style")"
+                         StyleChanged="@(c => UpdateKey(k => k with { Style = c.Style }, basePath + "/style/" + c.Field))" />
+            <div class="panel-foot">
+                <button type="button" class="btn small" @onclick="() => Ctx.State.CopyKey(control.Id)" disabled="@(key is null)">Copiar tecla</button>
+                <button type="button" class="btn small" @onclick="Paste" disabled="@(Ctx.State.Clipboard is null)">Pegar aquí</button>
+                <button type="button" class="btn small danger" @onclick="Clear" disabled="@(key is null)">Vaciar tecla</button>
+            </div>
+        }
+        @if (states is null && control.Kind is ControlKind.Key or ControlKind.Knob)
+        {
+            <h3>Estados</h3>
+            <StateEditor Control="control" Owner="owner" Path="@basePath" OnReview="OnReviewApproval" @key="basePath" />
+        }
+    }
     @if (control.Kind != ControlKind.Key)
     {
         <div class="scope" role="group" aria-label="Alcance del control">
+            @if (control.Kind == ControlKind.Zone)
+            {
+                <h3>¿Dónde se aplica el toque?</h3>
+            }
             @if (common)
             {
-                <p class="help"><span class="badge ok">Común</span> Vale en todas las páginas que no definan la suya. Lo que cambies aquí cambia en todas ellas.</p>
+                <p class="help"><span class="badge ok">Común</span> Los cambios se aplican a todas las páginas que comparten este control.</p>
                 <div class="panel-foot">
                     <button type="button" class="btn small" @onclick="() => Ctx.Edit(p => ProfileOps.MakeLocal(p, pageIndex, control))">Solo en esta página</button>
                     @if (control.Kind != ControlKind.Strip)
@@ -51,8 +148,8 @@
                 <div class="panel-foot">
                     @if (profileDefines)
                     {
-                        <button type="button" class="btn small" @onclick="() => Ctx.Edit(p => ProfileOps.UseCommon(p, pageIndex, control))">Usar la común</button>
-                        <button type="button" class="btn small" @onclick="() => confirmReplace = true">Reemplazar la común con esta</button>
+                        <button type="button" class="btn small" @onclick="() => Ctx.Edit(p => ProfileOps.UseCommon(p, pageIndex, control))">Usar versión compartida</button>
+                        <button type="button" class="btn small" @onclick="() => confirmReplace = true">Compartir esta versión</button>
                     }
                     else
                     {
@@ -61,83 +158,12 @@
                 </div>
                 @if (profileDefines)
                 {
-                    <p class="help">Esta página tiene su propia versión; el perfil define una común que las demás páginas usan.</p>
+                    <p class="help">Esta página tiene su propia versión. Las demás pueden seguir usando la compartida.</p>
                 }
             }
         </div>
     }
 
-    @if (control.Kind is ControlKind.Key or ControlKind.Knob)
-    {
-        <StateEditor Control="control" Owner="owner" States="states" Source="@(key?.StateSource ?? knob?.StateSource)"
-                     BaseTitle="@(key?.Title ?? knob?.Title)" BaseStyle="key?.Style" BaseIcon="@(key?.Icon ?? knob?.Icon)"
-                     Path="@basePath" OnReview="OnReviewApproval" @key="basePath" />
-    }
-
-    @switch (control.Kind)
-    {
-        case ControlKind.Key when editingState:
-        case ControlKind.Knob when editingState:
-            break;
-        case ControlKind.Key:
-            <TextField Label="Título" Value="@key?.Title" Path="@(basePath + "/title")" Placeholder="Texto que se ve en la tecla"
-                       Help="Usa una línea nueva para partirlo en dos."
-                       ValueChanged="@(v => UpdateKey(k => k with { Title = ProfileOps.NullIfEmpty(v) }, basePath + "/title"))" />
-            <StyleEditor Style="@key?.Style" Path="@(basePath + "/style")"
-                         StyleChanged="@(c => UpdateKey(k => k with { Style = c.Style }, basePath + "/style/" + c.Field))" />
-            <IconEditor Icon="@key?.Icon" Path="@(basePath + "/icon")" Name="@control.Label"
-                        IconChanged="i => UpdateKey(k => k with { Icon = i })" />
-            <div class="slots">
-                <h3>Acciones</h3>
-                @foreach (var slot in control.Slots)
-                {
-                    <ActionSlot Pointer="ActionPointer.Of(EffectiveControls.OwnerIndex(profile, pageIndex, control, slot.Name), control, slot.Name)" Label="@slot.Label" OnReview="OnReviewApproval" @key="@(control.Path + slot.Name)" />
-                }
-            </div>
-            <div class="panel-foot">
-                <button type="button" class="btn small" @onclick="() => Ctx.State.CopyKey(control.Id)" disabled="@(key is null)">Copiar tecla</button>
-                <button type="button" class="btn small" @onclick="Paste" disabled="@(Ctx.State.Clipboard is null)">Pegar aquí</button>
-                <button type="button" class="btn small danger" @onclick="Clear" disabled="@(key is null)">Vaciar tecla</button>
-            </div>
-            <p class="help">También puedes arrastrar una tecla sobre otra para intercambiarlas.</p>
-            break;
-        case ControlKind.Knob:
-            <TextField Label="Título" Value="@knob?.Title" Path="@(basePath + "/title")" Placeholder="Por ejemplo, Volumen"
-                       Help="La zona de la franja que está sobre la perilla muestra este título y su imagen."
-                       ValueChanged="@(v => UpdateKnob(k => k with { Title = ProfileOps.NullIfEmpty(v) }, basePath + "/title"))" />
-            <IconEditor Icon="@knob?.Icon" Path="@(basePath + "/icon")" Name="@control.Label"
-                        IconChanged="i => UpdateKnob(k => k with { Icon = i })" />
-            <div class="slots">
-                <h3>Acciones</h3>
-                @foreach (var slot in control.Slots)
-                {
-                    <ActionSlot Pointer="ActionPointer.Of(EffectiveControls.OwnerIndex(profile, pageIndex, control, slot.Name), control, slot.Name)" Label="@slot.Label" OnReview="OnReviewApproval" @key="@(control.Path + slot.Name)" />
-                }
-            </div>
-            <p class="help">En una perilla, la acción de girar se repite en cada clic de giro.</p>
-            break;
-        case ControlKind.Zone:
-            <p class="help">Para cambiar el título, la imagen o el GIF de esta zona, edita la <button type="button" class="link" @onclick="() => Ctx.State.Select(ControlRef.Knob(int.Parse(control.Id)))">perilla @control.Id</button>@(knob?.Title is { } t ? $" (\"{t}\")" : "").
-                La zona se activa al soltarla. Si no tiene acción propia, tocarla hace lo mismo que presionar esa perilla. Al girar una perilla de volumen o brillo, la zona muestra el nivel por un momento.</p>
-            <div class="slots">
-                <h3>Acciones</h3>
-                @foreach (var slot in control.Slots)
-                {
-                    <ActionSlot Pointer="ActionPointer.Of(EffectiveControls.OwnerIndex(profile, pageIndex, control, slot.Name), control, slot.Name)" Label="@slot.Label" OnReview="OnReviewApproval" @key="@(control.Path + slot.Name)" />
-                }
-            </div>
-            break;
-        default:
-            <p class="help">Se activa al deslizar el dedo por toda la franja táctil, de lado a lado.</p>
-            <div class="slots">
-                <h3>Acciones</h3>
-                @foreach (var slot in control.Slots)
-                {
-                    <ActionSlot Pointer="ActionPointer.Of(EffectiveControls.OwnerIndex(profile, pageIndex, control, slot.Name), control, slot.Name)" Label="@slot.Label" OnReview="OnReviewApproval" @key="@(control.Path + slot.Name)" />
-                }
-            </div>
-            break;
-    }
 </div>
 
 @if (confirmReplace)
@@ -149,6 +175,7 @@
 }
 
 @code {
+    private ElementReference actions, appearance, colors;
     private bool confirmReplace;
 
     private void ReplaceCommon()
@@ -170,7 +197,7 @@
     private void UpdateKnob(Func<KnobSpec, KnobSpec> edit, string? coalesce = null)
     {
         var control = Ctx.State.Selected!.Value;
-        var owner = EffectiveControls.OwnerIndex(Ctx.State.Profile, Ctx.State.PageIndex, control);
+        var owner = EffectiveControls.OwnerIndex(Ctx.State.Profile, Ctx.State.PageIndex, new ControlRef(ControlKind.Knob, control.Id));
         Ctx.Edit(p => ProfileOps.UpdateKnob(p, owner, control.Id, edit), coalesce);
     }
 

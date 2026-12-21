@@ -39,9 +39,12 @@ public sealed partial class ApiClient
         SendNoContentAsync($"/api/iconpacks/{Uri.EscapeDataString(packId)}", HttpMethod.Delete, null, ct);
 
     /// <summary>The bytes of one icon of a pack, to hand to the profile's asset upload.</summary>
-    public async Task<ApiResult<byte[]>> DownloadIconAsync(string packId, string path, CancellationToken ct = default)
+    public Task<ApiResult<byte[]>> DownloadIconAsync(string packId, string path, CancellationToken ct = default) =>
+        DownloadBytesAsync(IconFileUrl(packId, path), ct);
+
+    private async Task<ApiResult<byte[]>> DownloadBytesAsync(string url, CancellationToken ct)
     {
-        var (response, failure) = await SendCoreAsync(IconFileUrl(packId, path), HttpMethod.Get, null, ct, null).ConfigureAwait(false);
+        var (response, failure) = await SendCoreAsync(url, HttpMethod.Get, null, ct, null).ConfigureAwait(false);
         if (response is null) return failure!.Fail<byte[]>();
         using (response)
         {

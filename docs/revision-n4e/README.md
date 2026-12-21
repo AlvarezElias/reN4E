@@ -6,7 +6,15 @@ Revisión del 19 de diciembre de 2026 sobre `11e9e10` con cambios locales en el 
 
 **Actualización del 20 de diciembre de 2026.** T32a corrigió el P0 de guardado. El diagnóstico original se conserva abajo para comparar con la [verificación de T32a](pruebas.md#verificación-de-t32a).
 
-La réplica puede servir para configurar el equipo y comprobar su respuesta. Antes de sumar profundidad y movimiento, hay que corregir la identificación de la versión guardada y la persistencia de las señales físicas.
+**Etapa 4 · GIF.** El selector muestra la miniatura mientras descarga y permite cambiar de elección, cancelar o reintentar. El registro opcional distingue la preparación, la cola y la escritura USB. Falta [medir en el N4E](pruebas.md#medición-en-el-n4e) para explicar la demora reportada.
+
+**Etapa 3 · Actividad física.** La presión de una perilla se apaga sola. La réplica muestra la dirección y los pasos netos de cada giro. Los indicadores se limpian al cambiar de usuario, perfil o página activa y al perder conexión. La [simulación de la etapa 3](pruebas.md#verificación-de-la-etapa-3) confirma la corrección en memoria.
+
+**Etapa 2 · Activación y página visible.** El editor espera que el motor confirme la revisión guardada antes de ofrecer la activación. La barra identifica la página activa y permite mostrar otra. También se corrigieron los avisos sobre pulsaciones físicas y aprobación al guardar. Ver la [verificación de la etapa 2](pruebas.md#verificación-de-la-etapa-2).
+
+**Ampliación del 20 de diciembre con ren4-ux y ren4-dev.** Incorporamos al [plan de implementación](plan.md#imagen-en-la-réplica-y-en-el-n4e) la vista previa de GIF, la medición de la demora física y una biblioteca propia de iconos. La selección nueva de GIPHY ya guarda un archivo local. Quedan pendientes la medición física y la biblioteca. El recorrido original se conserva como referencia.
+
+La réplica puede servir para configurar el equipo y comprobar su respuesta. Los hallazgos y el recorrido que siguen describen el diagnóstico inicial.
 
 ## 1. Hallazgos priorizados
 
@@ -17,6 +25,8 @@ La réplica puede servir para configurar el equipo y comprobar su respuesta. Ant
 | P1 | Presionar una perilla puede dejarla iluminada indefinidamente. | Alto | Bajo |
 | P1 | El editor invita a seleccionar controles desde el equipo físico, pero presionarlos puede ejecutar acciones reales. | Alto | Bajo |
 | P1 | El mensaje de aprobación de acciones sensibles contradice el comportamiento del guardado. | Alto | Bajo |
+| P1 | El GIF elegido en GIPHY desaparece de la vista previa. Se reporta demora en el N4E. | Alto | Medio |
+| P2 | La búsqueda descarta colecciones con colores propios y dificulta encontrar un estilo coherente. | Alto | Medio–alto |
 | P2 | La selección y la actividad física compiten por el mismo indicador visual. | Medio | Bajo |
 | P2 | La relación entre cada zona y su perilla todavía depende demasiado de leer explicaciones. | Medio | Medio |
 | P2 | El editor pierde información disponible sobre la dirección y cantidad de pasos del giro. | Medio | Medio |
@@ -108,3 +118,21 @@ Tomé como escenario una persona que acaba de enchufar el N4E y quiere configura
 - La carga local y la búsqueda de iconos desde el mismo panel.
 - Los símbolos automáticos de volumen, brillo y navegación compartidos entre la vista previa y el motor.
 - La edición directa de la pantalla táctil y el acceso a su perilla asociada.
+
+## 3. Imágenes y animaciones
+
+### P1 · El GIF elegido debe verse en la tecla antes de guardar
+
+**Diagnóstico inicial.** La miniatura de los resultados y la vista previa de la tecla siguen caminos distintos. Al elegir un GIF, [IconEditor](../../src/ReN4.Web/Components/IconEditor.razor) guarda `GiphyId`, quita `File` y muestra «GIPHY». [DeckView](../../src/ReN4.Web/Components/DeckView.razor) solo obtiene la imagen desde `File`. Eso explica por qué la tecla queda sin imagen incluso cuando funciona la búsqueda.
+
+**Cambio aplicado.** La selección ahora descarga el GIF y lo asocia como imagen local. Las referencias anteriores se pueden convertir desde el inspector. Falta verificar el resultado en el N4E.
+
+El usuario estima que el GIF tarda **entre 15 segundos y un minuto** en aparecer en el N4E. Falta medir desde qué momento y cuánto tarda cada etapa. El [servicio de GIPHY](../../src/ReN4.Host/Api/GiphyEndpoints.cs) ya descarga el GIF para reproducirlo en memoria. Consulta primero los metadatos y luego el archivo, con un límite de 12 segundos por solicitud. [ArtBuilder](../../src/ReN4.Engine/Painting/ArtBuilder.cs) solicita el repintado al completar la preparación. Estos datos por sí solos no explican la demora.
+
+### P2 · Elegir un estilo para toda la botonera
+
+[OnlineIconCatalog](../../src/ReN4.Host/OnlineIcons/OnlineIconCatalog.cs) exige `Palette == false`. Esto excluye las colecciones multicolor antes de mostrar resultados. El selector de color permite teñir los símbolos admitidos. Para armar una página con un estilo común proponemos abrir **Imagen** con packs locales a color, buscar por función y explorar variantes del mismo pack.
+
+La búsqueda parte de una intención como «música». **Iconos** permite aplicar un resultado en un clic. **Packs** encuentra colecciones por su contenido, permite ver el resto de los iconos y descargar el pack entero. **Mis packs** reúne las descargas para reutilizarlas sin conexión. Importar archivos sigue disponible como alternativa secundaria.
+
+El [plan de imagen](plan.md#imagen-en-la-réplica-y-en-el-n4e) detalla las alternativas animadas, los enlaces de compra y qué se puede conservar sin conexión.

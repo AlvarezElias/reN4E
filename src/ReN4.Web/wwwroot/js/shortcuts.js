@@ -46,3 +46,10 @@ export function showDialog(dialog) {
   });
   observer.observe(document.body, {childList: true, subtree: true});
 }
+
+// Align the heading and its fields together below the sticky toolbar.
+export function reveal(target, narrowOnly) {
+  if (!target?.isConnected || (narrowOnly && !matchMedia('(max-width: 1000px)').matches)) return;
+  target.focus({preventScroll: true});
+  target.scrollIntoView({block: 'start'});
+}

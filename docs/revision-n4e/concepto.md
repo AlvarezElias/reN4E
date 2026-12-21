@@ -105,7 +105,7 @@ La profundidad ayuda a identificar qué se puede presionar, girar o tocar. WebGL
 - Un render de Blazor por otro motivo conserva la selección y no reinicia el gesto.
 - Ninguna transición depende de `animationend` para finalizar una operación funcional.
 
-El pulso actual está configurado en 450 ms, pero se revisa cada 500 ms. Eso permite que dure casi 950 ms. Ajustaría la expiración para obtener una respuesta consistente.
+En la etapa 3 se mantuvo el pulso de 450 ms. El temporizador se programa para el próximo vencimiento y se detiene cuando ya no hay pulsos ni avisos pendientes. Queda medir la duración visible en navegador.
 
 ### Movimiento reducido y accesibilidad
 

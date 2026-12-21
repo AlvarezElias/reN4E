@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
 namespace ReN4.Web.Services;
@@ -31,6 +32,19 @@ public sealed class ShortcutService(IJSRuntime js) : IAsyncDisposable
         {
             // Without the module the editor still works; only the keyboard shortcuts are lost.
             _module = null;
+        }
+    }
+
+    public async Task RevealAsync(ElementReference target, bool narrowOnly = false)
+    {
+        try
+        {
+            if (_module is not null) await _module.InvokeVoidAsync("reveal", target, narrowOnly);
+            else if (!narrowOnly) await target.FocusAsync();
+        }
+        catch (JSException)
+        {
+            // The user may already have switched panels.
         }
     }
 

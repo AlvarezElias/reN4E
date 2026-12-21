@@ -45,6 +45,7 @@ internal sealed class EngineRuntime : IDeckRuntime, IAsyncDisposable
             {
                 UserId = services.Workspace.Current.UserId,
                 LoadGiphy = (user, id, ct) => Api.GiphyEndpoints.Play(services, user, id, ct),
+                TraceGif = services.Options.TraceGif,
                 Log = log,
             });
         return new EngineRuntime(frontmost, engine);

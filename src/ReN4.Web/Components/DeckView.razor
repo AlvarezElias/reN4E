@@ -24,7 +24,7 @@
                     aria-pressed="@(selected ? "true" : "false")"
                     aria-label="@KeyLabel(control, spec, errors, pending)"
                     draggable="@(Preview is null ? "true" : "false")"
-                    @onclick="() => State.Select(control)"
+                    @onclick="() => Pick(control)"
                     @ondragstart="() => dragging = control.Id"
                     @ondragend="() => { dragging = null; dragOver = null; }"
                     @ondragover="() => dragOver = control.Id"
@@ -33,6 +33,10 @@
                     @ondrop="() => Drop(control.Id)"
                     @key="control.Id">
                 <TileSvg Preview="preview" IconUrl="@IconOf(spec?.Icon)" />
+                @if (spec is null && Preview is null)
+                {
+                    <span class="add-key" aria-hidden="true">+</span>
+                }
                 <span class="tile-id">@control.Id</span>
                 <TileBadges Errors="errors" Warnings="warnings" Pending="pending" />
             </button>
@@ -53,8 +57,8 @@
             var selected = State.Selected == control;
             <button disabled="@(Preview is not null)" type="button" class="tile zone @(selected ? "selected" : "") @(IsLit(control) ? "lit" : "")"
                     aria-pressed="@(selected ? "true" : "false")"
-                    aria-label="@($"Zona {n} de la franja táctil{(knob?.Title is { } t ? $", muestra {t}" : "")}{(common ? ". Común a todas las páginas" : "")}{(errors ? ". Tiene errores" : "")}")"
-                    @onclick="() => State.Select(control)" @key="control.Id">
+                    aria-label="@($"Zona {n} de la franja táctil{((knob?.Title ?? preview.Symbol?.Name) is { } t ? $", muestra {t}" : "")}{(common ? ". Común a todas las páginas" : "")}{(errors ? ". Tiene errores" : "")}")"
+                    @onclick="() => Pick(control)" @key="control.Id">
                 <TileSvg Preview="preview" IconUrl="@IconOf(knob?.Icon)" />
                 <span class="tile-id">@n</span>
                 @if (common)
@@ -75,12 +79,17 @@
             var pending = IsPending(control);
             var common = EffectiveControls.IsCommon(profile, pageIndex, control);
             var selected = State.Selected == control;
+            var steps = IsLit(control) ? Ctx.Live.RotationSteps(control) : null;
             var configured = knob is not null && !ProfileOps.KnobIsEmpty(knob);
             <button disabled="@(Preview is not null)" type="button" class="knob @(selected ? "selected" : "") @(IsLit(control) ? "lit" : "") @(configured ? "configured" : "")"
                     aria-pressed="@(selected ? "true" : "false")"
                     aria-label="@($"Perilla {n}{(knob?.Title is { } t ? $", {t}" : "")}{(common ? ". Común a todas las páginas" : "")}{(errors ? ". Tiene errores" : "")}{(pending ? ". Requiere aprobación" : "")}")"
-                    @onclick="() => State.Select(control)" @key="control.Id">
+                    @onclick="() => Pick(control)" @key="control.Id">
                 <span class="knob-cap" aria-hidden="true">@n</span>
+                @if (steps is { } count)
+                {
+                    <span class="knob-steps" aria-hidden="true">@(count > 0 ? "↷" : count < 0 ? "↶" : "↔") @Math.Abs(count)</span>
+                }
                 @if (common)
                 {
                     <span class="tile-common" aria-hidden="true" title="Común a todas las páginas">común</span>
@@ -92,8 +101,8 @@
 
     <button disabled="@(Preview is not null)" type="button" class="strip-swipe @(State.Selected == ControlRef.Strip ? "selected" : "") @(IsLit(ControlRef.Strip) ? "lit" : "")"
             aria-pressed="@(State.Selected == ControlRef.Strip ? "true" : "false")"
-            @onclick="() => State.Select(ControlRef.Strip)">
-        ↔ Deslizamiento de la franja@(EffectiveControls.IsCommon(profile, pageIndex, ControlRef.Strip) ? " (común)" : "")
+            @onclick="() => Pick(ControlRef.Strip)">
+        ↔ Configurar deslizamientos@(EffectiveControls.IsCommon(profile, pageIndex, ControlRef.Strip) ? " (común)" : "")
         <TileBadges Errors="HasErrors(ControlRef.Strip)" Warnings="false" Pending="IsPending(ControlRef.Strip)" />
     </button>
 </div>
@@ -103,6 +112,14 @@
     [Parameter] public IReadOnlyList<ApprovedAction> Pending { get; set; } = [];
     private EditorState State => Preview ?? Ctx.State;
     private bool IsLit(ControlRef control) => Preview is null && Ctx.IsLit(control);
+
+    [Parameter] public EventCallback OnPick { get; set; }
+
+    private Task Pick(ControlRef control)
+    {
+        State.Select(control);
+        return OnPick.InvokeAsync();
+    }
 
     private string? dragging;
     private string? dragOver;

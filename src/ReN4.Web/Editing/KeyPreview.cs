@@ -21,6 +21,8 @@ public sealed record KeyPreview(
     double TitleSize,
     string TitleColor)
 {
+    public ZoneSymbol? Symbol { get; init; }
+
     public const int KeySize = 112;
     public const int ZoneWidth = 176;
     public const string DefaultBackground = "#000000";
@@ -35,7 +37,7 @@ public sealed record KeyPreview(
 
     /// <summary>A zone shows the title and icon of the knob below it; the knob has no style of its own.</summary>
     public static KeyPreview ForZone(KnobSpec? knob, KeyStyle? style = null) =>
-        Build(knob?.Title, knob?.Icon, style, ZoneWidth, KeySize);
+        Build(knob?.Title, knob?.Icon, style, ZoneWidth, KeySize) with { Symbol = ZoneSymbol.For(knob) };
 
     public static KeyPreview Build(string? title, IconSpec? icon, KeyStyle? style, int width, int height)
     {
