@@ -117,6 +117,7 @@ public sealed class CliContext
     public IBrowserLauncher Browser { get; init; } = new SystemBrowserLauncher();
     public IDoctorEnvironment Doctor { get; init; } = new SystemDoctorEnvironment();
     public TimeProvider Clock { get; init; } = TimeProvider.System;
+    public Service.IServiceEnvironment Service { get; init; } = new Service.SystemServiceEnvironment();
 
     /// <summary>
     /// <c>StreamDock.app/Contents/Resources</c> for importing StreamDock profiles. Null uses the default location;

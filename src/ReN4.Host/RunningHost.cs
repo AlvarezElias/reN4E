@@ -48,7 +48,7 @@ public sealed class RunningHost : IAsyncDisposable
         var db = opened.Value!;
         db.Users.EnsureOwner(Environment.UserName);
 
-        if (RunFile.Read(options.Paths) is { } existing && RunFile.IsProcessAlive(existing.Pid))
+        if (RunFile.Read(options.Paths) is { } existing && RunFile.IsAlive(existing))
         {
             return StorageResult<RunningHost>.Fail(
                 $"Ya hay un ren4 en ejecución (PID {existing.Pid}, puerto {existing.Port}). Usa \"ren4 open\" para abrir el editor.");
@@ -147,7 +147,7 @@ public sealed class RunningHost : IAsyncDisposable
         var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
         services.Port = new Uri(address).Port;
 
-        RunFile.Write(options.Paths, new RunInfo(services.Port, Environment.ProcessId, services.Auth.Secret, clock.GetUtcNow()));
+        RunFile.Write(options.Paths, new RunInfo(services.Port, Environment.ProcessId, services.Auth.Secret, DateTimeOffset.UtcNow));
         fileLog?.CreateLogger("ReN4").LogInformation("ren4 {Version} arrancó en el puerto {Port} (usuario \"{User}\").", AuthEndpoints.Version, services.Port, services.Workspace.Current.UserId);
         return StorageResult<RunningHost>.Ok(new RunningHost(app, services, fileLog, eventLog));
     }
@@ -204,9 +204,17 @@ public sealed class RunningHost : IAsyncDisposable
         }
     }
 
+    /// <summary>Next to the program, or in <c>Contents/Resources</c> inside <c>ren4.app</c>, where code signing wants data.</summary>
+    internal static string DefaultWebRoot(string baseDirectory)
+    {
+        var bundled = Path.GetFullPath(Path.Combine(baseDirectory, "..", "Resources", "wwwroot"));
+        var local = Path.Combine(baseDirectory, "wwwroot");
+        return !Directory.Exists(local) && Directory.Exists(bundled) ? bundled : local;
+    }
+
     private static WebApplication BuildApp(HostOptions options, HostServices services, FileLoggerProvider? fileLog)
     {
-        var webRoot = options.WebRootPath ?? Path.Combine(AppContext.BaseDirectory, "wwwroot");
+        var webRoot = options.WebRootPath ?? DefaultWebRoot(AppContext.BaseDirectory);
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
         {
             ContentRootPath = AppContext.BaseDirectory,

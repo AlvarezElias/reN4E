@@ -41,6 +41,15 @@ public static class CliApp
         new("open", "Abre el editor en el navegador (reN4 debe estar en ejecución).",
             "ren4 open",
             ["user"], [], CliCommands.OpenAsync),
+        new("service", "Instala y maneja el arranque automático de ren4.app.",
+            "ren4 service <install|uninstall|start|stop|status>\n\n" +
+            "  install    Arranca reN4 ahora y en cada inicio de sesión (solo desde ren4.app).\n" +
+            "  uninstall  Lo detiene y quita el arranque automático.\n" +
+            "  start|stop Lo inicia o lo detiene sin desinstalarlo.\n" +
+            "  status     Muestra si está instalado y en ejecución.",
+            ["user"], [], CliCommands.ServiceAsync),
+        new("app", "Pone reN4 en marcha si hace falta y abre el editor.",
+            "ren4 app", ["user"], [], CliCommands.AppAsync),
         new("import", "Importa perfiles de StreamDock, JSON o un paquete .ren4.",
             "ren4 import json <archivo> [--replace] [--dry-run] [--user <id>]\nren4 import streamdock <carpeta> [--dry-run] [--all] [--replace] [--user <id>]\nren4 import ren4 <archivo.ren4> [--dry-run] [--user <id>]\n\n" +
             "  streamdock <carpeta>  Convierte los perfiles .sdProfile de esa carpeta (solo lee el origen).\n" +

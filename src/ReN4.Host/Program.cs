@@ -10,6 +10,12 @@ Console.CancelKeyPress += (_, e) =>
 
 using var signals = ReN4.Host.ShutdownSignals.Register(shutdown);
 
+// Finder and Spotlight start the app without arguments.
+if (args.Length == 0 && Environment.ProcessPath is { } path && ReN4.Host.Service.LaunchAgentService.IsInsideBundle(path))
+{
+    args = ["app"];
+}
+
 return await CliApp.RunAsync(args, new CliContext
 {
     Out = Console.Out,

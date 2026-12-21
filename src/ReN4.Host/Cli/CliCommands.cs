@@ -292,7 +292,7 @@ internal static partial class CliCommands
 
         // Port
         var running = RunFile.Read(paths);
-        if (running is not null && RunFile.IsProcessAlive(running.Pid))
+        if (running is not null && RunFile.IsAlive(running))
         {
             Report("OK", "Puerto", $"ren4 ya está en ejecución (PID {running.Pid}, puerto {running.Port}).");
         }
@@ -411,7 +411,7 @@ internal static partial class CliCommands
         // With ren4 running, the change goes through its API so the engine reloads the profile right away.
         // Anything else (no host, or another user than the one it serves) writes to the database directly.
         HostClient? client = null;
-        if (RunFile.Read(paths) is { } info && RunFile.IsProcessAlive(info.Pid))
+        if (RunFile.Read(paths) is { } info && RunFile.IsAlive(info))
         {
             var (connected, connectError) = await HostClient.ConnectAsync(info, RunFile.FilePath(paths), context.Shutdown).ConfigureAwait(false);
             if (connected is null)
@@ -605,7 +605,7 @@ internal static partial class CliCommands
         }
 
         var paths = DataPaths.Resolve(context.GetEnvironmentVariable);
-        if (RunFile.Read(paths) is not { } info || !RunFile.IsProcessAlive(info.Pid))
+        if (RunFile.Read(paths) is not { } info || !RunFile.IsAlive(info))
         {
             context.Error.WriteLine("ren4 no está en ejecución. Inicia el servidor con \"ren4 run\".");
             return CliApp.ProblemsFound;
