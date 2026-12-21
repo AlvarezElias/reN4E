@@ -37,7 +37,12 @@ public enum SaveStatus
     Invalid,
 }
 
-public sealed record ProfileSaveResult(SaveStatus Status, string? Revision, IReadOnlyList<ValidationIssue> Issues);
+/// <param name="Previous">
+/// The file as it was on disk when the save was accepted (null for a new profile). It is read under the same lock as the
+/// write, so callers that need to compare against the version being replaced do not race with other saves.
+/// </param>
+public sealed record ProfileSaveResult(
+    SaveStatus Status, string? Revision, IReadOnlyList<ValidationIssue> Issues, byte[]? Previous = null);
 
 /// <summary>Loads and saves profiles through an <see cref="IProfileFileStore"/>.</summary>
 public sealed class ProfileStore(IProfileFileStore files, ProfileMigrator? migrator = null, PanelLayout? layout = null)
@@ -98,7 +103,7 @@ public sealed class ProfileStore(IProfileFileStore files, ProfileMigrator? migra
             var bytes = ProfileJson.ToFileBytes(profile);
             await files.WriteAtomicAsync(profile.Id, ProfileSchema.FileName, bytes, cancellationToken).ConfigureAwait(false);
             _lastValid[profile.Id] = profile;
-            return new(SaveStatus.Saved, ComputeRevision(bytes), issues);
+            return new(SaveStatus.Saved, ComputeRevision(bytes), issues, current);
         }
         finally
         {
@@ -168,7 +173,7 @@ public sealed class ProfileStore(IProfileFileStore files, ProfileMigrator? migra
         var existing = new HashSet<string>(StringComparer.Ordinal);
         if (ProfileValidator.IsValidId(profile.Id))
         {
-            foreach (var asset in CollectAssets(profile).Where(ProfileValidator.IsSafeRelativePath).Distinct())
+            foreach (var asset in ProfileControls.IconFiles(profile).Where(ProfileValidator.IsSafeRelativePath).Distinct())
             {
                 if (await files.ExistsAsync(profile.Id, asset, ct).ConfigureAwait(false)) existing.Add(asset);
             }
@@ -181,21 +186,5 @@ public sealed class ProfileStore(IProfileFileStore files, ProfileMigrator? migra
             AssetExists = existing.Contains,
             KnownProfileIds = known,
         });
-    }
-
-    private static IEnumerable<string> CollectAssets(Profile profile)
-    {
-        foreach (var page in profile.Pages)
-        {
-            foreach (var key in page.Keys.OrEmpty().Select(kv => kv.Value))
-            {
-                if (key.Icon?.File is { } f) yield return f;
-            }
-
-            foreach (var knob in page.Knobs.OrEmpty().Select(kv => kv.Value))
-            {
-                if (knob.Icon?.File is { } f) yield return f;
-            }
-        }
     }
 }

@@ -30,47 +30,65 @@ Una tarjeta por perfil, con insignias: **Activo en el equipo**, errores, avisos 
 
 ### Importar
 
+Puedes empezar con la [plantilla Escritorio](escritorio.md). Al abrir una app, activa **Recorrer ventanas** para ir pasando de una a otra cuando la app ya está al frente. Esta opción requiere Accesibilidad y es excluyente con **Alternar visibilidad**.
+
 Un diálogo con dos pestañas.
 
 - **Archivo .ren4**: se elige un paquete exportado desde reN4 (hasta 64 MB). Si el id ya existe, el perfil entra con otro (`id-2`), nunca reemplaza.
-- **StreamDock**: se escribe la ruta de la carpeta de perfiles de StreamDock (o de un perfil) en este Mac, y si se quieren repartir en páginas los perfiles de equipos con más teclas. Los originales no se modifican.
+- **StreamDock**. Indica la carpeta de perfiles o un perfil suelto y pulsa **Analizar**. Selecciona los perfiles y decide si quieres repartir en páginas las teclas de otros modelos. Para probar, deja desmarcada la opción de reemplazar perfiles. Si la activas, se guarda un respaldo. Los originales de StreamDock se mantienen intactos.
+
+Si una tecla tiene varios aspectos, revisa los [avisos de conversión](formato-streamdock.md#estados-de-teclas-y-perillas). En **Cambiar según**, comprueba el orden de los dibujos y las acciones antes de aprobar atajos. Para invertir dos aspectos, selecciona el segundo y pulsa **Mover antes**. Si el complemento controlaba los estados y solo se pudo conservar el visible, puedes reconstruir los demás con **Cambiar al tocar**.
 
 Al terminar se muestra el **informe**: cuántos perfiles se crearon (y si se renombraron), los conteos de acciones (convertidas, con aviso, no soportadas, ignoradas), los avisos, y el detalle de lo que no se pudo convertir. Las acciones sensibles importadas llegan **sin aprobar**, y el informe lo dice.
 
 ### Editor de un perfil (`/perfil/{id}`)
 
-Arriba: volver, nombre, estado (**Guardado**, **Cambios sin guardar**, **Guardando…**), **Deshacer**, **Rehacer** y **Guardar**. Debajo, las páginas, la réplica del equipo y el panel de edición.
+**Guardar perfil** queda visible arriba junto al estado de los cambios. Con el N4E conectado, **Activar en el equipo** aparece cuando el motor reconoce la revisión guardada y no hay cambios pendientes ni errores. Si el perfil ya está activo, la barra indica qué página muestra el equipo. Para cambiarla, selecciona otra pestaña y pulsa **Mostrar**. Elegir la pestaña por sí solo conserva la página del equipo. Sobre la botonera están **Configurar con IA**, **Deshacer** y **Rehacer**.
+
+**Para configurar una tecla**, elegila en la vista previa. En **Configurar acciones** podés buscar por nombre en cada gesto libre o usar los accesos rápidos para abrir una app, asignar un atajo o abrir una web. En **Texto e imagen** cambiás lo que se ve. **Fondo y tipografía** ajusta el diseño.
+
+**Pantalla táctil.** Elegí la zona directamente para editar su texto, su imagen y la acción al tocar. El texto y la imagen pertenecen a la perilla de abajo. Si es compartida, el cambio también se ve en las otras páginas que la usan. El toque tiene su propio alcance. Para cambiar los giros, pulsá **Editar perilla**. En perillas sin estados ni imagen, los giros de volumen, brillo y navegación de páginas muestran un icono automático. Quitar una imagen personalizada recupera el icono.
+
+**Elegir una app.** Elige una tecla y selecciona «Abrir o enfocar una app» en «Al presionar». Pulsa **Elegir una app…** y, la primera vez, **Aceptar**. Busca por nombre y elige la app. Si instalaste una nueva, pulsa **Actualizar lista**. El selector también está en **Ajustes del perfil → Activación automática → Agregar app…**.
+
+La lista es local y el permiso se guarda por usuario de reN4. Para revocarlo, abre el selector y pulsa **Desactivar acceso**. Las teclas ya configuradas conservan la app elegida. Si una app está en otra carpeta, puedes indicar su ruta en la sección manual.
+
+**Alternar una app.** Marca **Alternar visibilidad** si quieres ocultarla cuando ya esté al frente. La siguiente pulsación vuelve a mostrarla. Si no está marcada, las pulsaciones siguientes mantienen la app al frente.
+
+**Buscar iconos.** En **Imagen**, escribí en **Buscar iconos en internet** y presioná Enter o elegí una sugerencia. La búsqueda incluye todas las colecciones compatibles de Iconify. Se reconocen términos frecuentes como «micrófono», «brillo», «volumen» y «silencio». También puedes buscar en inglés. Elige el color y pulsa el resultado para guardarlo localmente. El botón **Mis packs** conserva los iconos locales.
+
+**Iconos animados.** En **Imagen**, activa **Solo animados**. Prueba «anillo» para ver giros de SVG Spinners o «casa» para ver trazos de Line MD. También aparecen en la búsqueda general con ▶. Elige el color antes de seleccionar el icono. Los giros se repiten y algunos dibujos se completan una sola vez. El editor guarda un WebP transparente en el pack y en el perfil. Sigue funcionando sin conexión y se puede reutilizar desde **Mis packs**. Los iconos que dependen de efectos incompatibles se omiten. Para impedir consultas a Iconify, pulsá **Desactivar búsqueda web**.
 
 **Páginas.** Pestañas con las páginas del perfil y `+` para agregar. La página activa se puede renombrar, mover a la izquierda o a la derecha, duplicar y borrar (con confirmación).
 
 **Réplica del N4E.** Dos filas de cinco teclas, la franja con cuatro zonas y cuatro perillas, y un botón para los deslizamientos de la franja. Cada tecla y zona se dibuja como en el equipo: fondo (color o degradado), imagen y título. Se elige con clic o con el teclado (Tab y Enter). Arrastrar una tecla sobre otra las intercambia.
 
 - Una **insignia roja** marca errores, una **amarilla** avisos y un **candado** una acción sensible que espera aprobación.
-- Cuando presionas un control en el equipo, se **resalta** en la réplica.
+- En la página activa, un borde interior ámbar indica la actividad física y el borde exterior conserva la selección. Las teclas se iluminan mientras las mantienes presionadas. Las perillas, las zonas y los deslizamientos generan un pulso breve. Al girar una perilla, la flecha y el número muestran los pasos netos de la ráfaga. Tres pasos a la derecha y dos a la izquierda dejan un paso a la derecha.
 
-**Panel de edición**, con cinco pestañas:
+**Botones debajo de la botonera**
 
-1. **Control**: lo del control elegido.
+1. **Editar controles** muestra la selección actual.
    - Título (una línea nueva parte el texto en dos).
    - Aspecto: fondo sólido o degradado, color, tamaño y posición del título.
-   - Imagen: se sube un PNG, JPG, GIF, WebP o BMP (hasta 32 MB). Se guarda como `assets/<nombre>-<hash>.<ext>`. Ajuste (mostrar completa o llenar la tecla) y, para GIF, **cuadros por segundo máximos**.
+   - Imagen: se sube un PNG, JPG, GIF, WebP o BMP (hasta 32 MB). Se guarda como `assets/<nombre>-<hash>.<ext>`. Ajuste (mostrar completa o llenar la tecla) y, para GIF o WebP, **cuadros por segundo máximos**.
    - Acciones, según el control:
      - tecla: al presionar, al mantener, al soltar;
      - perilla: girar a la izquierda, girar a la derecha, presionar;
-     - zona: tocar;
+     - zona: tocar. La zona muestra el título y la imagen de la perilla de abajo; si no tiene acción propia, tocarla hace lo mismo que presionar esa perilla;
      - franja: deslizar a la izquierda y a la derecha.
-   - Cada acción tiene su propio formulario según el tipo: abrir app, dirección o archivo; ejecutar un programa o un comando en Terminal; atajo de teclado; escribir texto; multimedia; volumen; silencio; brillo del equipo; ir a una página, siguiente o anterior; cambiar de perfil; espera; atajo de Apple; AppleScript.
+   - Cada acción tiene su propio formulario según el tipo: abrir app, dirección o archivo; ejecutar un programa o un comando en Terminal; atajo de teclado; escribir texto; multimedia; volumen; silencio; brillo del equipo; ir a una página, siguiente o anterior; cambiar de perfil, perfil siguiente o anterior; espera; atajo de Apple; AppleScript.
    - **Secuencia**: lista de pasos que se agregan, quitan y reordenan; cada paso es una acción completa.
    - Si la acción es sensible se ve **"Requiere aprobación"**, con **Revisar y aprobar** y, si ya está aprobada, **Revocar**.
    - **Probar** ejecuta la acción en el momento con `test-action`, sin tocar el perfil guardado. Ojo: **de verdad hace lo que dice** (abre la app, escribe el texto). Una acción sensible sin aprobar no se ejecuta.
-2. **Perfil**: nombre, las apps que lo activan solas (`activateWhen.apps`, con un botón para tomar la app que esté al frente) y las **variables** (`${nombre}`).
+2. **Ajustes del perfil**: nombre, las apps que lo activan solas (`activateWhen.apps`, con un botón para tomar la app que esté al frente) y las **variables** (`${nombre}`).
 3. **Aprobaciones**: ver abajo.
 4. **Problemas**: todo lo que `ProfileValidator` encuentra, con enlace al control afectado. Si el archivo en el disco tenía errores, también se muestran aquí.
 5. **Historial**: las últimas 50 versiones guardadas, con **Restaurar**. Restaurar crea una versión nueva; no se pierde nada.
 
 **Validación en vivo.** Mientras escribes se valida el perfil completo con el mismo `ProfileValidator` que usa el programa. Cada problema aparece **debajo del campo** que lo causa (se relaciona por el puntero JSON, por ejemplo `/pages/0/keys/1,2/onPress/path`) y en la pestaña Problemas. Con errores no se puede guardar.
 
-**Guardar.** `Guardar`, Ctrl+S o Cmd+S. Envía `PUT` con `If-Match`. Si el archivo cambió en el disco desde que lo abriste (otro programa, otra pestaña, una edición a mano), aparece un diálogo de **conflicto** con tres opciones, y reN4 no elige por ti:
+**Guardar.** `Guardar perfil`, Ctrl+S o Cmd+S. Envía `PUT` con `If-Match`. Si el archivo cambió en el disco desde que lo abriste (otro programa, otra pestaña, una edición a mano), aparece un diálogo de **conflicto** con tres opciones, y reN4 no elige por ti:
 
 - **Recargar y descartar mis cambios**: abre la versión del disco.
 - **Sobrescribir con mi versión**: guarda la tuya encima.
@@ -81,6 +99,64 @@ Si el archivo tiene errores en disco, el editor muestra su última versión vál
 Salir con cambios sin guardar pide confirmación, y el navegador avisa si cierras la pestaña.
 
 **Deshacer y rehacer.** Hasta 100 pasos. Escribir seguido en el mismo campo cuenta como un solo paso (se agrupa si pasan menos de 1,5 s entre una tecla y otra). Ctrl/Cmd+Z deshace y Ctrl/Cmd+Mayús+Z o Ctrl/Cmd+Y rehace; dentro de un campo de texto esos atajos los maneja el navegador.
+
+### Cambiar al tocar
+
+Puedes probar el [ejemplo de estados](../examples/profiles/estados/profile.json) con **Pegar JSON**. Las dos teclas son visuales. La primera perilla controla el volumen y el silencio del Mac.
+
+1. Elige una tecla o una perilla y pulsa **Cambiar al tocar**. Aparecen **Base**, **Estado 1** y **Estado 2**.
+2. En **Base** configura lo que comparten los estados. Por ejemplo, elige la acción multimedia de reproducir o pausar.
+3. En **Estado 1** escribe «Reproducir» y en **Estado 2** escribe «Pausa». Puedes elegir una imagen o un GIF diferente en cada uno. La réplica muestra el estado que estás editando. Cambiar de pestaña no ejecuta acciones.
+4. Guarda. La primera pulsación ejecuta la acción del estado 1 y muestra el 2. La siguiente ejecuta la del 2 y vuelve al 1. Puedes añadir, duplicar, mover y quitar estados. Para eliminarlos todos usa **Volver a un solo aspecto** y confirma. Se conserva la base.
+
+Los campos omitidos toman el valor base. El aspecto se hereda como un bloque. Si quieres personalizar una acción, elígela en el estado correspondiente. Si la base y el estado carecen de acción, la pulsación solo cambia la imagen o el título.
+
+El ciclo cuenta pulsaciones aceptadas, incluso si después la acción falla o requiere aprobación. Una segunda pulsación ignorada porque la anterior sigue en curso conserva el estado. La reproducción iniciada desde otra app puede dejar el ejemplo desincronizado. Al recargar el perfil se vuelve al primer estado.
+
+La pulsación larga con acción propia, los giros y las zonas con acción propia conservan el estado. Una zona sin acción propia avanza la perilla de abajo. Una perilla común mantiene su posición al cambiar de página.
+
+### Según el sistema
+
+Elige una tecla o una perilla y pulsa **Según el sistema**. Si ya tiene dos estados, usa **Cambiar según**. Puedes pasar de un modo a otro sin perder los dos aspectos. Si hay más de dos, elige cuáles conservar antes de pasar al modo automático.
+
+| Fuente | Primer aspecto | Segundo aspecto |
+| --- | --- | --- |
+| Silencio del Mac | Con sonido | En silencio |
+| Micrófono del Mac | Micrófono activo | Micrófono silenciado |
+| App al frente | Fuera de foco | Al frente |
+| App abierta | Cerrada | Abierta, aunque esté oculta |
+| Reproducción en Música o Spotify | En pausa o cerrada | Reproduciendo |
+
+En las opciones de app pulsa **Elegir una app**. La lista de instaladas se consulta con tu aceptación. Música y Spotify pueden pedir permiso de Automatización de macOS cuando están abiertos.
+
+Para probar el silencio, elige **Silencio del Mac**, configura en **Base** la acción de alternar silencio y pon un icono distinto en **Con sonido** y **En silencio**. Guarda y cambia el silencio desde el teclado del Mac. La tecla del N4E debe cambiar sin que la toques. Comprueba después que la pulsación en el equipo también lo cambia.
+
+Los botones del editor previsualizan cada aspecto. En el equipo, una pulsación ejecuta la acción que corresponda a la lectura actual. La base se usa hasta recibir la primera lectura. Si se pierde una lectura se conserva la anterior. El foco sigue los avisos de macOS. Las demás fuentes se comprueban cada dos segundos y tras ejecutar una acción correctamente. Solo se consultan las fuentes visibles con la botonera conectada y alguna pantalla despierta.
+
+### GIF de GIPHY
+
+En **Imagen → Buscar GIF → GIPHY**, pega una [clave de API](https://developers.giphy.com/dashboard/) o usa **Elegir archivo .key…** con un archivo de texto que contenga solo la clave. Pulsa **Guardar y activar**. Se guarda en el Llavero de macOS para el usuario actual de reN4. Escribe una búsqueda, pulsa **Buscar**, elige el GIF y guarda el perfil. **Desactivar y borrar clave** detiene la reproducción en línea y elimina la clave.
+
+La miniatura elegida aparece en el selector mientras reN4 descarga el GIF y lo copia al perfil. Podés elegir otro, cancelar o cerrar el selector. Si falla la transferencia, pulsá **Reintentar**. La tecla o la zona conserva su imagen hasta que la copia esté lista. Al terminar, la réplica muestra el archivo local. Guardá el perfil para conservar la asignación. Desactivar GIPHY no borra estas copias. Si una tecla todavía usa una referencia en línea, pulsá **Guardar GIF en el perfil** y guardá los cambios. GIPHY recibe las búsquedas, consultas y descargas. Su [guía de integración](https://developers.giphy.com/docs/api/) prohíbe almacenar copias. Tené en cuenta que los archivos locales viajan con el perfil al exportarlo como paquete.
+
+### GIF en teclas y zonas
+
+Elegí una tecla, una zona o una perilla. Con **Subir imagen** puedes cargar un archivo. Con **Buscar GIF** puedes explorar sin conexión los GIF del perfil y de todos los packs instalados. Prueba con «musica» para encontrar «Música». En los packs también puedes buscar por etiquetas.
+
+Al elegir un GIF del perfil se reutiliza el archivo. Si viene de un pack, se copia al perfil para que siga disponible aunque desinstales el pack. Guarda el perfil después de elegirlo.
+
+El motor conserva el archivo original y adapta cada cuadro a la tecla (112 × 112) o la zona (176 × 112) según el ajuste de imagen elegido. Puedes limitar la reproducción entre 1 y 30 cuadros por segundo. El valor inicial es 15. Los clips muy cortos pueden reproducirse más despacio para respetar ese límite.
+
+Para animaciones largas se seleccionan hasta 300 cuadros distribuidos a lo largo del clip. Si reconstruir los cuadros parciales exige demasiado trabajo, la reproducción puede quedar recortada. Con más de 4096 cuadros de origen se muestra solo el primero. Se mantienen los límites de entrada de 32 MB y 4096 × 4096 píxeles.
+
+Las diez teclas y las cuatro zonas comparten un presupuesto de 60 actualizaciones de animación por segundo. Si coinciden muchos cuadros, el motor da prioridad a las superficies que llevan más tiempo esperando y descarta cuadros atrasados. El dibujo inicial y los indicadores de nivel se cuentan aparte.
+
+**Prueba con el N4E**
+
+1. Asigna un GIF en bucle a una tecla y a la perilla de volumen. Verifica que ambos se muevan y que la zona recupere su animación tras mostrar el nivel durante un segundo y medio.
+2. Asigna a otra tecla un GIF de una sola reproducción y espera a que termine.
+3. Deja que todas las pantallas del Mac entren en reposo sin desconectar la botonera. El motor comprueba su estado cada dos segundos. Al despertar, los bucles deben continuar y la otra tecla debe conservar el último cuadro.
+4. Con varias animaciones simultáneas, comprueba que también se actualice la última zona y que la botonera siga respondiendo al giro y al cambio de página.
 
 ### Aprobaciones
 
@@ -94,10 +170,12 @@ Con **Aprobar esta acción** o **Revocar aprobación** se decide. Una aprobació
 
 ## Calidad
 
+Ver la [revisión de interfaz y accesibilidad](revision-editor.md) con las pruebas de teclado y las mejoras priorizadas.
+
 - Todo el texto está en español.
 - Se maneja con teclado: enlace "Saltar al contenido", foco visible, diálogos que reciben el foco al abrirse y se cierran con Escape, estados con `aria-pressed`, `aria-selected` y `role="alert"`.
 - Tema **claro u oscuro** según el sistema (`prefers-color-scheme`), con contraste suficiente.
-- Sin estilos en línea ni scripts en línea (la política de seguridad solo permite `style-src 'self'`): los colores de las vistas previas van en atributos SVG. El único JavaScript propio es `wwwroot/js/shortcuts.js`, para Ctrl/Cmd+S y Z.
+- Sin estilos en línea ni scripts en línea (la política de seguridad solo permite `style-src 'self'`): los colores de las vistas previas van en atributos SVG. El único JavaScript propio es `wwwroot/js/shortcuts.js`, para los atajos y la apertura de diálogos modales. Al abrir un diálogo se suspenden los atajos del editor.
 
 ## Cómo está hecho
 

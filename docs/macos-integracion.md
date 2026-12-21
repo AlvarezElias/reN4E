@@ -41,7 +41,13 @@ Todo el P/Invoke vive en `src/ReN4.Platform.MacOS/Native/` (CoreFoundation, Core
 
 ### 3.1 `AppLauncher`
 
-`open -b <id>`, `open -a <ruta.app>`, `open -u <url>` y `open <archivo>`. Tiempo límite de 10 s. Si `open` falla, el mensaje incluye la primera línea de su `stderr`.
+`open -b <id>`, `open -a <ruta.app>`, `open -u <url>` y `open <archivo>`. Tiempo límite de 10 s. Si `open` falla se omite su salida para evitar registrar datos privados.
+
+`app.open` abre o activa la instancia existente. No se usa `open -n`. Los perfiles de StreamDock conservan este comportamiento, incluso si se eligió una app de un catálogo.
+
+Con `"cycleWindows": true`, la primera pulsación abre o enfoca la aplicación. Si ya está al frente, `WindowCycle` consulta las ventanas estándar no minimizadas por Accesibilidad y usa `AXRaise`. Conserva su orden entre pulsaciones, aunque macOS reordene las ventanas por foco. Requiere Accesibilidad. No se puede combinar con `toggle`.
+
+Con `"toggle": true`, reN4 consulta el proceso en primer plano en el momento de pulsar mediante `GetFrontProcess` y `GetProcessPID`. Compara el identificador o la ruta completa de `NSRunningApplication.bundleURL` y comprueba otra vez el PID antes de llamar a `hide`. Oculta todas las ventanas de la app sin cerrarla. No se enumeran las apps instaladas ni se envían atajos. Si el sistema no identifica el proceso, se usa la apertura normal. Una ruta alternativa, por ejemplo un enlace simbólico, puede no coincidir. En ese caso conviene usar el identificador. La API de Process Manager es obsoleta y el comportamiento en el equipo real requiere prueba manual.
 
 ### 3.2 `ProcessRunner` y `LoginShellPath`
 
@@ -86,9 +92,24 @@ Las teclas multimedia no son códigos de tecla normales. macOS las entrega como 
 
 **Mecanismo elegido:** `objc_msgSend` (puntero a función tipado, con `CGPoint` como estructura de dos `double`) → `-[NSEvent CGEvent]` → `CGEventPost` en `kCGHIDEventTap`. Se carga AppKit con `NativeLibrary.Load` (las clases viven ahí) **sin** crear una `NSApplication` ni un bucle principal, y se envuelve todo en un `NSAutoreleasePool` (`objc_autoreleasePoolPush/Pop`).
 
-Teclas: `NX_KEYTYPE_PLAY` = 16, `NEXT` = 17 y `PREVIOUS` = 18, de `IOKit/hidsystem/ev_keymap.h`. No se usó `IOHIDPostEvent` (API antigua de IOKit): el camino de `NSEvent` es el que usan las apps actuales y necesita el mismo permiso que el teclado.
+Teclas: `NX_KEYTYPE_PLAY` = 16, `NEXT` = 17 y `PREVIOUS` = 18, de `IOKit/hidsystem/ev_keymap.h`. También las teclas de sistema `SOUND_UP` = 0, `SOUND_DOWN` = 1, `BRIGHTNESS_UP` = 2, `BRIGHTNESS_DOWN` = 3 y `MUTE` = 7, por el mismo camino. No se usó `IOHIDPostEvent` (API antigua de IOKit): el camino de `NSEvent` es el que usan las apps actuales y necesita el mismo permiso que el teclado.
+
+**Teclas de sistema y su paso.** Con ellas macOS muestra su propio indicador (y el sonido de volumen) y decide el paso: 1/16 por pulsación (6,25 puntos). `SystemKeySteps.PressesFor(step)` traduce un `step` en pulsaciones: `round(|step| / 6.25)`, mínimo 1 y máximo 16 (1 → 1, 6 → 1, 7 → 1, 12 → 2, 100 → 16; el signo elige subir o bajar). Necesitan el permiso de Accesibilidad ("Device Control and Data Access" en el aviso del sistema), que ya se pide para el teclado; sin él, el mismo mensaje claro.
+
+- `audio.volume` y `audio.mute` con `feedback: "system"` usan `SOUND_UP`/`SOUND_DOWN`/`MUTE` y después leen el estado con `AudioControl.GetAsync`, para que la zona siga mostrando el nivel. `mute` con `on` u `off` mira antes el estado, porque la tecla solo alterna. Sin `feedback` (o `"silent"`) se mantiene el AppleScript de §3.6.
+- `screen.brightness` con `step` usa `BRIGHTNESS_UP`/`BRIGHTNESS_DOWN`: funciona con la pantalla integrada y con los monitores de Apple. Los monitores externos que no son de Apple (DDC) no se controlan.
+
+### 3.5.1 `ScreenBrightness` (interfaz privada)
+
+Para leer y fijar un valor exacto (`screen.brightness` con `value`, y el nivel que se muestra en la zona) se usa el framework **privado** `DisplayServices` (`/System/Library/PrivateFrameworks/DisplayServices.framework`): `DisplayServicesGetBrightness(displayID, float*)` y `DisplayServicesSetBrightness(displayID, float)` sobre `CGMainDisplayID()`, con el brillo de 0 a 1. Se carga con `NativeLibrary.TryLoad` y cada símbolo con `TryGetExport`: si el framework, un símbolo o la pantalla no responden, la función queda deshabilitada **sin excepción**.
+
+- Con `value` y sin `DisplayServices`: "Este Mac no permite fijar el brillo exacto; usa un paso".
+- Con `step` sin `DisplayServices`: las teclas funcionan igual, pero la zona no muestra el nivel.
+- **Riesgo:** al ser privada, Apple puede cambiarla o quitarla sin aviso; por eso nada depende de ella salvo `value` y el nivel. Los tests nunca la cargan (interfaz falsa); la prueba contra el Mac real es manual.
 
 ### 3.6 `AudioControl`
+
+Para `audio.mute` con `microphone: true`, reN4 controla el silencio de la entrada predeterminada por CoreAudio (`kAudioHardwarePropertyDefaultInputDevice`, `kAudioDevicePropertyMute`, ámbito de entrada y elemento principal). La acción requiere aprobación porque puede reactivar la entrada. Si el dispositivo carece del control se informa el error y se conserva el nivel de ganancia. La lectura de estado no graba audio. El indicador `feedback: "system"` corresponde solo a la salida.
 
 `osascript` con un script fijo que despacha por `argv`: `get`, `set N`, `change D`, `mute`, `unmute` y `toggle`. Cada operación devuelve el estado final (`"19 false"`), que se interpreta como `VolumeState(Percent, Muted)`. `set` limita a 0–100 y `change` a ±100; `change` limita el resultado a 0–100 y, al subir, quita el silencio, como las teclas del teclado.
 
@@ -129,7 +150,7 @@ Interfaz: `Current` (bundle id), evento `Changed` con `Previous` y `Current`, `S
 `Create()` devuelve:
 
 - **Accesibilidad:** concedida o denegada (`AXIsProcessTrusted`), con qué se rompe sin ella y la ruta en Ajustes del Sistema.
-- **Automatización de Terminal:** `AEDeterminePermissionToAutomateTarget` con `askUserIfNeeded = false`: concedida (0), denegada (`-1743`), sin responder todavía (`-1744`) o no comprobable (`-600`: Terminal no está abierta; la API no abre la app). Solo mira a Terminal porque es el único destino de Apple Events que usa reN4.
+- **Automatización de Terminal:** `AEDeterminePermissionToAutomateTarget` con `askUserIfNeeded = false`: concedida (0), denegada (`-1743`), sin responder todavía (`-1744`) o no comprobable (`-600`: Terminal no está abierta; la API no abre la app). Este diagnóstico solo comprueba Terminal. Los estados de reproducción pueden requerir permisos adicionales para Música y Spotify.
 - Existencia de `/usr/bin/open`, `osascript`, `shortcuts` y `lsappinfo`.
 - `ToText()` da el texto para `ren4 doctor`. `Healthy` es falso si algo está **denegado** o falta una herramienta; un permiso aún sin preguntar o no comprobable no cuenta como roto.
 
@@ -145,6 +166,16 @@ Salida real en este Mac (proceso lanzado desde la app Claude):
 [ok] /usr/bin/shortcuts (atajos de Apple)
 [ok] /usr/bin/lsappinfo (detectar la app activa)
 ```
+
+### 3.10 Lo que suena ahora (pendiente, T29)
+
+macOS no tiene una API pública para saber qué se reproduce en cualquier app (por ejemplo YouTube en un navegador).
+
+Para [los estados del editor](estados.md), reN4 comprueba si la app está abierta con `NSRunningApplication.runningApplicationsWithBundleIdentifier:`. Para la reproducción usa consultas fijas de AppleScript para Música y Spotify, solo si el reproductor ya está abierto. Pregunta si está reproduciendo, sin leer títulos ni carátulas. macOS puede solicitar Automatización para cada reproductor. Un error o permiso denegado deja el último estado conocido o la base.
+
+- **Pública:** Música y Spotify responden por AppleScript (título, artista, si suena). Cubre esas dos apps y nada más.
+- **No pública:** el framework privado `MediaRemote` es el que usa el Centro de control. Desde macOS 15.4 solo responde a procesos de Apple con un permiso especial; los proyectos que lo siguen usando lo llaman desde un intérprete del sistema (por ejemplo `/usr/bin/perl`) que sí tiene ese permiso. Puede dejar de funcionar con cualquier actualización de macOS y no es algo que Apple respalde.
+- **Regla para reN4:** lo no público queda **desactivado** hasta que el usuario lo active en el editor, después de leer un aviso que explica qué hace, que usa una interfaz privada de macOS y que puede dejar de funcionar. Sin aceptarlo, no se instala ni se ejecuta nada.
 
 ## 4. Qué se verificó y qué no
 
@@ -190,6 +221,8 @@ dotnet test tests/ReN4.Platform.MacOS.Tests --filter "FullyQualifiedName~Frontmo
 - **Accesibilidad: denegada** en el proceso de pruebas. Es esperable: `dotnet` se lanzó desde la app Claude, que no tiene el permiso. Por eso ningún test envía teclas. Con el permiso, `Keyboard` y `MediaKeys` funcionan sin cambios; sin él devuelven el error de Accesibilidad y no publican nada.
 - **Automatización de Terminal:** no comprobable aquí (Terminal cerrada). La primera vez que se use "comando en Terminal" macOS preguntará.
 - No se intentó conceder ningún permiso ni abrir los ajustes.
+
+**Nombre en Ajustes.** En macOS 27 el permiso de Accesibilidad aparece en **Privacidad y seguridad → Device Control and Data Access**; en versiones anteriores, en **Privacidad y seguridad → Accesibilidad**. No es la sección **Accesibilidad** de la barra lateral (zoom, VoiceOver). Comprobado con el usuario el 2026-12-07: tras activar Terminal hubo que reiniciar `ren4` para que `AXIsProcessTrusted` diera verdadero; hasta entonces los atajos seguían fallando.
 
 Para el empaquetado (T09): el permiso se concede a la app que ejecuta reN4. Con `ren4.app` firmada será esa app; con `dotnet ren4.dll` desde una terminal, la terminal. `PermissionsReport` lo explica en ambos casos.
 

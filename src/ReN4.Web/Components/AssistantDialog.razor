@@ -1,0 +1,198 @@
+@using Microsoft.JSInterop
+@using ReN4.Core.Assistant
+@using ReN4.Core.Json
+@inject AppState App
+@inject IJSRuntime JS
+
+<button class="btn" @onclick="() => Open(false)">Configurar con IA</button>
+@if (Current is null)
+{
+    <button class="btn" @onclick="() => Open(true)">Pegar JSON</button>
+}
+
+@if (_open)
+{
+    <Modal Title="@(_paste ? "Pegar JSON" : "Configurar con IA")" CssClass="wide" OnClose="Close">
+        <ChildContent>
+            @if (!_paste)
+            {
+                <ol>
+                    <li>Copia las instrucciones de reN4 para tu asistente.</li>
+                    <li>Pégalas en tu chat y explica qué quieres hacer con las teclas y perillas.</li>
+                    <li>Vuelve aquí y pega la respuesta para revisar el equipo antes de guardar.</li>
+                </ol>
+                @if (Current is not null)
+                {
+                    <CheckField Label="Incluir el JSON del perfil abierto" @bind-Value="_include"
+                                Help="Puede contener rutas, comandos o datos privados. Revisa lo que compartes con el chat." />
+                }
+                <button class="btn primary" @onclick="CopyGuide">Copiar instrucciones</button>
+            }
+            else
+            {
+                <label class="field">Respuesta del asistente o JSON de perfiles
+                    <textarea rows="6" class="mono" spellcheck="false" disabled="@_busy"
+                              @bind="_text" @bind:event="oninput" @bind:after="ResetReview"></textarea>
+                </label>
+                <button class="btn" disabled="@(_busy || string.IsNullOrWhiteSpace(_text))" @onclick="() => Import(true)">Revisar</button>
+                @if (_error is not null || _review?.Profiles.Any(p => p.Issues.Count != 0) == true)
+                {
+                    <button class="btn" @onclick="CopyIssues">Copiar errores para el asistente</button>
+                }
+                @if (_review is not null)
+                {
+                    @foreach (var item in _review.Profiles)
+                    {
+                        <section>
+                            <h3>@item.Name (@item.Id) · @(item.Exists ? "Reemplaza un perfil" : "Nuevo")</h3>
+                            <p>@item.Keys teclas · @item.Knobs perillas · @item.Zones zonas</p>
+                            @foreach (var issue in item.Issues)
+                            {
+                                <p class="banner @(issue.Severity == IssueSeverity.Error ? "error" : "warn")"><code>@issue.Path</code> @issue.Message</p>
+                            }
+                            @if (item.Profile is not null && !item.Issues.HasErrors())
+                            {
+                                <AssistantDeck Item="item" @key="item" />
+                            }
+                            @if (item.Pending.Count > 0)
+                            {
+                                <p>Quedarán pendientes de aprobación</p>
+                                <ul>
+                                    @foreach (var action in item.Pending)
+                                    {
+                                        <li><code>@action.Path</code> @action.Summary</li>
+                                    }
+                                </ul>
+                            }
+                        </section>
+                    }
+                }
+                @if (_review?.Success == true && Replaces)
+                {
+                    @if (HasUnsavedChanges && _review.Profiles.Any(p => p.Id == Current?.Id))
+                    {
+                        <p role="alert" class="banner warn">Al reemplazar el perfil abierto se perderán sus cambios sin guardar. El respaldo solo incluye lo guardado en disco.</p>
+                    }
+                    <CheckField @bind-Value="_confirm" Label="Confirmo que quiero reemplazar los perfiles indicados. Antes se guardará un respaldo .ren4." />
+                }
+            }
+            @if (_notice is not null)
+            {
+                <p role="status">@_notice</p>
+            }
+            @if (_error is not null)
+            {
+                <p class="banner error" role="alert">@_error</p>
+            }
+            @if (_fallback is not null)
+            {
+                <label class="field">Copia el texto manualmente
+                    <textarea readonly rows="6" value="@_fallback"></textarea>
+                </label>
+            }
+        </ChildContent>
+        <Footer>
+            <button class="btn" disabled="@_busy" @onclick="Close">Cerrar</button>
+            @if (!_paste)
+            {
+                <button class="btn" @onclick="() => Open(true)">Pegar JSON</button>
+            }
+            else if (_review?.Success == true)
+            {
+                <button class="btn primary" disabled="@(_busy || (Replaces && !_confirm))" @onclick="() => Import(false)">
+                    @(Replaces ? "Reemplazar" : "Guardar")
+                </button>
+            }
+        </Footer>
+    </Modal>
+}
+
+@code {
+    [Parameter] public bool HasUnsavedChanges { get; set; }
+    [Parameter] public Profile? Current { get; set; }
+    [Parameter] public EventCallback OnReplaced { get; set; }
+    private bool _open, _paste, _include, _busy, _confirm;
+    private string _text = "";
+    private string? _notice, _error, _fallback;
+    private JsonImportResponse? _review;
+    private bool Replaces => _review?.Profiles.Any(p => p.Exists) == true;
+
+    private void ResetReview()
+    {
+        _review = null;
+        _confirm = false;
+        _notice = _error = _fallback = null;
+    }
+
+    private void Open(bool paste)
+    {
+        ResetReview();
+        _open = true;
+        _paste = paste;
+        _text = "";
+        _include = false;
+    }
+
+    private void Close()
+    {
+        if (_busy) return;
+        _open = false;
+        ResetReview();
+        _text = "";
+    }
+
+    private Task CopyGuide() => Copy(AssistantGuide.Build() + (_include && Current is not null
+        ? "\nPerfil abierto para modificar:\n```json\n" + ProfileJson.Serialize(Current) + "\n```" : ""));
+
+    private Task CopyIssues()
+    {
+        var lines = new List<string> { "Corrige los siguientes problemas según la guía de reN4. Devuelve el JSON completo en un solo bloque." };
+        if (_error is not null) lines.Add(_error);
+        foreach (var item in _review?.Profiles ?? [])
+            foreach (var issue in item.Issues)
+                lines.Add($"{item.Id} {issue.Path} ({issue.Code}): {issue.Message}");
+        return Copy(string.Join("\n", lines));
+    }
+
+    private async Task Copy(string text)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", text);
+            _notice = "Texto copiado al portapapeles.";
+            _fallback = null;
+        }
+        catch (JSException)
+        {
+            _notice = "No se pudo acceder al portapapeles.";
+            _fallback = text;
+        }
+    }
+
+    private async Task Import(bool dryRun)
+    {
+        if (_busy) return;
+        var replace = dryRun || (Replaces && _confirm);
+        ResetReview();
+        _busy = true;
+        try
+        {
+            var result = await App.Api.ImportJsonAsync(new(_text, replace, dryRun));
+            _review = result.Value;
+            _error = result.Message ?? _review?.Error;
+            if (dryRun || _review?.Success != true) return;
+
+            await App.RefreshProfilesAsync();
+            if (Current is not null && _review.Profiles.Any(p => p.Id == Current.Id))
+                await OnReplaced.InvokeAsync();
+            App.Live.Notify(NoticeKind.Info, "Perfiles guardados. Revisa las acciones sensibles en Aprobaciones.");
+            _open = false;
+            _text = "";
+            ResetReview();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

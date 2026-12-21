@@ -76,33 +76,54 @@ public sealed class RunningHost : IAsyncDisposable
             Clock = clock,
         };
 
-        if (options.RuntimeFactory is { } factory)
-        {
-            services.Runtime = factory(services);
-        }
-        else
-        {
-            var offline = new OfflineDeckRuntime(db, workspace.Value!, services.Catalog, clock);
-            await offline.InitializeAsync(cancellationToken).ConfigureAwait(false);
-            services.Runtime = offline;
-        }
-
+        // The log opens before the runtime so the engine can write to it from its first message.
         FileLoggerProvider? fileLog = null;
-        Action<RuntimeEvent>? eventLog = null;
         if (options.FileLog)
         {
             try
             {
                 fileLog = new FileLoggerProvider(options.Paths.LogsDirectory, clock);
                 fileLog.Redactor.AddSecret(services.Auth.Secret);
-                eventLog = new RuntimeEventLog(fileLog.CreateLogger("ReN4")).Handle;
-                services.Runtime.EventRaised += eventLog;
+                var engineLogger = fileLog.CreateLogger("Motor");
+                services.Log = message => engineLogger.LogInformation("{Message}", message);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 // No log file is no reason to refuse to start.
                 fileLog = null;
             }
+        }
+
+        try
+        {
+            if (options.RuntimeFactory is { } factory)
+            {
+                services.Runtime = factory(services);
+            }
+            else
+            {
+                var offline = new OfflineDeckRuntime(db, workspace.Value!, services.Catalog, clock);
+                services.Runtime = offline;
+                await offline.InitializeAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch
+        {
+            // Cancelled or failed while starting: the log file must not stay open.
+            if (services.Runtime is { } partial)
+            {
+                await DisposeRuntimeAsync(partial).ConfigureAwait(false);
+            }
+
+            fileLog?.Dispose();
+            throw;
+        }
+
+        Action<RuntimeEvent>? eventLog = null;
+        if (fileLog is not null)
+        {
+            eventLog = new RuntimeEventLog(fileLog.CreateLogger("ReN4")).Handle;
+            services.Runtime.EventRaised += eventLog;
         }
 
         var app = BuildApp(options, services, fileLog);
@@ -227,6 +248,10 @@ public sealed class RunningHost : IAsyncDisposable
         AuthEndpoints.Map(app, services);
         ProfileEndpoints.Map(app, services);
         InterchangeEndpoints.Map(app, services);
+        IconPackEndpoints.Map(app, services);
+        AppEndpoints.Map(app, services);
+        GiphyEndpoints.Map(app, services);
+        OnlineIconEndpoints.Map(app, services);
         RuntimeEndpoints.Map(app, services, app.Lifetime);
         app.MapFallbackToFile("index.html");
         return app;

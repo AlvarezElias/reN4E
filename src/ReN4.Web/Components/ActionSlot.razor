@@ -3,13 +3,23 @@
     var action = ProfileOps.GetAction(Ctx.State.Profile, Pointer);
     var pointer = Pointer.ToString();
     var approval = Ctx.ApprovalFor(pointer);
+    if (approval is not null && action is { IsSensitive: true } && Ctx.State.IsDirty)
+    {
+        // A reordered state can put a different action at a previously approved path.
+        var saved = Ctx.State.Saved;
+        if (ProfileOps.GetAction(saved, Pointer) is not { } previous
+            || ApprovalKey.Compute(previous, saved.Variables) != ApprovalKey.Compute(action, Ctx.State.Profile.Variables))
+        {
+            approval = null;
+        }
+    }
 }
 
 <section class="slot @(action is null ? "empty-slot" : "")" aria-label="@Label">
     <div class="slot-head">
         <h4>@Label</h4>
         <select aria-label="@($"Acción: {Label}")" @onchange="ChangeType">
-            <option value="" selected="@(action is null)">Sin acción</option>
+            <option value="" selected="@(action is null)">@(Pointer.StateIndex is null ? "Sin acción" : "Usar la acción base")</option>
             @foreach (var group in ActionKinds.Grouped)
             {
                 <optgroup label="@group.Key">
@@ -25,6 +35,37 @@
             }
         </select>
     </div>
+
+    @if (action is null && Pointer.StateIndex is null)
+    {
+        <div class="action-picker">
+            <input type="search" aria-label="@($"Buscar acción para {Label}")" placeholder="Buscar una acción…" @bind="query" @bind:event="oninput" />
+            @if (!string.IsNullOrWhiteSpace(query))
+            {
+                var matches = ActionKinds.All.Where(k => System.Globalization.CultureInfo.CurrentCulture.CompareInfo.IndexOf(
+                    $"{k.Label} {k.Group} {k.Help}", query.Trim(), System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0).ToList();
+                @if (matches.Count == 0)
+                {
+                    <span class="help" role="status">Sin resultados. Probá con «volumen» o «atajo».</span>
+                }
+                @foreach (var match in matches)
+                {
+                    <button type="button" class="btn small" @onclick="() => Assign(match.Type)">@match.Label</button>
+                }
+            }
+            else if (Pointer.Slot == "onPress")
+            {
+                <button type="button" class="btn small" @onclick="() => Assign(ActionTypes.AppOpen)">Abrir app</button>
+                <button type="button" class="btn small" @onclick="() => Assign(ActionTypes.Hotkey)">Atajo de teclado</button>
+                <button type="button" class="btn small" @onclick="() => Assign(ActionTypes.UrlOpen)">Abrir web</button>
+            }
+        </div>
+    }
+    @if (action is null && Pointer.StateIndex is not null)
+    {
+        var inherited = ProfileOps.GetAction(Ctx.State.Profile, Pointer with { StateIndex = null });
+        <p class="help">@(inherited is null ? "Solo cambia el aspecto." : $"Acción base · {ActionKinds.LabelOf(inherited)}")</p>
+    }
 
     @if (action is not null)
     {
@@ -50,7 +91,7 @@
                 else
                 {
                     <span class="badge warn">Requiere aprobación</span>
-                    <span class="muted">Guarda el perfil para poder aprobarla.</span>
+                    <span class="muted">Al guardar, reN4 puede aprobar automáticamente las acciones nuevas o editadas. Las importadas pendientes sin modificar requieren aprobación manual.</span>
                 }
             </div>
         }
@@ -71,9 +112,13 @@
     [Parameter, EditorRequired] public string Label { get; set; } = "";
     [Parameter] public EventCallback<string> OnReview { get; set; }
 
-    private void ChangeType(ChangeEventArgs e)
+    private string query = "";
+
+    private void ChangeType(ChangeEventArgs e) => Assign(e.Value?.ToString());
+
+    private void Assign(string? type)
     {
-        var type = e.Value?.ToString();
+        query = "";
         var current = ProfileOps.GetAction(Ctx.State.Profile, Pointer);
         if (string.IsNullOrEmpty(type)) Ctx.SetAction(Pointer, null);
         else if (current?.Type != type && ActionKinds.Create(type) is { } created) Ctx.SetAction(Pointer, created);

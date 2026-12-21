@@ -66,10 +66,19 @@
     protected override async Task OnInitializedAsync()
     {
         App.Changed += OnChanged;
-        App.Live.Changed += OnChanged;
-        _tick = new Timer(_ => { if (App.Live.HasActivity) InvokeAsync(() => App.Live.Expire()); }, null, 500, 500);
+        _tick = new Timer(_ => InvokeAsync(ExpireActivity));
+        App.Live.Changed += ScheduleExpiration;
+        ScheduleExpiration();
         await App.StartAsync();
         if (App.Ready) Connection.Start();
+    }
+
+    private void ScheduleExpiration() => _tick?.Change(App.Live.NextExpiration(), Timeout.InfiniteTimeSpan);
+
+    private void ExpireActivity()
+    {
+        // Expire raises Changed when it removes anything. An early callback still needs rescheduling.
+        if (_tick is not null && !App.Live.Expire()) ScheduleExpiration();
     }
 
     private void OnChanged() => InvokeAsync(StateHasChanged);
@@ -79,7 +88,8 @@
     public void Dispose()
     {
         App.Changed -= OnChanged;
-        App.Live.Changed -= OnChanged;
+        App.Live.Changed -= ScheduleExpiration;
         _tick?.Dispose();
+        _tick = null;
     }
 }

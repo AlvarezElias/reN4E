@@ -12,7 +12,8 @@ internal sealed record ExecutorServices(
     IKeyboard Keyboard,
     IMediaKeys Media,
     IAudioControl Audio,
-    IShortcutsRunner Shortcuts);
+    IShortcutsRunner Shortcuts,
+    IScreenBrightness? ScreenBrightness = null);
 
 /// <summary>
 /// Turns each <see cref="ProfileAction"/> into calls on the platform services. It never decides whether an action
@@ -26,7 +27,7 @@ internal sealed class ActionExecutor(ExecutorServices services, IEngineOps ops, 
     /// <summary>Runs the request's action, scaling or repeating it for merged knob clicks.</summary>
     public async Task<StepResult> RunAsync(ActionRequest request, CancellationToken cancellationToken)
     {
-        var context = new ExecContext(request.Variables);
+        var context = new ExecContext(request.Variables, request.Control);
         var action = request.Action;
         var repeat = 1;
         if (request.Count > 1)
@@ -39,7 +40,10 @@ internal sealed class ActionExecutor(ExecutorServices services, IEngineOps ops, 
                 case DeviceBrightnessAction { Step: { } step } brightness:
                     action = brightness with { Step = Math.Clamp(step * request.Count, -100, 100) };
                     break;
-                case DeviceBrightnessAction:
+                case ScreenBrightnessAction { Step: { } step } screen:
+                    action = screen with { Step = Math.Clamp(step * request.Count, -100, 100) };
+                    break;
+                case DeviceBrightnessAction or ScreenBrightnessAction:
                     break;
                 default:
                     repeat = Math.Min(request.Count, limits.MaxRepeat);
@@ -60,7 +64,7 @@ internal sealed class ActionExecutor(ExecutorServices services, IEngineOps ops, 
         return result;
     }
 
-    private sealed record ExecContext(IReadOnlyDictionary<string, string>? Variables)
+    private sealed record ExecContext(IReadOnlyDictionary<string, string>? Variables, string Control)
     {
         public string Text(string? text) => VariableExpander.Expand(text ?? "", Variables);
 
@@ -84,7 +88,7 @@ internal sealed class ActionExecutor(ExecutorServices services, IEngineOps ops, 
             case AppOpenAction open:
             {
                 var target = open.BundleId is { Length: > 0 } bundle ? context.Text(bundle) : context.Path(open.Path, home);
-                return await Leaf(token => Platform(services.Apps.OpenAppAsync(target, token)), ct).ConfigureAwait(false);
+                return await Leaf(token => Platform(services.Apps.OpenAppAsync(target, token, toggle: open.Toggle == true, cycleWindows: open.CycleWindows == true)), ct).ConfigureAwait(false);
             }
 
             case UrlOpenAction url:
@@ -130,8 +134,20 @@ internal sealed class ActionExecutor(ExecutorServices services, IEngineOps ops, 
                     ? FromPlatform(services.Media.Send(key))
                     : StepResult.Fail("El comando multimedia no es válido: usa playpause, next o previous.");
 
+            case AudioVolumeAction { Feedback: "system" } volume:
+                return await SystemVolumeAsync(volume, context, ct).ConfigureAwait(false);
+
+            case AudioMuteAction { Microphone: true } mic:
+                return FromPlatform(services.Audio.SetMicrophoneMuted(mic.Mode switch { "on" => true, "off" => false, _ => null }));
+
+            case AudioMuteAction { Feedback: "system" } mute:
+                return await SystemMuteAsync(mute, context, ct).ConfigureAwait(false);
+
+            case ScreenBrightnessAction screen:
+                return await ScreenBrightnessAsync(screen, context, ct).ConfigureAwait(false);
+
             case AudioVolumeAction volume:
-                return await Leaf(async token => FromAudio(await services.Audio.ChangeVolumeAsync(volume.Step ?? 0, token).ConfigureAwait(false)), ct).ConfigureAwait(false);
+                return await Leaf(async token => FromAudio(await services.Audio.ChangeVolumeAsync(volume.Step ?? 0, token).ConfigureAwait(false), context), ct).ConfigureAwait(false);
 
             case AudioMuteAction mute:
                 return await Leaf(async token => FromAudio(mute.Mode switch
@@ -139,22 +155,36 @@ internal sealed class ActionExecutor(ExecutorServices services, IEngineOps ops, 
                     "on" => await services.Audio.SetMutedAsync(true, token).ConfigureAwait(false),
                     "off" => await services.Audio.SetMutedAsync(false, token).ConfigureAwait(false),
                     _ => await services.Audio.ToggleMuteAsync(token).ConfigureAwait(false),
-                }), ct).ConfigureAwait(false);
+                }, context), ct).ConfigureAwait(false);
 
             case DeviceBrightnessAction brightness:
-                return FromCommand(await ops.ChangeBrightnessAsync(brightness.Step, brightness.Value, ct).ConfigureAwait(false));
+            {
+                var changed = FromCommand(await ops.ChangeBrightnessAsync(brightness.Step, brightness.Value, ct).ConfigureAwait(false));
+                if (changed.IsSuccess)
+                {
+                    ops.ShowLevel(context.Control, "Brillo", ops.Brightness, muted: false);
+                }
+
+                return changed;
+            }
 
             case PageGotoAction goTo:
                 return FromCommand(await ops.GotoPageAsync(goTo.Page ?? "", ct).ConfigureAwait(false));
 
-            case PageNextAction:
-                return FromCommand(await ops.MovePageAsync(1, ct).ConfigureAwait(false));
+            case PageNextAction next:
+                return FromCommand(await ops.MovePageAsync(1, next.Wrap ?? true, ct).ConfigureAwait(false));
 
-            case PagePreviousAction:
-                return FromCommand(await ops.MovePageAsync(-1, ct).ConfigureAwait(false));
+            case PagePreviousAction previous:
+                return FromCommand(await ops.MovePageAsync(-1, previous.Wrap ?? true, ct).ConfigureAwait(false));
 
             case ProfileSwitchAction switchProfile:
                 return FromCommand(await ops.SwitchProfileAsync(switchProfile.Profile ?? "", ct).ConfigureAwait(false));
+
+            case ProfileNextAction:
+                return FromCommand(await ops.CycleProfileAsync(1, ct).ConfigureAwait(false));
+
+            case ProfilePreviousAction:
+                return FromCommand(await ops.CycleProfileAsync(-1, ct).ConfigureAwait(false));
 
             case SequenceAction sequence:
                 return await RunSequenceAsync(sequence, context, depth, ct).ConfigureAwait(false);
@@ -186,6 +216,83 @@ internal sealed class ActionExecutor(ExecutorServices services, IEngineOps ops, 
             default:
                 return StepResult.Fail($"La acción \"{action.Type}\" todavía no se puede ejecutar.");
         }
+    }
+
+    /// <summary>Volume with the system keys: macOS shows its indicator and decides the step; then the level is read back.</summary>
+    private Task<StepResult> SystemVolumeAsync(AudioVolumeAction volume, ExecContext context, CancellationToken ct)
+    {
+        var step = volume.Step ?? 0;
+        var key = step < 0 ? MediaKey.SoundDown : MediaKey.SoundUp;
+        return Leaf(async token =>
+        {
+            var pressed = SystemKeySteps.Press(services.Media, key, SystemKeySteps.PressesFor(step));
+            return pressed.Success
+                ? FromAudio(await services.Audio.GetAsync(token).ConfigureAwait(false), context)
+                : FromPlatform(pressed);
+        }, ct);
+    }
+
+    private Task<StepResult> SystemMuteAsync(AudioMuteAction mute, ExecContext context, CancellationToken ct) =>
+        Leaf(async token =>
+        {
+            // The key only toggles, so on and off first look at the current state.
+            if (mute.Mode is "on" or "off")
+            {
+                var current = await services.Audio.GetAsync(token).ConfigureAwait(false);
+                if (!current.Success || current.State?.Muted is not { } muted)
+                {
+                    return StepResult.Fail("No se pudo leer el estado de silencio del Mac. No se cambió el audio.");
+                }
+
+                if (muted == (mute.Mode == "on"))
+                {
+                    return FromAudio(current, context);
+                }
+            }
+
+            var pressed = services.Media.Send(MediaKey.Mute);
+            return pressed.Success
+                ? FromAudio(await services.Audio.GetAsync(token).ConfigureAwait(false), context)
+                : FromPlatform(pressed);
+        }, ct);
+
+    private Task<StepResult> ScreenBrightnessAsync(ScreenBrightnessAction action, ExecContext context, CancellationToken ct) =>
+        Leaf(_ => Task.FromResult(ChangeScreenBrightness(action, context)), ct);
+
+    private StepResult ChangeScreenBrightness(ScreenBrightnessAction action, ExecContext context)
+    {
+        var exact = services.ScreenBrightness;
+        if (action.Value is { } value)
+        {
+            if (exact is null)
+            {
+                return StepResult.Fail(ScreenBrightness.UnavailableMessage);
+            }
+
+            var set = exact.Set(value);
+            if (!set.Success)
+            {
+                return FromPlatform(set);
+            }
+        }
+        else
+        {
+            var step = action.Step ?? 0;
+            var pressed = SystemKeySteps.Press(
+                services.Media, step < 0 ? MediaKey.BrightnessDown : MediaKey.BrightnessUp, SystemKeySteps.PressesFor(step));
+            if (!pressed.Success)
+            {
+                return FromPlatform(pressed);
+            }
+        }
+
+        // Without a readable level the zone shows nothing rather than a made-up number.
+        if (exact?.Get() is { } level)
+        {
+            ops.ShowLevel(context.Control, "Pantalla", level, muted: false);
+        }
+
+        return StepResult.Ok();
     }
 
     private async Task<StepResult> RunProcessAsync(ProcessRunAction process, ExecContext context, CancellationToken ct)
@@ -269,8 +376,20 @@ internal sealed class ActionExecutor(ExecutorServices services, IEngineOps ops, 
     private static StepResult FromPlatform(PlatformResult result) =>
         result.Success ? StepResult.Ok() : StepResult.Fail(NonEmpty(result.Message, "La acción falló."));
 
-    private static StepResult FromAudio(AudioResult result) =>
-        result.Success ? StepResult.Ok() : StepResult.Fail(NonEmpty(result.Message, "No se pudo cambiar el audio."));
+    private StepResult FromAudio(AudioResult result, ExecContext context)
+    {
+        if (!result.Success)
+        {
+            return StepResult.Fail(NonEmpty(result.Message, "No se pudo cambiar el audio."));
+        }
+
+        if (result.State is { } state)
+        {
+            ops.ShowLevel(context.Control, "Volumen", state.Percent, state.Muted == true);
+        }
+
+        return StepResult.Ok();
+    }
 
     private static StepResult FromCommand(RuntimeCommandResult result) =>
         result.Ok ? StepResult.Ok(result.Message) : StepResult.Fail(NonEmpty(result.Message, "La acción falló."));

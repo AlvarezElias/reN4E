@@ -5,6 +5,7 @@ using ReN4.Core.Runtime;
 using ReN4.Web.Api;
 using ReN4.Web.Editing;
 using ReN4.Web.Live;
+using ReN4.Web.Services;
 
 namespace ReN4.Web.Tests;
 
@@ -23,6 +24,76 @@ public class ProfileSessionTests
         h.Json(HttpStatusCode.OK, Samples.DocumentJson(Samples.Small(), revision, status))
             .Json(HttpStatusCode.OK, "[]")
             .Json(HttpStatusCode.OK, "[]");
+
+    private static async Task<(EditorContext Editor, FakeHandler Handler)> OpenConnectedAsync()
+    {
+        var handler = Load(new FakeHandler());
+        var api = new ApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://127.0.0.1:1/") });
+        var session = new ProfileSession(api);
+        await session.LoadAsync("demo");
+        var live = new LiveState();
+        live.SetConnected(true);
+        live.SetStatus(new RuntimeStatus
+        {
+            UserId = "owner",
+            Device = new DeviceStatus { Connection = DeviceConnection.Connected },
+            ActiveProfileId = "demo",
+            ActivePageId = "principal",
+            Profiles = [new ProfileSummary { Id = "demo", Name = "Demo", Revision = "r1" }],
+        });
+        return (new EditorContext(session, new AppState(api, live)), handler);
+    }
+
+    [Fact]
+    public async Task Mostrar_otra_pagina_espera_confirmacion_del_motor()
+    {
+        var (editor, handler) = await OpenConnectedAsync();
+        await editor.ActivateAsync();
+        Assert.Equal(3, handler.Requests.Count);
+        editor.State.SelectPage(1);
+        handler.Json(HttpStatusCode.OK, Csrf).Json(HttpStatusCode.OK, """{"ok":true}""");
+        await editor.ActivateAsync();
+        Assert.Contains("\"pageId\":\"otra\"", handler.Requests.Last().Body);
+        Assert.True(editor.IsActivePage("principal"));
+        Assert.False(editor.IsActivePage("otra"));
+        editor.Live.SetStatus(editor.Live.Status! with { ActivePageId = "otra" });
+        Assert.True(editor.IsActivePage("otra"));
+    }
+
+    [Fact]
+    public async Task Una_pagina_nueva_espera_el_guardado_y_la_revision_del_motor()
+    {
+        var (editor, handler) = await OpenConnectedAsync();
+        editor.State.AddPage("Nueva");
+        await editor.ActivateAsync();
+        Assert.Equal(3, handler.Requests.Count);
+        handler.Json(HttpStatusCode.OK, Csrf).Json(HttpStatusCode.OK, """{"id":"demo","revision":"r2","issues":[]}""")
+            .Json(HttpStatusCode.OK, "[]").Json(HttpStatusCode.OK, "[]");
+        Assert.True((await editor.Session.SaveAsync()).IsSaved);
+        await editor.ActivateAsync();
+        Assert.Equal(7, handler.Requests.Count);
+        var status = editor.Live.Status!;
+        editor.Live.SetStatus(status with { Profiles = [status.Profiles.Single() with { Revision = "r2" }] });
+        handler.Json(HttpStatusCode.OK, """{"ok":true}""");
+        await editor.ActivateAsync();
+        Assert.Contains(editor.State.CurrentPage!.Id, handler.Requests.Last().Body);
+    }
+
+    [Fact]
+    public async Task Reconectar_no_recupera_una_confirmacion_anterior()
+    {
+        var (editor, handler) = await OpenConnectedAsync();
+        var status = editor.Live.Status!;
+        editor.Live.SetConnected(false);
+        Assert.False(editor.IsActivePage("principal"));
+        editor.Live.SetConnected(true);
+        Assert.False(editor.IsActivePage("principal"));
+        editor.Live.SetStatus(status with { Device = new DeviceStatus { Connection = DeviceConnection.Disconnected } });
+        Assert.False(editor.IsActivePage("principal"));
+        editor.State.SelectPage(1);
+        await editor.ActivateAsync();
+        Assert.Equal(3, handler.Requests.Count);
+    }
 
     [Fact]
     public async Task Abre_un_perfil_con_su_revision_aprobaciones_e_historial()
@@ -106,6 +177,68 @@ public class ProfileSessionTests
         Assert.Equal("\"r1\"", handler.Requests.Single(r => r.Method == "PUT").Headers["If-Match"]);
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.OK, SaveKind.Saved)]
+    [InlineData(HttpStatusCode.Conflict, SaveKind.Conflict)]
+    [InlineData(HttpStatusCode.InternalServerError, SaveKind.Failed)]
+    [InlineData(HttpStatusCode.UnprocessableEntity, SaveKind.Invalid)]
+    public async Task Editar_mientras_se_guarda_conserva_el_borrador_y_el_punto_de_deshacer(
+        HttpStatusCode status, SaveKind expected)
+    {
+        var (session, handler) = Make();
+        Load(handler);
+        await session.LoadAsync("demo");
+        var state = session.State!;
+        state.Apply(p => ProfileOps.SetName(p, "A"), "name");
+
+        handler.Json(HttpStatusCode.OK, Csrf).Enqueue(request =>
+        {
+            // The handler has read the PUT body, but the editor has not received the response yet.
+            Assert.Equal(HttpMethod.Put, request.Method);
+            Assert.True(session.Saving);
+            state.Apply(p => ProfileOps.SetName(p, "B"), "name");
+            var body = status == HttpStatusCode.OK
+                ? """{"id":"demo","revision":"r2","issues":[]}"""
+                : """{"error":"Error","issues":[{"severity":"Error","path":"name","code":"invalid","message":"Nombre inválido"}]}""";
+            return new HttpResponseMessage(status) { Content = new StringContent(body) };
+        }).Json(HttpStatusCode.OK, "[]").Json(HttpStatusCode.OK, "[]");
+
+        var outcome = await session.SaveAsync();
+
+        Assert.Equal(expected, outcome.Kind);
+        var put = handler.Requests.Single(r => r.Method == "PUT");
+        using var sent = System.Text.Json.JsonDocument.Parse(put.Body!);
+        Assert.Equal("A", sent.RootElement.GetProperty("name").GetString());
+        Assert.Equal(outcome.IsSaved ? "A" : "Demo", state.Saved.Name);
+        Assert.Equal(outcome.IsSaved ? "r2" : "r1", state.Revision);
+        Assert.Equal("B", state.Profile.Name);
+        Assert.True(state.IsDirty);
+        Assert.Equal(0, state.Issues.Errors);
+        Assert.True(state.Undo());
+        Assert.Equal("A", state.Profile.Name);
+        Assert.Equal(!outcome.IsSaved, state.IsDirty);
+        Assert.True(state.Redo());
+        Assert.Equal("B", state.Profile.Name);
+        Assert.True(state.IsDirty);
+    }
+
+    [Fact]
+    public async Task Guardar_desde_el_editor_pide_aprobar_lo_escrito_y_devuelve_lo_aprobado()
+    {
+        var (session, handler) = Make();
+        Load(handler);
+        await session.LoadAsync("demo");
+        session.State!.Apply(p => ProfileOps.SetName(p, "Otro nombre"));
+
+        handler.Json(HttpStatusCode.OK, Csrf)
+            .Json(HttpStatusCode.OK, """{"id":"demo","revision":"r2","issues":[],"approved":[{"path":"/pages/0/keys/1,1/onPress","summary":"Ejecuta en Terminal: ls"}]}""")
+            .Json(HttpStatusCode.OK, "[]").Json(HttpStatusCode.OK, "[]");
+        var outcome = await session.SaveAsync();
+
+        Assert.Contains("approveEdited=true", handler.Requests.Single(r => r.Method == "PUT").Url);
+        Assert.Equal(1, outcome.ApprovedCount);
+    }
+
     [Fact]
     public async Task No_envia_un_perfil_con_errores()
     {
@@ -161,6 +294,20 @@ public class ProfileSessionTests
         Assert.Equal("\"r-disco\"", puts[1].Headers["If-Match"]);
         Assert.Contains("Mi version", puts[1].Body);
         Assert.Equal("r-final", session.State.Revision);
+        Assert.DoesNotContain("approveEdited", puts[1].Url);
+        Assert.Contains("approveEdited=true", puts[0].Url);
+    }
+
+    [Fact]
+    public void El_aviso_lista_los_primeros_cinco_resumenes_y_cuenta_el_resto()
+    {
+        var items = Enumerable.Range(1, 7).Select(i => new ReN4.Web.Api.ApprovedAction($"/p/{i}", $"Resumen {i}")).ToList();
+        Assert.Equal("Se aprobó 1 acción: Resumen 1.", ApprovedNotice.Format(items.Take(1).ToList()));
+        var text = ApprovedNotice.Format(items);
+        Assert.StartsWith("Se aprobaron 7 acciones: Resumen 1; Resumen 2;", text);
+        Assert.Contains("Resumen 5", text);
+        Assert.DoesNotContain("Resumen 6", text);
+        Assert.EndsWith("y 2 más.", text);
     }
 
     [Fact]
@@ -212,6 +359,96 @@ public class ProfileSessionTests
         Assert.True(Assert.Single(session.Approvals).Approved);
     }
 
+    private static async Task<(ProfileSession Session, FakeHandler Handler, GifTransfer Transfer)> OpenGifAsync()
+    {
+        var handler = Load(new FakeHandler()).Json(HttpStatusCode.OK, Csrf);
+        var api = new ApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://127.0.0.1:1/") });
+        var session = new ProfileSession(api);
+        await session.LoadAsync("demo");
+        return (session, handler, new GifTransfer(session, api));
+    }
+
+    private static FakeHandler DownloadGif(FakeHandler handler) =>
+        handler.Json(HttpStatusCode.OK, """{"enabled":true}""").Json(HttpStatusCode.OK, "GIF89a");
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Elegir_B_descarta_A_aunque_termine_despues(bool uploading)
+    {
+        var (session, handler, transfer) = await OpenGifAsync();
+        using var picker = transfer;
+        var late = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (uploading) DownloadGif(handler);
+        else handler.Json(HttpStatusCode.OK, """{"enabled":true}""");
+        handler.DelayResponse(late.Task);
+        var paths = new List<string>();
+        Task Pick(string id) => picker.RunAsync(id, () => { }, path =>
+        {
+            paths.Add(path);
+            return Task.CompletedTask;
+        }, Assert.Fail);
+        var first = Pick("first");
+        Assert.False(first.IsCompleted);
+        DownloadGif(handler).Status(HttpStatusCode.NoContent);
+        await Pick("second");
+        late.SetResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("GIF89a") });
+        await first;
+        Assert.StartsWith("assets/giphy-second-", Assert.Single(paths));
+        Assert.Equal(1, session.AssetVersion);
+    }
+
+    [Theory]
+    [InlineData("close")]
+    [InlineData("undo")]
+    [InlineData("reload")]
+    [InlineData("page")]
+    public async Task Una_subida_tardia_no_aplica_el_GIF_a_otro_borrador(string interruption)
+    {
+        var (session, handler, transfer) = await OpenGifAsync();
+        using var picker = transfer;
+        var state = session.State!;
+        state.Apply(p => ProfileOps.SetName(p, "Editado"));
+        var late = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        DownloadGif(handler).DelayResponse(late.Task);
+        var pending = picker.RunAsync("abc", () => { }, _ => throw new InvalidOperationException(), Assert.Fail);
+        Assert.False(pending.IsCompleted);
+        switch (interruption)
+        {
+            case "close": picker.Dispose(); break;
+            case "undo": state.Undo(); break;
+            case "page": state.SelectPage(1); break;
+            case "reload": Load(handler); await session.LoadAsync("demo"); break;
+        }
+        late.SetResult(new HttpResponseMessage(HttpStatusCode.NoContent));
+        await pending;
+        Assert.Equal(0, session.AssetVersion);
+    }
+
+    [Fact]
+    public async Task Fallar_al_descargar_o_subir_permite_reintentar_sin_cambiar_el_original()
+    {
+        var (session, handler, transfer) = await OpenGifAsync();
+        using var picker = transfer;
+        var errors = new List<string>();
+        var path = "original.gif";
+        Task Pick() => picker.RunAsync("abc", () => { }, file =>
+        {
+            path = file;
+            return Task.CompletedTask;
+        }, errors.Add);
+        handler.Json(HttpStatusCode.OK, """{"enabled":true}""").Status(HttpStatusCode.Forbidden);
+        await Pick();
+        DownloadGif(handler).Status(HttpStatusCode.InternalServerError);
+        await Pick();
+        Assert.Equal(2, errors.Count);
+        Assert.Equal("original.gif", path);
+        Assert.Equal(0, session.AssetVersion);
+        DownloadGif(handler).Status(HttpStatusCode.NoContent);
+        await Pick();
+        Assert.StartsWith("assets/giphy-abc-", path);
+    }
+
     [Fact]
     public async Task Subir_un_icono_devuelve_la_ruta_y_cambia_la_version_de_la_vista_previa()
     {
@@ -257,11 +494,86 @@ public class LiveStateTests
     private static ControlInputEvent Input(string control, ControlInput input, DateTimeOffset at) =>
         new() { At = at, Control = control, Input = input };
 
+    private static LiveState ConnectedDeck(FakeClock clock)
+    {
+        var live = new LiveState(clock);
+        live.SetConnected(true);
+        live.SetStatus(new RuntimeStatus
+        {
+            UserId = "owner",
+            ActiveProfileId = "demo",
+            ActivePageId = "principal",
+            Device = new DeviceStatus { Connection = DeviceConnection.Connected },
+        });
+        return live;
+    }
+
+    [Fact]
+    public void Los_giros_acumulan_pasos_por_perilla_hasta_que_vence_la_rafaga()
+    {
+        var clock = new FakeClock();
+        var live = ConnectedDeck(clock);
+        var knob = ControlRef.Knob(1);
+        live.Apply(Input("knobs/1", ControlInput.RotateRight, clock.GetUtcNow()) with { Count = 3 });
+        Assert.Equal(3, live.RotationSteps(knob));
+        clock.Advance(TimeSpan.FromMilliseconds(300));
+        live.Apply(Input("knobs/1", ControlInput.RotateLeft, clock.GetUtcNow()) with { Count = 2 });
+        live.Apply(Input("knobs/2", ControlInput.RotateLeft, clock.GetUtcNow()));
+        Assert.Equal(1, live.RotationSteps(knob));
+        Assert.Equal(-1, live.RotationSteps(ControlRef.Knob(2)));
+        Assert.Equal(LiveState.PulseLength, live.NextExpiration());
+        clock.Advance(LiveState.PulseLength);
+        // The timer may arrive late when the tab was hidden.
+        live.Apply(Input("knobs/1", ControlInput.RotateLeft, clock.GetUtcNow()));
+        Assert.Equal(-1, live.RotationSteps(knob));
+        live.Apply(Input("knobs/1", ControlInput.Down, clock.GetUtcNow()));
+        Assert.Null(live.RotationSteps(knob));
+        clock.Advance(LiveState.PulseLength);
+        Assert.True(live.Expire());
+        Assert.False(live.HasActivity);
+        Assert.Equal(Timeout.InfiniteTimeSpan, live.NextExpiration());
+    }
+
+    [Theory]
+    [InlineData("page")]
+    [InlineData("profile")]
+    [InlineData("user")]
+    [InlineData("usb")]
+    public void Cambiar_de_contexto_limpia_teclas_y_giros_pero_conserva_avisos(string change)
+    {
+        var clock = new FakeClock();
+        var live = ConnectedDeck(clock);
+        var original = live.Status!;
+        live.Notify(NoticeKind.Info, "Aviso");
+        live.Apply(Input("keys/1,1", ControlInput.Down, clock.GetUtcNow()));
+        live.Apply(Input("knobs/1", ControlInput.RotateRight, clock.GetUtcNow()));
+        live.SetStatus(original with { Device = original.Device with { Brightness = 42 } });
+        Assert.True(live.IsLit(ControlRef.Key(1, 1)));
+        Assert.Equal(LiveState.PulseLength, live.NextExpiration());
+        var next = change switch
+        {
+            "page" => original with { ActivePageId = "otra" },
+            "profile" => original with { ActiveProfileId = "otro" },
+            "user" => original with { UserId = "otro" },
+            _ => original with { Device = original.Device with { Connection = DeviceConnection.Disconnected } },
+        };
+        live.Apply(new StatusChangedEvent { Status = next, At = clock.GetUtcNow() });
+        if (change != "user") Assert.False(live.IsShowing("demo", "principal"));
+        Assert.False(live.IsLit(ControlRef.Key(1, 1)));
+        Assert.False(live.IsLit(ControlRef.Knob(1)));
+        Assert.Null(live.RotationSteps(ControlRef.Knob(1)));
+        live.Apply(Input("keys/1,1", ControlInput.Up, clock.GetUtcNow()));
+        if (change == "usb") live.Apply(Input("knobs/1", ControlInput.Down, clock.GetUtcNow()));
+        live.SetStatus(original);
+        Assert.Equal(LiveState.NoticeLifetime, live.NextExpiration());
+        Assert.Single(live.Notices);
+    }
+
     [Fact]
     public void Una_tecla_presionada_se_ilumina_hasta_soltarla_y_un_poco_mas()
     {
         var clock = new FakeClock();
-        var live = new LiveState(clock);
+        var live = ConnectedDeck(clock);
         live.Apply(Input("keys/1,2", ControlInput.Down, clock.GetUtcNow()));
         Assert.True(live.IsLit(ControlRef.Key(1, 2)));
 
@@ -277,13 +589,14 @@ public class LiveStateTests
     }
 
     [Theory]
+    [InlineData("knobs/1", ControlInput.Down)]
     [InlineData("knobs/3", ControlInput.RotateLeft)]
     [InlineData("strip/zones/2", ControlInput.Tap)]
     [InlineData("strip", ControlInput.SwipeLeft)]
     public void Girar_tocar_o_deslizar_resalta_el_control_un_instante(string control, ControlInput input)
     {
         var clock = new FakeClock();
-        var live = new LiveState(clock);
+        var live = ConnectedDeck(clock);
         live.Apply(Input(control, input, clock.GetUtcNow()));
         Assert.True(ControlRef.TryParse(control, out var parsed));
         Assert.True(live.IsLit(parsed));
@@ -295,7 +608,7 @@ public class LiveStateTests
     [Fact]
     public void Un_control_desconocido_se_ignora()
     {
-        var live = new LiveState(new FakeClock());
+        var live = ConnectedDeck(new FakeClock());
         live.Apply(Input("raro/9", ControlInput.Down, DateTimeOffset.UnixEpoch));
         Assert.False(live.HasActivity);
     }
@@ -350,6 +663,7 @@ public class LiveStateTests
     public void El_estado_del_equipo_llega_con_el_evento_status()
     {
         var live = new LiveState(new FakeClock());
+        live.SetConnected(true);
         Assert.False(live.DeviceConnected);
         live.Apply(new StatusChangedEvent
         {
@@ -389,10 +703,16 @@ public class LiveStateTests
     public void Al_perder_la_conexion_se_apagan_los_resaltados()
     {
         var clock = new FakeClock();
-        var live = new LiveState(clock);
+        var live = ConnectedDeck(clock);
+        var status = live.Status!;
+        live.Apply(Input("keys/1,1", ControlInput.Down, clock.GetUtcNow()));
+        Assert.True(live.IsLit(ControlRef.Key(1, 1)));
+        live.SetConnected(false);
+        Assert.False(live.IsLit(ControlRef.Key(1, 1)));
         live.SetConnected(true);
         live.Apply(Input("keys/1,1", ControlInput.Down, clock.GetUtcNow()));
-        live.SetConnected(false);
+        Assert.False(live.IsShowing("demo", "principal"));
+        live.SetStatus(status);
         Assert.False(live.IsLit(ControlRef.Key(1, 1)));
     }
 
@@ -481,6 +801,18 @@ public class PreviewAndDescriberTests
         var preview = KeyPreview.ForKey(new KeySpec { Title = new string('x', 80) });
         Assert.True(preview.Title.Count <= 2);
         Assert.EndsWith("…", preview.Title[^1].Text);
+    }
+
+    [Fact]
+    public void Zone_symbols_respect_custom_images_states_and_mixed_rotations()
+    {
+        var dial = new KnobSpec { OnRotateLeft = new AudioVolumeAction { Step = -5 } };
+        Assert.Equal("Volumen", KeyPreview.ForZone(dial).Symbol?.Name);
+        Assert.Null(KeyPreview.ForZone(dial with { Icon = new IconSpec { File = "assets/v.png" } }).Symbol);
+        Assert.Null(KeyPreview.ForZone(dial with { Icon = new IconSpec { GiphyId = "example" } }).Symbol);
+        Assert.Null(KeyPreview.ForZone(dial with { States = [new(), new()] }).Symbol);
+        Assert.Null(KeyPreview.ForZone(dial with { OnRotateRight = new PageNextAction() }).Symbol);
+        Assert.Null(KeyPreview.ForZone(null).Symbol);
     }
 
     [Fact]

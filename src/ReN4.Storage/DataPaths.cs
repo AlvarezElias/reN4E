@@ -40,6 +40,9 @@ public sealed class DataPaths
 
     public string ProfilesDirectory(string userId) => Path.Combine(UserDirectory(userId), "profiles");
 
+    /// <summary><c>users/&lt;id&gt;/iconpacks</c>: one folder per installed icon pack.</summary>
+    public string IconPacksDirectory(string userId) => Path.Combine(UserDirectory(userId), "iconpacks");
+
     public string SettingsFile(string userId) => Path.Combine(UserDirectory(userId), "settings.json");
 
     /// <summary>Creates the root, <c>users</c>, <c>backups</c> and <c>logs</c> folders (mode 0700).</summary>
@@ -58,6 +61,21 @@ public sealed class DataPaths
         EnsureDirectory(UserDirectory(userId));
         EnsureDirectory(ProfilesDirectory(userId));
     }
+
+    /// <summary>Creates <c>users/&lt;id&gt;/iconpacks</c> (mode 0700) and returns it.</summary>
+    public string EnsureIconPacksDirectory(string userId)
+    {
+        EnsureUserDirectories(userId);
+        var path = IconPacksDirectory(userId);
+        EnsureDirectory(path);
+        return path;
+    }
+
+    /// <summary>Creates a folder owned by the user only (mode 0700), regardless of the umask.</summary>
+    public static void CreateOwnerOnlyDirectory(string path) => EnsureDirectory(path);
+
+    /// <summary>Makes a file readable and writable by the user only (mode 0600).</summary>
+    public static void RestrictFilePath(string path) => RestrictFile(path);
 
     internal static void RestrictFile(string path)
     {

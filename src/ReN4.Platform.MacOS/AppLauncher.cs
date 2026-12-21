@@ -5,7 +5,7 @@ namespace ReN4.Platform.MacOS;
 public interface IAppLauncher
 {
     /// <summary>Opens or focuses an app, given its bundle id (<c>com.apple.Safari</c>) or the path of its <c>.app</c>.</summary>
-    Task<PlatformResult> OpenAppAsync(string bundleIdOrPath, CancellationToken cancellationToken = default);
+    Task<PlatformResult> OpenAppAsync(string bundleIdOrPath, CancellationToken cancellationToken = default, bool toggle = false, bool cycleWindows = false);
 
     /// <summary>Opens a URL, but only when its scheme is in <paramref name="allowedSchemes"/>.</summary>
     Task<PlatformResult> OpenUrlAsync(string url, IReadOnlyCollection<string> allowedSchemes, CancellationToken cancellationToken = default);
@@ -35,10 +35,32 @@ public sealed partial class AppLauncher : IAppLauncher
 
     private readonly IProcessRunner _runner;
 
-    public AppLauncher(IProcessRunner? runner = null) => _runner = runner ?? new ProcessRunner();
+    private readonly IActiveApplication _active;
 
-    public Task<PlatformResult> OpenAppAsync(string bundleIdOrPath, CancellationToken cancellationToken = default) =>
-        RunOpenAsync(BuildAppArguments(bundleIdOrPath), "la app", cancellationToken);
+    public AppLauncher(IProcessRunner? runner = null) : this(runner ?? new ProcessRunner(), new ActiveApplication()) { }
+
+    internal AppLauncher(IProcessRunner runner, IActiveApplication active) => (_runner, _active) = (runner, active);
+
+    public Task<PlatformResult> OpenAppAsync(string bundleIdOrPath, CancellationToken cancellationToken = default, bool toggle = false, bool cycleWindows = false)
+    {
+        var built = BuildAppArguments(bundleIdOrPath);
+        if ((toggle || cycleWindows) && built.Arguments is [var flag, var target])
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var front = _active.Read();
+            if (front is not null && (flag == "-b"
+                ? string.Equals(front.BundleId, target, StringComparison.OrdinalIgnoreCase)
+                : string.Equals(front.Path, Path.GetFullPath(target), StringComparison.Ordinal)))
+            {
+                if (cycleWindows) return Task.FromResult(_active.CycleWindows(front.Pid));
+                return Task.FromResult(_active.Hide(front.Pid)
+                    ? PlatformResult.Ok()
+                    : PlatformResult.Fail("No se pudo ocultar la app. Comprueba que siga al frente."));
+            }
+        }
+
+        return RunOpenAsync(built, "la app", cancellationToken);
+    }
 
     public Task<PlatformResult> OpenUrlAsync(string url, IReadOnlyCollection<string> allowedSchemes, CancellationToken cancellationToken = default) =>
         RunOpenAsync(BuildUrlArguments(url, allowedSchemes), "la URL", cancellationToken);
@@ -129,16 +151,8 @@ public sealed partial class AppLauncher : IAppLauncher
         if (result.Success)
             return PlatformResult.Ok();
 
-        var detail = FirstLine(result.StandardError);
-        return PlatformResult.Fail(detail is null
-            ? $"No se pudo abrir {what}. {result.Describe()}"
-            : $"No se pudo abrir {what}: {detail}");
-    }
-
-    private static string? FirstLine(string text)
-    {
-        var line = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
-        return line is { Length: > 200 } ? line[..200] : line;
+        // open's own output can echo the full URL (and any token in it), and this message reaches the log: keep it out.
+        return PlatformResult.Fail($"No se pudo abrir {what}. {result.Describe()}");
     }
 
     private static string ExpandHome(string path) =>

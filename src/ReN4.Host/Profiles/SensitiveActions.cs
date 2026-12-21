@@ -28,6 +28,8 @@ public static class SensitiveActions
     public static IReadOnlyList<SensitiveAction> Collect(Profile profile)
     {
         var found = new List<SensitiveAction>();
+        // Controls shared by every page come first, as in the file. Their PageId is empty.
+        AddControls(found, profile, "", profile.Knobs, profile.Strip, "");
         for (var i = 0; i < profile.Pages.Count; i++)
         {
             var page = profile.Pages[i];
@@ -37,39 +39,56 @@ public static class SensitiveActions
             {
                 var basePath = JsonPointer.Append(JsonPointer.Append(pagePath, "keys"), coord);
                 var control = $"keys/{coord}";
-                Add(found, profile, page, control, basePath, "onPress", key.OnPress);
-                Add(found, profile, page, control, basePath, "onRelease", key.OnRelease);
-                Add(found, profile, page, control, basePath, "onLongPress", key.OnLongPress);
-            }
-
-            foreach (var (number, knob) in Sorted(page.Knobs))
-            {
-                var basePath = JsonPointer.Append(JsonPointer.Append(pagePath, "knobs"), number);
-                var control = $"knobs/{number}";
-                Add(found, profile, page, control, basePath, "onRotateLeft", knob.OnRotateLeft);
-                Add(found, profile, page, control, basePath, "onRotateRight", knob.OnRotateRight);
-                Add(found, profile, page, control, basePath, "onPress", knob.OnPress);
-            }
-
-            if (page.Strip is { } strip)
-            {
-                var stripPath = JsonPointer.Append(pagePath, "strip");
-                foreach (var (number, zone) in Sorted(strip.Zones))
+                Add(found, profile, page.Id, control, basePath, "onPress", key.OnPress);
+                for (var position = 0; position < key.States?.Count; position++)
                 {
-                    var zonePath = JsonPointer.Append(JsonPointer.Append(stripPath, "zones"), number);
-                    Add(found, profile, page, $"strip/zones/{number}", zonePath, "onTap", zone.OnTap);
+                    Add(found, profile, page.Id, control, $"{basePath}/states/{position}", "onPress", key.States[position].OnPress);
                 }
-
-                Add(found, profile, page, "strip", stripPath, "onSwipeLeft", strip.OnSwipeLeft);
-                Add(found, profile, page, "strip", stripPath, "onSwipeRight", strip.OnSwipeRight);
+                Add(found, profile, page.Id, control, basePath, "onRelease", key.OnRelease);
+                Add(found, profile, page.Id, control, basePath, "onLongPress", key.OnLongPress);
             }
+
+            AddControls(found, profile, page.Id, page.Knobs, page.Strip, pagePath);
         }
 
         return found;
     }
 
+    private static void AddControls(
+        List<SensitiveAction> found, Profile profile, string pageId,
+        IReadOnlyDictionary<string, KnobSpec>? knobs, StripSpec? strip, string ownerPath)
+    {
+        foreach (var (number, knob) in Sorted(knobs))
+        {
+            var basePath = JsonPointer.Append(JsonPointer.Append(ownerPath, "knobs"), number);
+            var control = $"knobs/{number}";
+            Add(found, profile, pageId, control, basePath, "onRotateLeft", knob.OnRotateLeft);
+            Add(found, profile, pageId, control, basePath, "onRotateRight", knob.OnRotateRight);
+            Add(found, profile, pageId, control, basePath, "onPress", knob.OnPress);
+            for (var i = 0; i < knob.States?.Count; i++)
+            {
+                Add(found, profile, pageId, control, $"{basePath}/states/{i}", "onPress", knob.States[i].OnPress);
+            }
+        }
+
+        if (strip is null)
+        {
+            return;
+        }
+
+        var stripPath = JsonPointer.Append(ownerPath, "strip");
+        foreach (var (number, zone) in Sorted(strip.Zones))
+        {
+            var zonePath = JsonPointer.Append(JsonPointer.Append(stripPath, "zones"), number);
+            Add(found, profile, pageId, $"strip/zones/{number}", zonePath, "onTap", zone.OnTap);
+        }
+
+        Add(found, profile, pageId, "strip", stripPath, "onSwipeLeft", strip.OnSwipeLeft);
+        Add(found, profile, pageId, "strip", stripPath, "onSwipeRight", strip.OnSwipeRight);
+    }
+
     private static void Add(
-        List<SensitiveAction> found, Profile profile, Page page, string control, string basePath, string slot, ProfileAction? action)
+        List<SensitiveAction> found, Profile profile, string pageId, string control, string basePath, string slot, ProfileAction? action)
     {
         if (action is null || !action.IsSensitive)
         {
@@ -77,7 +96,7 @@ public static class SensitiveActions
         }
 
         found.Add(new SensitiveAction(
-            JsonPointer.Append(basePath, slot), page.Id, control, slot, action,
+            JsonPointer.Append(basePath, slot), pageId, control, slot, action,
             ActionSummary.Describe(action), ApprovalKey.Compute(action, profile.Variables)));
     }
 

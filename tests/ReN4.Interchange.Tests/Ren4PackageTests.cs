@@ -475,4 +475,19 @@ public sealed class Ren4PackageTests
         public override void SetLength(long value) => throw new NotSupportedException();
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
+
+    [Fact]
+    public void Package_includes_state_assets_and_rewrites_hidden_actions()
+    {
+        var profile = ProfileJson.Deserialize("""
+            {"id":"demo","name":"Demo","knobs":{"1":{"states":[{},{"icon":{"file":"assets/a.gif"}}]}},
+             "pages":[{"id":"a","keys":{"1,1":{"states":[{},{"icon":{"file":"assets/b.png"},
+               "onPress":{"type":"hotkey","keys":"cmd+k"}}]}}}]}
+            """)!;
+        Assert.Equal(["assets/a.gif", "assets/b.png"], ProfileActions.IconFiles(profile));
+        Assert.Equal(1, ProfileActions.CountSensitive(profile));
+        var changed = ProfileActions.Rewrite(profile, (_, _) => new ReN4.Core.Actions.MediaAction { Command = "next" });
+        Assert.Equal(0, ProfileActions.CountSensitive(changed));
+        Assert.Equal("/pages/0/keys/1,1/states/1/onPress", Assert.Single(ProfileActions.Enumerate(changed)).Path);
+    }
 }

@@ -1,0 +1,277 @@
+@implements IDisposable
+@* Searches icons in a public catalogue (Iconify) through the host. Saving one copies it into a local pack and hands its bytes to the caller. *@
+@using ReN4.Web.Editing
+@inject AppState App
+
+<section aria-label="Iconos en internet">
+    @if (_loading)
+    {
+        <p role="status" class="loading">Cargando…</p>
+    }
+    else if (_enabled is null)
+    {
+        <p class="banner error" role="alert">@_settingsError</p>
+    }
+    else if (_enabled == false)
+    {
+        <p class="banner warn" role="status">La búsqueda de iconos en internet está desactivada.</p>
+        <button type="button" class="btn primary" disabled="@_busy" @onclick="() => SetEnabled(true)">Activar la búsqueda en internet</button>
+        @if (_settingsError is not null)
+        {
+            <p class="banner error" role="alert">@_settingsError</p>
+        }
+    }
+    else
+    {
+        <form class="icon-search-bar" @onsubmit="() => Search(_query)" @onsubmit:preventDefault>
+            <TextField Label="Buscar iconos en internet" Value="@_query" ValueChanged="EditQuery" MaxLength="100"
+                       Placeholder="Micrófono, brillo, Spotify…" />
+            <button type="submit" class="btn primary" disabled="@(_searching || _picking || string.IsNullOrWhiteSpace(_query))">Buscar</button>
+        </form>
+        <div class="icon-options">
+            <label><input type="checkbox" checked="@_animated" @onchange="ToggleMotion" /> Solo animados</label>
+            <label>Color<input type="color" value="@_color" @oninput="e => ColorChanged(e.Value?.ToString())" /></label>
+            <button type="button" class="btn small" disabled="@(_busy || _picking)" @onclick="() => SetEnabled(false)">Desactivar búsqueda web</button>
+        </div>
+        <small class="help">Iconify recibe la consulta y los nombres de los iconos al buscar.</small>
+        @if (string.IsNullOrWhiteSpace(_query))
+        {
+            <div class="icon-suggestions" role="group" aria-label="Buscar en Iconify">
+                @foreach (var term in Suggestions)
+                {
+                    <button type="button" class="btn small" @onclick="() => Search(term)">@term</button>
+                }
+            </div>
+        }
+
+        @if (ActiveCollection is { } collection)
+        {
+            <p class="icon-pack-info muted">
+                @collection.Name
+                @if (collection.Author.Name is not null) { <text> · de @collection.Author.Name</text> }
+                @if (collection.License.Title is not null || collection.License.Spdx is not null)
+                {
+                    <text> · Licencia @(collection.License.Title ?? collection.License.Spdx)</text>
+                    @if (collection.License.Url is not null) { <text> (</text><a href="@collection.License.Url" target="_blank" rel="noopener noreferrer">ver texto</a><text>)</text> }
+                }
+            </p>
+        }
+
+        @if (_error is not null)
+        {
+            <p class="banner error" role="alert">@_error</p>
+        }
+        else if (_searched && _icons.Count == 0 && !_searching)
+        {
+            <p class="muted" role="status">No encontramos iconos. Probá con otra palabra o con el nombre en inglés.</p>
+        }
+        else if (_icons.Count > 0)
+        {
+            <div class="icon-results">
+                <span role="status" class="help">@(_picking ? "Aplicando icono…" : $"{_icons.Count} resultados. Elegí uno para aplicarlo.")</span>
+                <button type="button" class="btn small" @onclick="() => EditQuery(string.Empty)">Cerrar resultados</button>
+            </div>
+            <div class="icon-grid" role="listbox" aria-label="Iconos encontrados" @onkeydown="OnGridKey">
+                @for (var i = 0; i < _icons.Count; i++)
+                {
+                    var index = i;
+                    var icon = _icons[i];
+                    var title = $"{icon.Name} ({CollectionName(icon.Prefix)})";
+                    <button type="button" role="option" class="icon-cell" aria-selected="@(index == _active ? "true" : "false")"
+                            tabindex="@(index == _active ? 0 : -1)" title="@title" aria-label="@title"
+                            disabled="@_picking" @key="@($"{icon.Prefix}:{icon.Name}:{_color}")" @ref="_cells[index]"
+                            @onfocus="() => _active = index" @onclick="() => Choose(icon)">
+                        <img src="@ApiClient.OnlinePreviewUrl(icon.Prefix, icon.Name, _color, animated: icon.Animated)" alt="" loading="lazy" decoding="async" />
+                        <span class="icon-cell-name">@(icon.Animated ? "▶ " : "")@icon.Name</span>
+                    </button>
+                }
+            </div>
+        }
+        @if (_searching)
+        {
+            <p role="status" class="loading">Buscando…</p>
+        }
+        @if (_pickError is not null)
+        {
+            <p class="banner error" role="alert">@_pickError</p>
+        }
+
+        @if (_settingsError is not null)
+        {
+            <p class="banner error" role="alert">@_settingsError</p>
+        }
+    }
+</section>
+
+@code {
+    private const int Columns = 4;
+    private string[] Suggestions => _animated ? ["Anillo", "Cargando", "Casa"] : ["Volumen", "Brillo", "Micrófono"];
+
+    private bool _loading = true;
+    private bool? _enabled;
+    private bool _busy;
+    private string? _settingsError;
+
+    private IReadOnlyList<OnlineCollection> _collections = [];
+    private string _query = "";
+    private CancellationTokenSource? _pending;
+    private string _color = ApiClient.OnlineDefaultColor;
+    private List<OnlineIconRef> _icons = [];
+    private bool _searched;
+    private bool _searching;
+    private string? _error;
+    private int _searchVersion;
+    private ElementReference[] _cells = [];
+    private int _active;
+    private int _focusRequest = -1;
+
+    private bool _picking;
+    private string? _pickError;
+
+    /// <summary>File name (with extension) and bytes of the icon the user picked.</summary>
+    [Parameter] public EventCallback<(string FileName, byte[] Data)> OnPicked { get; set; }
+
+    private OnlineCollection? ActiveCollection =>
+        _collections.FirstOrDefault(c => c.Prefix == _icons.ElementAtOrDefault(_active)?.Prefix);
+
+    private string CollectionName(string prefix) => _collections.FirstOrDefault(c => c.Prefix == prefix)?.Name ?? prefix;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var settings = await App.Api.GetOnlineIconSettingsAsync();
+        _enabled = settings.Value?.Enabled;
+        if (!settings.IsOk) _settingsError = settings.Message ?? "No se pudo comprobar el acceso a internet.";
+        _loading = false;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusRequest >= 0 && _focusRequest < _cells.Length)
+        {
+            var index = _focusRequest;
+            _focusRequest = -1;
+            await _cells[index].FocusAsync();
+        }
+    }
+
+    private async Task SetEnabled(bool enabled)
+    {
+        _busy = true;
+        _settingsError = null;
+        var result = await App.Api.SetOnlineIconsEnabledAsync(enabled);
+        _busy = false;
+        if (!result.IsOk)
+        {
+            _settingsError = result.Message ?? "No se pudo cambiar la preferencia.";
+            return;
+        }
+
+        _enabled = result.Value!.Enabled;
+        _error = null;
+        EditQuery("");
+    }
+
+    public void Dispose() => _pending?.Cancel();
+
+    private bool _animated;
+
+    private Task ToggleMotion(ChangeEventArgs args)
+    {
+        _animated = args.Value is true;
+        return _searched || _searching ? Search(_query) : Task.CompletedTask;
+    }
+
+    private void EditQuery(string value)
+    {
+        _pending?.Cancel();
+        _query = value;
+        _icons = [];
+        _searched = false;
+        _error = _pickError = null;
+        _focusRequest = -1;
+        _searchVersion++;
+        _searching = false;
+    }
+
+    private async Task Search(string value)
+    {
+        if (_enabled != true || _busy || _picking || string.IsNullOrWhiteSpace(value)) return;
+        EditQuery(value);
+        var version = _searchVersion;
+        _searching = true;
+
+        using var pending = new CancellationTokenSource();
+        _pending = pending;
+        try
+        {
+            string?[] prefixes = _animated ? ["svg-spinners", "line-md"] : [null];
+            var results = await Task.WhenAll(prefixes.Select(prefix =>
+                App.Api.SearchOnlineIconsAsync(IconQuery.Translate(value), prefix, ct: pending.Token)));
+            if (version != _searchVersion) return;
+            _searched = true;
+            if (results.All(r => !r.IsOk))
+            {
+                _error = results[0].Message ?? "No se pudo buscar.";
+                return;
+            }
+
+            _icons = results.Where(r => r.IsOk).SelectMany(r => r.Value!.Icons)
+                .Where(i => !_animated || i.Animated).ToList();
+            _active = 0;
+            if (_cells.Length < _icons.Count) Array.Resize(ref _cells, _icons.Count);
+            if (_icons.Count > 0 && _collections.Count == 0)
+            {
+                var metadata = await App.Api.GetOnlineCollectionsAsync(pending.Token);
+                if (metadata.IsOk) _collections = metadata.Value!.Collections;
+            }
+        }
+        catch (OperationCanceledException) when (pending.IsCancellationRequested)
+        {
+            // A new query or leaving this control supersedes this search.
+        }
+        finally
+        {
+            if (_pending == pending)
+            {
+                _pending = null;
+                _searching = false;
+            }
+        }
+    }
+
+    // Changing the colour redraws the thumbnails (their address changes); nothing else to do.
+    private void ColorChanged(string? color) => _color = (color ?? ApiClient.OnlineDefaultColor).ToLowerInvariant();
+
+    private void OnGridKey(KeyboardEventArgs e)
+    {
+        if (IconGridNavigation.Move(_active, e.Key, Columns, _icons.Count) is not { } target) return;
+        _active = target;
+        _focusRequest = target;
+    }
+
+    private async Task Choose(OnlineIconRef icon)
+    {
+        if (_picking) return;
+        _picking = true;
+        _pickError = null;
+        var color = _color;
+        var saved = await App.Api.SaveOnlineIconAsync(icon.Prefix, icon.Name, color);
+        if (!saved.IsOk)
+        {
+            _picking = false;
+            _pickError = saved.Message ?? "No se pudo guardar el icono.";
+            return;
+        }
+
+        var bytes = await App.Api.DownloadIconAsync(saved.Value!.PackId, saved.Value.Path);
+        _picking = false;
+        if (!bytes.IsOk)
+        {
+            _pickError = bytes.Message ?? "No se pudo traer el icono.";
+            return;
+        }
+
+        EditQuery("");
+        await OnPicked.InvokeAsync((ApiClient.OnlineIconFileName(icon.Name, color, icon.Animated), bytes.Value!));
+    }
+}

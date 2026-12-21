@@ -21,10 +21,30 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T07b | Importador de StreamDock: atajos y rejillas de otros equipos | Sonnet · medium | T07 | integrada |
 | T08 | `ReN4.Web`: editor Blazor | Sonnet · medium | T01, T06 | integrada |
 | T09 | App de macOS, inicio con sesión y documentación de uso | Sonnet · low | T05, T06, T08 | pendiente |
-| T10 | Verificar con el usuario: deslizamiento, suspensión, regreso a StreamDock, cambio de app activa, permisos de macOS e importación de StreamDock | Coordinador + usuario | T00 | pendiente |
+| T10 | Verificar con el usuario: deslizamiento, suspensión, regreso a StreamDock, cambio de app activa, permisos de macOS e importación de StreamDock | Coordinador + usuario | T00 | integrada |
 | T11 | Pendientes antes de verificar: aprobar vía API, JSON legible, eventos sin equipo, registros, importar desde la CLI y captura en tests | ren4-dev (Sonnet · medium) | T05–T08 | integrada |
+| T12 | Errores de la prueba con el equipo: motivo en el registro, registro del motor, cierre con SIGHUP, permisos en `doctor`, `import --dry-run` y lista de perfiles sin equipo | ren4-dev (Sonnet · medium) | T11 | integrada |
+| T23 | Importador de StreamDock 2: solo perfiles del N4E, rejilla real, imágenes de StreamDock (`.mbg` y de fábrica), acciones del sistema y elegir qué importar | ren4-dev (Sonnet · **high**) | T07b | integrada |
+| T24 | Packs de iconos: importar los `.sdIconPack` y elegir iconos desde el editor | ren4-dev (Sonnet · medium) | T08 | integrada |
+| T26 | Iconos desde una fuente pública (Iconify): buscar, elegir y guardar como pack local | ren4-dev (Sonnet · medium) | T24 | integrada |
+| T13 | Aprobar al guardar desde el editor | ren4-dev (Sonnet · medium) | T11 | integrada |
+| T14 | Perillas y franja comunes a todas las páginas | ren4-dev (Sonnet · medium) | T05, T08 | integrada |
+| T25 | Configurar en lenguaje natural: diseño en [docs/configurar-con-ia.md](docs/configurar-con-ia.md), fases T25a–d | Coordinador (Opus) | — | diseño acordado |
+| T25a | Configurar con IA desde cualquier chat: catálogo, guía, «Pegar JSON» y CLI | ren4-dev (Sonnet · medium) | T13, T14 | integrada |
+| T15+T16 | Indicador de macOS para el volumen y brillo de la pantalla del Mac | ren4-dev (Sonnet · medium) | T05 | integrada |
+| T17 | Abrir, enfocar o alternar la visibilidad de una app | Codex | T05 | integrada |
+| T20 | [Revisión del editor](docs/revision-editor.md) y correcciones de foco, historial y avisos | Codex | T17 | integrada |
+| T18 | GIF en teclas y zonas, reparto de cuadros y reposo | Codex | T03, T05, T14 | integrada, falta prueba física |
+| T27a | [Teclas y perillas que cambian al tocar](docs/editor.md#cambiar-al-tocar) | Codex | T14, T18 | integrada, falta prueba física |
+| T27b | [Estados según el sistema](docs/editor.md#según-el-sistema) | Codex | T27a | integrada, falta prueba física |
+| T27c | [Estados importados desde StreamDock](docs/formato-streamdock.md#estados-de-teclas-y-perillas) | Codex | T27b, T23 | integrada, pendiente contrastar variantes reales |
+| T28a | [Buscar GIF locales y adaptarlos al panel](docs/editor.md#gif-en-teclas-y-zonas) | Codex | T18, T26 | integrada, pendiente probar en el N4E |
+| T28b | [Iconos animados de Iconify](docs/editor.md) | Codex | T26, T28a | integrada, pendiente probar en el N4E |
+| T30 | Biblioteca de plantillas en el editor | — | T07, T31 | pendiente |
+| T31 | [Escritorio, ventanas y micrófono](docs/escritorio.md) | Codex | T14, T17, T27b | integrada, pendiente prueba en el N4E |
+| T32a | [Proteger el borrador durante el guardado](docs/revision-n4e/plan.md) | ren4-dev · high | T08, T13 | integrada |
 
-Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 → T09**.
+Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
 ## Registro
 
@@ -63,8 +83,86 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
   - `ren4 import --dry-run` crea `ren4.db` y las carpetas del usuario si no existen;
   - el registro del motor (`EngineRuntime` → `Console.Out`) todavía no va al archivo;
   - con `--offline`, `StatusChangedEvent` no se emite cuando cambia la lista de perfiles. |
+| 2026-12-07 | Repositorio en GitHub: `AlvarezElias/reN4E`, con `main` y `develop` (SHA-1). README con cómo ejecutar `ren4`, primeros pasos e instalación pendiente (`639abdd`, `02b2194`). |
+| 2026-12-07 | **T10, primera vuelta con el usuario** (perfil "verificacion", `ren4 run` desde Terminal.app). Detalle en la sección T10. Corregido en `develop` a partir de lo que encontró:
+  - botón "Activar en el equipo" arriba en el editor (`7ab572f`);
+  - el permiso se llama "Device Control and Data Access" en macOS 27, y hay que reiniciar `ren4` después de darlo (`5bc4100`);
+  - perfil siguiente y anterior, toque de zona igual a presionar la perilla y nivel de volumen o brillo en la franja (`f1d0eed`); el importador de StreamDock usa perfil siguiente para los `profile.rotate` sin `ProfileUUID`;
+  - documentación (`c02a217`).
+  - Errores encontrados que pasan a T12: `ren4 doctor` no revisa permisos, el registro no dice por qué falló una acción, y al cerrar la pestaña de Terminal `ren4` muere sin cerrar bien (no maneja SIGHUP). |
+| 2026-12-13 | Estado de `develop` (`c02a217`): 1 430 tests, 1 420 pasan y 10 manuales omitidos. T12 especificada para correr en paralelo con lo que falta de T10. |
+| 2026-12-13 | Coordinador: los dos tests de "Probar acción" en `CommandTests` fallaban de vez en cuando porque leían el evento antes de que el motor lo emitiera (`2f506c8`). |
+| 2026-12-13 | T12 integrada en `develop` (`ce6e857`): 1 460 tests, 1 450 pasan y 10 manuales omitidos. La revisión con Opus encontró un bloqueante: el motivo de una URL que no se pudo abrir repetía la salida de `open`, que puede traer la URL con su token, y ahora llegaba al registro. Se corrigió junto con 5 menores del cierre y del simulacro. El coordinador corrigió además una carrera: el runtime sin equipo cerraba sin esperar la recarga en curso (`17a2150`), y con eso un test de `OfflineWatchTests` fallaba 3 de cada 12 corridas. Pendientes:
+  - `RunFile.IsProcessAlive` solo mira si el PID existe: si otro proceso lo reutiliza tras un cierre brusco, `ren4 run` no arranca;
+  - con una base ya existente, `import --dry-run` la abre y puede migrarla;
+  - para T10: cerrar la pestaña de Terminal con `ren4` en marcha y `ren4 doctor` con los permisos. |
+| 2026-12-13 | T10, segunda vuelta con el usuario (detalle en la sección T10). El usuario pidió un plan de mejoras: T13 a T20 en "Próximas". |
+| 2026-12-14 | **T10: el usuario importó su carpeta real de StreamDock desde el editor.** Se importaron 62 perfiles con decenas de avisos cada uno. El coordinador analizó la carpeta (solo lectura) y encontró:
+  - solo 3 de 63 perfiles son del N4E: `DeviceUUID` es el **tipo de equipo** (`MBox-N4E`, `K1ProUS`, `XL`…), y el resto son perfiles de fábrica que StreamDock crea para 15 modelos;
+  - en el N4E la rejilla es 5×3: la fila `y=0` son las perillas y las filas 1 y 2, las teclas. El importador lo tomaba como un equipo de 15 teclas y lo repartía en 2 páginas;
+  - los `.mbg` son GIF disfrazados y se pueden decodificar (80 de 80);
+  - las imágenes `Images/siri/action` y similares son de los complementos que trae StreamDock.app;
+  - `system.openApps` guarda el catálogo entero de apps instaladas y el índice de la elegida: el importador armaba una secuencia que **abría unas 100 apps** con una sola tecla;
+  - un atajo en una perilla usa sus 3 casillas como girar a la izquierda, girar a la derecha y presionar.
+  Todo esto está en [docs/formato-streamdock.md](docs/formato-streamdock.md). El usuario pidió llegar a la paridad con StreamDock en teclas, perillas y packs de iconos (sin integraciones como OBS por ahora). Se especifican T23 y T24, en paralelo: solo comparten archivos de DTO y del cliente de la API, con cambios que se suman. |
+| 2026-12-14 | T24 integrada en `develop`: 1 492 tests, 1 482 pasan y 10 manuales omitidos. La revisión con Opus encontró un bloqueante: un FIFO dentro del pack colgaba la importación para siempre y, con el semáforo tomado, también las siguientes. Se corrigió junto con 7 menores: copia con un solo handle, id con `..`, licencia servida como imagen, borrado concurrente, restos `.tmp` y `.old`, informe en el selector y columnas de la rejilla. El coordinador corrigió además una carrera del WebSocket de eventos: cancelar un envío en curso abortaba el socket, y el test fallaba 1 de cada 3 veces. Pendientes:
+  - releer `icons.json` en cada búsqueda y `no-store` en las miniaturas (rendimiento);
+  - el editor no tiene botón para quitar un pack;
+  - `OfflineWatchTests.Lo_que_guarda_el_propio_editor_no_se_anuncia_dos_veces` falló 1 de 10 veces con la máquina cargada: espera fija de 1 s;
+  - para T10: importar los packs reales y elegir un icono. |
+| 2026-12-14 | T23 integrada en `develop` (`2aaecc2`): 1 717 tests, 1 707 pasan y 10 manuales omitidos. La revisión con Opus encontró dos bloqueantes: un FIFO o un archivo vacío colgaban la importación, y un enlace en `Images`, `profiles` o `manifest.json` dejaba importar cualquier archivo del usuario. Se corrigieron junto con los menores.
+  - **Prueba del coordinador** con una copia de la carpeta real, también corregida en la misma vuelta:
+    - `profile.rotate` con `ProfileUUID` vacío;
+    - se preseleccionan los equipos conectados según `StreamDockConfig.plist`, no toda la familia N4;
+    - títulos en español desde el `es.json` de cada complemento;
+    - rutas de imágenes de otra copia de la carpeta.
+  - **Resultado:** "Elaias" queda completo, con 10 teclas e iconos y 4 perillas (volumen con silencio, brillo de la pantalla pendiente de T16, brillo del N4E y páginas). OBS trae sus 3 páginas, con las teclas de OBS como no soportadas. Por defecto se importan 7 perfiles: los 3 del N4E y 4 de un M18 y un 293S que el plist registra como conectados.
+  - **Pendientes:**
+    - confirmar a la vista el orden de las filas (`N4KeyRowsSwapped`);
+    - con `replace` pueden quedar assets huérfanos, y un fallo justo a mitad de un perfil puede mezclar assets;
+    - la ventana sin bloqueo entre el respaldo y la escritura;
+    - `ConcurrencyTests` del motor falla a veces con toda la solución en paralelo y pasa 5 de 5 solo: tiempos ajustados bajo carga. |
+| 2026-12-16 | T10 cerrada con el usuario. La importación real de StreamDock funciona: las teclas que trajo andan. Las dos que no andan son esperables: la perilla 2 es el brillo de la pantalla del Mac (T16), y el registro lo explica ("no se reconoce en esta versión"); la perilla 4 cambia de página en un perfil de una sola página. "Activar en el equipo" funciona. Tocar una zona sin acción propia hace lo de presionar su perilla: en volumen muestra el nivel y silencia. Queda para el final del plan: dormir y despertar el Mac. El usuario no tiene packs de iconos, y pide buscarlos y descargarlos desde una fuente pública (T26). Además fija un objetivo: configurar el equipo en lenguaje natural, sin aprender la herramienta (T25). |
+| 2026-12-16 | Lanzadas T26, T13 y T14 en paralelo (ren4-dev con Sonnet · medium), cada una en su worktree. El usuario sube la prioridad de T26. El coordinador diseña T25 en [docs/configurar-con-ia.md](docs/configurar-con-ia.md). |
+| 2026-12-16 | T13 integrada en `develop` (`9a6c48c`): 1 743 tests, 1 733 pasan y 10 manuales omitidos. La revisión con Opus pidió dos rondas. Primera: «reemplazar tras un conflicto» aprobaba una pendiente editada a mano, y borrar-guardar-deshacer-guardar (o copiar y pegar en dos guardados) aprobaba una importada; se corrigió comparando también con el historial. Segunda: si el archivo lo había escrito el importador, deshacer daba los mismos bytes y la entrada vieja del historial se saltaba por revisión; lo corrigió el coordinador saltando solo la entrada nueva por id, y el editor vacía el portapapeles al recargar. El registro ya no guarda comandos ni URL. Límites documentados en `docs/api-local.md`: historial de 50 versiones, importar y editar a mano no agregan entradas, y editar una secuencia pendiente la aprueba entera. |
+| 2026-12-16 | T26 integrada en `develop` (`62b483d`): 1 863 tests, 1 853 pasan y 10 manuales omitidos. Ningún test sale a la red. La revisión con Opus encontró tres bloqueantes: un corte de conexión a mitad de la lectura daba 500, un SVG con miles de `<g>` anidados costaba segundos de CPU por icono en cada búsqueda, y guardar podía escribir dentro de un pack importado con el id `iconify-<prefijo>`. Se corrigieron junto con los textos de la licencia (sin saltos de línea ni caracteres de formato), los errores de disco sin la ruta del usuario y un plazo total de 20 s por búsqueda. Pendientes:
+  - `left`/`top` del icono y `rotate`/`hFlip`/`vFlip` propios se ignoran (aspecto, no seguridad); atributos desconocidos como `display="none"` se ignoran;
+  - el handler de red de producción no se libera al cerrar el host;
+  - para el usuario: probar la pestaña "En internet" del selector de iconos (aspecto, teclado y miniaturas) con conexión real. |
+| 2026-12-16 | T14 integrada en `develop` (`8a16541`): 1 942 tests, 1 932 pasan y 10 manuales omitidos, con T13 y T26 ya fusionadas. La revisión con Opus la aprobó sin bloqueantes. Antes de fusionar se corrigió que "Usar en todas las páginas" pisaba sin aviso una perilla común existente: ahora hay "Usar la común" y "Reemplazar la común con esta", con confirmación. El coordinador sumó un test de T13 con T14: una perilla común escrita en el editor se aprueba al guardar, y una importada no. Pendientes:
+  - `ActionTests.Sequence_runs_steps_in_order_and_waits_for_delays_on_the_clock` falla a veces con la máquina cargada (carrera entre el reloj falso y el temporizador de la espera); viene de antes de T14;
+  - detalles del editor: `IssueIndex` muestra rutas crudas como `/knobs/7`; "Ver en la réplica" de una común redefinida muestra la de la página;
+  - el importador solo sube controles que están en todas las páginas: el perfil de prueba con la página 2 sin perillas se arregla en el editor con "Usar en todas las páginas";
+  - para el usuario: ver en el editor los botones de controles comunes y la marca "común", y probar en el equipo una perilla común y el cambio de página que da la vuelta. |
+| 2026-12-16 | Lanzadas T25a y T15+T16 en paralelo (ren4-dev con Sonnet · medium). T15 y T16 van juntas porque comparten las teclas de sistema de `MediaKeys`. |
+| 2026-12-16 | T15+T16 integradas (`028a8bf`, `4d439c2`, `d3b5222`). Se rechaza el paso de brillo cero y se evita invertir el silencio si el estado es desconocido. Pendiente en el Mac y el N4E reales — probar indicador de volumen y silencio, brillo y nivel en la zona, y reimportar la perilla de brillo de StreamDock. |
+| 2026-12-16 | T25a integrada. Catálogo de 22 acciones, [guía](docs/guia-para-ia.md), editor, API y CLI. Compilación sin advertencias. De 2 048 pruebas, 2 036 pasan y 12 manuales se omiten. En Chrome con datos temporales y `--offline` se verificaron el diálogo, los errores, la réplica, el guardado y el reemplazo con respaldo. Se simuló el portapapeles. Siguen T17, T20 y T18. |
+| 2026-12-16 | T17 integrada. `app.open` admite `toggle: true`. StreamDock mantiene el enfoque normal. Se verificó el guardado en Chrome y se probaron las decisiones de foco con dobles. Pendiente en el Mac real — pulsar tres veces para abrir, ocultar y volver a mostrar la misma app. |
+| 2026-12-16 | T20 revisada en Chrome con datos temporales. Compilación sin advertencias. De 2 058 pruebas, 2 046 pasan y 12 manuales se omiten. T20a–e quedan priorizadas en el informe. La siguiente tarea del plan original es T18. |
+| 2026-12-17 | Selector de apps instaladas de T25c integrado para teclas y activación automática, con consentimiento por usuario y revocación. T20d y T26 avanzan con «Buscar iconos», búsqueda general y términos frecuentes en español. Compilación sin advertencias, 2 057 pruebas pasan y 12 manuales omitidas. Chrome con apps ficticias e Iconify simulado. Pendiente verificar los resultados reales en el Mac del usuario. |
+| 2026-12-17 | T18 integrada. Compilación sin advertencias, 2 061 pruebas pasan y 12 manuales se omiten. CoreGraphics detectó la pantalla encendida. En el simulador Debug, diez teclas y cuatro zonas con el mismo GIF de dos cuadros de 100 ms cada uno dieron 360 actualizaciones en seis segundos y 2,72 % de CPU de un núcleo. En otros seis segundos con reposo simulado hubo cero actualizaciones y 0,09 %. Medición puntual sin USB, tras calentar el motor. Falta la [prueba física](docs/editor.md#gif-en-teclas-y-zonas). |
+| 2026-12-17 | T27a integrada. Compilación sin advertencias. Pasan 2 075 pruebas y se omiten 12 manuales. En Chrome offline se verificaron la réplica, las perillas comunes, edición y recarga, y que un atajo importado en el segundo estado siga pendiente al moverlo y guardar. Pendiente confirmar en el N4E la pulsación, la zona y los GIF. |
+| 2026-12-17 | T27b integrada. Silencio, app al frente, app abierta y reproducción en Música o Spotify. Compilación sin advertencias, 2 091 pruebas pasan y 12 manuales omitidas. Chrome con lista simulada y perfiles temporales. Pendiente probar con el N4E, las apps reales y los permisos de Automatización de cada reproductor. |
+| 2026-12-17 | T27c integrada para formatos reconocibles. Compilación sin advertencias. Pasan 2 106 pruebas y se omiten 12 manuales. En Chrome offline se verificaron un perfil ficticio con dos atajos pendientes y el [ejemplo de estados](examples/profiles/estados/profile.json) desde Pegar JSON. Queda contrastar las variantes con exportaciones reales y probar el N4E. |
+| 2026-12-18 | T28a integrada. Compilación sin advertencias. Pasan 2 113 pruebas y se omiten 12 manuales. En Chrome sin conexión se verificó la búsqueda sin tildes, la copia de un GIF de un pack temporal, su reutilización en una zona y el guardado del perfil. |
+| 2026-12-18 | GIPHY en línea y T28b integradas. Compilación sin advertencias. Pasan 2 123 pruebas y se omiten 12 manuales. Chrome guardó una referencia de GIPHY con respuestas simuladas y WebP animados de Iconify real para «anillo» y «casa». Pendiente probar la clave en el Llavero y la reproducción en el N4E. |
+| 2026-12-18 | GIPHY con clave beta en usuario temporal. Alta y borrado de la clave en el Llavero, 24 resultados y vista previa real en Chrome. Queda probar la reproducción en el panel. |
+| 2026-12-18 | T31 integrada. Importación del paquete y tres páginas verificadas en Chrome. Pasan 2 133 pruebas y se omiten 12 manuales. El micrófono predeterminado admite silencio según la consulta de capacidades. No se modificó el audio. |
+| 2026-12-17 | [Evaluación de un segundo editor en SwiftUI](docs/editor-swiftui.md). Propuesta sin iniciar, con host C# compartido. |
+| 2026-12-20 | T32a en curso. Primera etapa de la revisión del editor N4E. |
+| 2026-12-20 | T32a integrada en `ec254fc`. Pasaron 2.139 pruebas y se omitieron 12 manuales. Sigue la confirmación de perfil y página en el N4E. |
 
 ---
+
+## T32a · Proteger el borrador durante el guardado
+
+**Alcance** en `src/ReN4.Web/Editing/{ProfileSession,EditorState}.cs` y `tests/ReN4.Web.Tests/SessionAndLiveTests.cs`. Ver el [P0](docs/revision-n4e/README.md).
+
+1. Capturar la versión enviada antes de esperar la respuesta y separar las ediciones posteriores en el historial.
+2. Asociar la revisión confirmada a esa versión y conservar el borrador visible.
+3. Simular respuestas demoradas de éxito, error y conflicto sin depender de tiempos reales.
+
+**Aceptación** al enviar A y seguir escribiendo B en el mismo campo, confirmar A deja B pendiente. Deshacer vuelve a A limpia y rehacer recupera B pendiente. Error y conflicto conservan la versión guardada anterior y el borrador.
 
 ## T01 · `ReN4.Core`: modelo de perfiles, JSON y validación
 
@@ -422,6 +520,401 @@ Las APIs que consume están documentadas en [docs/api-local.md](docs/api-local.m
 
 ---
 
+## T10 · Verificar con el usuario
+
+La hace el coordinador junto al usuario, con el N4E y `ren4 run` desde Terminal.app (no desde el panel de Claude: macOS da el permiso a la app que arranca `ren4`). Datos en `~/Library/Application Support/reN4`; copia de los perfiles de prueba en `backups/perfiles-prueba-2026-12-07`.
+
+**Verificado el 2026-12-07:**
+
+- Teclas: Play/Pausa, Silencio, comando en Terminal, URL con toque corto y largo, Spotlight (atajo) y Escribir (texto con tildes).
+- Perilla de volumen al girar.
+- Deslizar en la franja cambia de página.
+- Aprobar acciones sensibles desde el editor.
+- Permisos de macOS: "Device Control and Data Access" para Terminal y Automatización de Terminal.
+
+**Verificado el 2026-12-13:**
+
+- Escribir funciona una vez aprobada. Antes avisaba que faltaba el permiso: era la aprobación de reN4, no macOS (ver T13).
+- Desconectar y reconectar el cable con `ren4` en marcha.
+- Regreso a StreamDock y vuelta: StreamDock funciona con su configuración, y al volver `ren4` arranca y abre el editor.
+- Nivel de volumen en la franja al girar la perilla.
+- Perfil siguiente y anterior con la perilla 4, al girar y al presionar.
+- Encontrado:
+  - la perilla de páginas lleva a la página 2 pero no vuelve, porque la página 2 del perfil de prueba no tiene perillas: los controles son por página (T14);
+  - macOS no muestra su indicador de volumen (T15).
+
+**Verificado después de T12 (2026-12-13):**
+
+- Cerrar la pestaña de Terminal con `ren4` en marcha: el equipo queda en negro, `run/` queda vacío y el registro dice "ren4 se está cerrando".
+- `ren4 doctor` muestra todo en orden, con Accesibilidad y Automatización de Terminal concedidas y las cuatro herramientas presentes.
+- Cambio de app activa: según el registro, el perfil "textedit" se activa al pasar a TextEdit y "verificacion" vuelve al salir.
+- La tecla de TextEdit trae al frente la ventana que ya estaba abierta, sin abrir otra instancia. Es la mitad de T17.
+
+**Verificado el 2026-12-16 (después de T23 y T24):**
+
+- Importar la configuración real de StreamDock desde el editor: las teclas importadas funcionan (captura, apps, multimedia y silencio) y las perillas de volumen y de brillo del N4E también.
+- El motivo de una acción que no se ejecuta llega a `logs/ren4.log`: la perilla 2 importada es `com.hotspot.streamdock.touchbar.screen.brightness` ("no se reconoce en esta versión", T16), y una tecla sin aprobar dice cómo aprobarla (T13).
+- Tocar una zona sin acción propia hace lo de presionar la perilla de abajo: en la de volumen muestra el nivel y silencia; en la del brillo del N4E no pasa nada porque esa perilla no tiene acción al presionar.
+- El botón "Activar en el equipo" funciona.
+- La perilla 4 importada cambia de página, pero el perfil tiene una sola página: no es un error. Lo cubre la opción de dar la vuelta de T14.
+
+**Queda para el final del plan:**
+
+- Suspensión: dormir el Mac y despertarlo; el equipo vuelve a dibujar y responde.
+- Confirmar el orden de las filas (`N4KeyRowsSwapped`) con un perfil que use las dos filas de forma reconocible.
+- Packs de iconos reales: el usuario no tiene. Se prueba con T26.
+
+---
+
+## T12 · Errores de la prueba con el equipo
+
+**Alcance:** `src/ReN4.Host/` (`Program.cs`, `Cli/`, `Logging/`, `Runtime/`), `tests/ReN4.Host.Tests/`, `docs/api-local.md` y la nota sobre `doctor` de `README.md`. Toca `src/ReN4.Engine/` o `src/ReN4.Platform.MacOS/` solo si no hay otra forma, y explícalo en el informe. Lee primero el Registro de T11 y del 2026-12-07.
+
+1. **Motivo en el registro.** `RuntimeEventLog` incluye `ActionRunEvent.Message` en las líneas de acción fallida, sin respuesta a tiempo y bloqueada. Ese mensaje ya excluye salida de comandos y texto escrito; si encuentras un camino en que no lo haga, corrígelo o descártalo y anótalo. Test: una acción fallida con mensaje deja el mensaje en el registro.
+2. **Registro del motor al archivo.** Hoy `Program.cs` pasa `Console.Out` a `EngineRuntime.Create`, así que los mensajes del motor no llegan a `logs/ren4.log`. Que vayan al mismo registro que el resto del host (y a la consola, como hoy), con las mismas reglas de qué nunca se registra. Test con un registro en carpeta temporal.
+3. **Cierre limpio al cerrar la terminal.** `Program.cs` maneja Ctrl+C y SIGTERM, pero no SIGHUP, que es lo que llega al cerrar la pestaña.
+   - SIGHUP (y SIGQUIT) cierran igual que SIGTERM: devolver el equipo, borrar `run/host.json` y registrar el cierre.
+   - Escribir en la consola cuando la terminal ya no existe no debe romper el cierre.
+   - Al arrancar, un `host.json` de un proceso que ya no existe se reemplaza sin error (comprueba si ya pasa).
+   - Prueba lo que se pueda sin enviar señales al proceso de los tests; la prueba real queda para T10.
+4. **Permisos en `ren4 doctor`.** `PermissionsReport` (`ReN4.Platform.MacOS`) ya existe pero `doctor` no lo usa.
+   - Agrégalo a `IDoctorEnvironment` para que los tests lo reemplacen, y muestra cada permiso y cada herramienta: `OK` si está, `AVISO` con el texto de cómo darlo si no.
+   - Nunca pide el permiso ni abre avisos de macOS: solo lee el estado.
+   - Aclara en la salida que el permiso es de la app desde la que se ejecuta `ren4` (por ejemplo Terminal).
+   - Actualiza la línea de `README.md` que dice que `doctor` no revisa permisos, y la tabla de comandos.
+5. **`ren4 import --dry-run` no crea nada.** Hoy crea `ren4.db` y las carpetas del usuario si no existen. Con `--dry-run` no se escribe nada en `REN4_HOME`; si la carpeta de perfiles no existe, se toma como vacía. Test: después del simulacro, la carpeta temporal sigue vacía.
+6. **Lista de perfiles sin equipo.** Con `--offline`, agregar o borrar una carpeta de perfil emite `StatusChangedEvent` con la lista nueva, para que el editor la actualice sin recargar. Test con tiempo límite.
+
+**Aceptación:**
+
+- Build sin warnings y todos los tests en verde; al menos 12 tests nuevos.
+- Ningún test escribe fuera de carpetas temporales, abre el N4E, consulta permisos reales ni envía señales.
+- `docs/api-local.md` y `README.md` actualizados (`doctor`, registro y cierre).
+
+---
+
+## T23 · Importador de StreamDock 2 · *high*
+
+**Alcance:** `src/ReN4.Interchange/StreamDock/`, `tests/ReN4.Interchange.Tests/`, la importación de StreamDock en `src/ReN4.Host/` (`Api/InterchangeEndpoints.cs`, `Api/Dtos.cs`, el contexto JSON, `Cli/`), sus tests en `tests/ReN4.Host.Tests/`, en `src/ReN4.Web/` el diálogo y el informe de importación (`ImportDialog.razor`, `ImportReportView.razor`, el cliente y los modelos de la API) con sus tests, y `docs/api-local.md`.
+
+Lee primero [docs/formato-streamdock.md](docs/formato-streamdock.md) completo: la sección **"Hallazgos del 2026-12-14"** manda sobre lo anterior. Todo lo que sea una suposición sobre StreamDock sigue en `StreamDockMapping.cs`.
+
+1. **Solo los perfiles del N4E, salvo que se pidan otros.**
+   - `DeviceUUID` del manifiesto raíz es el tipo de equipo. Se compara sin espacios al principio ni al final y sin distinguir mayúsculas. Familia N4: `MBox-N4E`, `MBox-N4`, `N4ProE` y `N4Pro`. El número de serie (`DeviceSerialNumber`) sigue sin importarse ni mostrarse.
+   - Nuevo `StreamDockImporter.AnalyzeAsync(path, options)`, que **no escribe nada** y devuelve los candidatos. Para cada uno: id de origen, nombre, tipo de equipo, si es de la familia N4, cantidad de páginas, teclas y perillas con acción, apps que lo activan y si es el perfil que StreamDock tiene asignado al N4E.
+   - El perfil asignado sale de `config/StreamDockConfig.plist`, junto a la carpeta `profiles` (texto tipo INI, ver el documento). Si no está o no se entiende, no es un error.
+   - `ImportAsync` recibe la lista de ids de origen a importar. Sin lista, importa solo la familia N4.
+   - Los omitidos se informan en **un solo mensaje** agrupado por equipo, por ejemplo: "Se omitieron 60 perfiles de otros equipos (K1 Pro: 7, XL: 5, …)". No van en el detalle por acción.
+   - El reparto en páginas (`Reflow`) se aplica solo a perfiles de otros equipos.
+2. **Rejilla de la familia N4** (verificada en la copia real):
+   - `x` es la columna, de 0 a 4;
+   - `y=0` con `x` de 0 a 3 es la perilla `x+1`, sin importar `Controller`;
+   - `y=1` es la fila 1 de teclas e `y=2` la fila 2. Ponlo en una constante: falta confirmar a la vista cuál fila es la de arriba (T10);
+   - `4,0` no existe en el panel: se informa;
+   - `-1,-1` y `touchbar` (N4 Pro) siguen como hoy;
+   - la imagen de una perilla es la de su zona de la franja: va a `KnobSpec.Icon`, que el motor ya dibuja en la zona;
+   - un perfil de la familia N4 nunca dispara el aviso de reparto.
+3. **Páginas:**
+   - `Pages.Pages` incluye a la propia página raíz. No es una página faltante: hoy da el aviso falso "La página 1 de la lista no se encontró".
+   - Las subcarpetas de `profiles/` que no están en la lista son restos: se omiten con un solo mensaje informativo con su cantidad, sin crear páginas "Carpeta N".
+   - El orden de las páginas es el de la lista.
+4. **Imágenes:**
+   - **`.mbg`:** se decodifica a `.gif` con el algoritmo del documento. Comprueba que el resultado sea un GIF completo (cabecera, bloques y final); si no, se avisa y la tecla queda sin icono.
+   - **Imágenes de complementos.** Rutas como `Images/siri/action`, `Images/actions/record/off` o `static/img/default.jpg` son relativas a la carpeta del complemento de esa acción. Son las de StreamDock.app y las de `plugins/` en la carpeta de datos.
+     - Busca primero en `Images/` de la página y de la raíz, como hoy. Después, en el complemento cuyo `manifest.json` declara ese `UUID` en `Actions[]`.
+     - Prueba el nombre tal cual y luego con `.png`, `.jpg`, `.jpeg` y `.gif`, sin distinguir mayúsculas.
+   - **Sin imagen en el estado:** usa la imagen por defecto de la acción en el manifiesto del complemento (`States[State].Image`, o `States[0]`). Si tampoco hay, y la tecla no tiene título, usa como título el `Name` de la acción.
+   - **Rutas absolutas** (las de `openApps`, por ejemplo): solo si quedan dentro de la carpeta de datos de StreamDock. Si no, se avisa.
+   - **Seguridad:**
+     - toda ruta se normaliza (`Path.GetFullPath`) y debe quedar dentro de su carpeta base;
+     - se rechazan enlaces simbólicos y archivos de más de 32 MB;
+     - SVG no: se avisa.
+   - **Nuevas opciones:**
+     - `AppResourcesPath`, por defecto `/Applications/StreamDock.app/Contents/Resources`;
+     - `DataPath`, por defecto la carpeta que contiene a `profiles`.
+     Los tests usan carpetas falsas temporales: ningún test lee `/Applications` ni `HotSpot`.
+5. **Acciones** (tabla completa en el documento):
+   - **`system.openApps`:** abre **una** app, `applications[appId]` (índice desde 0), con `app.open`. Su icono es la imagen del estado o, si no hay, `applications[appId].image`. Un índice fuera de rango queda como no soportado. Test de regresión: un catálogo de 50 apps produce un solo `app.open`.
+   - **`system.hotkey` en una perilla:** casilla 0 = `onRotateLeft`, 1 = `onRotateRight`, 2 = `onPress`. En una tecla se usa la casilla 0; si hay otras usadas, se avisa (ya no se arma una secuencia).
+   - **Perillas:**
+     - `touchbar.volume` y `system.volume`: giro ±2, y presionar alterna el silencio;
+     - `device.brightness`: giro ±10 del brillo del N4E;
+     - `page.change`: página anterior y siguiente;
+     - `profile.rotate`: perfil anterior y siguiente;
+     - `touchbar.screen.brightness`: sin equivalente hasta T16. Se conserva como desconocida, con su icono, y el mensaje lo dice.
+   - **Acciones del sistema de macOS:**
+     - `touchbar.dispatchcenter` abre Mission Control;
+     - `touchbar.launchpad` abre Apps (macOS 26 o posterior) o Launchpad, según cuál exista (comprobación inyectable para los tests);
+     - `touchbar.siri` abre Siri;
+     - `touchbar.desktopsaver` abre `ScreenSaverEngine`;
+     - `touchbar.screenshot` es `hotkey` `cmd+shift+5`, con aviso;
+     - `touchbar.sleep` y `quickcontrol.sleep` son `applescript` (`tell application "System Events" to sleep`), sensible;
+     - `hotkey.quickcontrol.mute`, `volumeup` y `volumedown` son audio;
+     - `quicktool.calculator`, `mail` y `music` abren su app;
+     - `hotkey.browser.back`, `forward` y `refresh` son `cmd+[`, `cmd+]` y `cmd+r`;
+     - `page.previous` y `page.next` son lo mismo en reN4.
+   - **`system.open` sin ruta:** la tecla se importa con su icono y título, sin acción, como `Ignored` ("sin configurar").
+   - **Integraciones** (`obsstudio.*` y complementos): como hoy, desconocidas, pero ahora con su icono del complemento y el `Name` como título. El mensaje agrupa por integración ("Integración no soportada: OBS").
+6. **Reimportar sin duplicar.** Opción `replace` en la API y en la CLI: si ya existe un perfil con el id que tocaría, se reemplaza.
+   - Antes, el host guarda un `.ren4` de los perfiles que va a reemplazar en `backups/importacion-<fecha y hora>.ren4`, con permisos `0600`.
+   - Si la conversión de un perfil falla, ese perfil existente no se toca.
+   - El informe lista los reemplazados y la ruta del respaldo. Sin `replace` se comporta como hoy (`-2`, `-3`, …).
+7. **API y CLI:**
+   - `POST /api/import/streamdock/analyze` con `{ path }` devuelve los candidatos y los mensajes del análisis.
+   - `POST /api/import/streamdock` acepta además `profiles: [idsDeOrigen]` y `replace`.
+   - CLI: `ren4 import streamdock <carpeta> [--dry-run] [--all] [--replace]`.
+     - Por defecto importa la familia N4; `--all` importa todo.
+     - `--dry-run` muestra los candidatos con su equipo y cuáles se importarían.
+   - Actualiza `docs/api-local.md`.
+8. **Editor: importar en dos pasos.**
+   - La ruta viene prellenada con `~/Library/Application Support/HotSpot/StreamDock/profiles`.
+   - "Analizar" muestra los candidatos. Arriba van los de **"Para tu N4E"**, marcados, con una insignia en el asignado en StreamDock. Debajo, **"Otros equipos (perfiles de fábrica)"**, plegado y sin marcar, agrupado por equipo.
+   - Cada candidato muestra nombre, páginas, teclas, perillas y apps.
+   - La casilla "Reemplazar los perfiles con el mismo nombre (se guarda un respaldo)" está desmarcada por defecto. Después, "Importar N perfiles".
+   - **El informe se agrupa:**
+     - arriba, un resumen por perfil con convertidas, con aviso y no soportadas;
+     - los mensajes repetidos se agrupan por código con su cantidad (por ejemplo, "Imagen no encontrada ×12");
+     - el detalle va plegado.
+     Nada de decenas de líneas iguales como hoy.
+
+**Aceptación:**
+
+- Build sin warnings y todos los tests en verde; al menos 30 tests nuevos.
+- Con una fixture inventada de N4E (perillas en `y=0`, 10 teclas en `y=1` e `y=2`, una página extra listada y dos carpetas sueltas), el resultado tiene:
+  - 4 perillas con su icono;
+  - 10 teclas en una sola página más la página extra;
+  - ningún aviso de reparto ni de página faltante.
+- Un `.mbg` armado en el test con el algoritmo inverso se decodifica igual al GIF original.
+- Imagen de complemento sin extensión, imagen por defecto del manifiesto y ruta que escapa de la carpeta (rechazada), resueltas desde una carpeta de app falsa.
+- Perfiles de otros equipos omitidos por defecto e incluidos con la lista; `openApps` con 50 apps produce un solo `app.open`; atajo de 3 casillas en una perilla.
+- `replace` deja el respaldo y no toca nada si la conversión falla. `analyze` no escribe nada.
+- Las fixtures no contienen imágenes ni textos copiados de StreamDock: se generan en los tests.
+
+## T24 · Packs de iconos
+
+**Alcance:** `src/ReN4.Storage/DataPaths.cs` (solo la carpeta nueva), un archivo nuevo de endpoints en `src/ReN4.Host/Api/` con su registro, sus DTO y su contexto JSON, en `src/ReN4.Web/` `IconEditor.razor` y un componente nuevo para elegir iconos, más el cliente y los modelos de la API, los tests de esos proyectos y `docs/api-local.md`. Formato `.sdIconPack` en [docs/formato-streamdock.md](docs/formato-streamdock.md). T23 corre en paralelo y también toca los DTO y el cliente de la API: limítate a agregar.
+
+1. **Carpeta de packs por usuario:** `users/<id>/iconpacks/<id-del-pack>/`, con permisos `0700`. El id del pack sale del nombre de la carpeta `.sdIconPack`, sin la extensión, saneado a `[a-z0-9.-]`.
+2. **Leer un pack:**
+   - de `manifest.json`: `Name`, `Version`, `Author`, `URL`, `Icon`, `License` e `Images` (carpeta, por defecto `icons`);
+   - de `icons.json`: lista de `{ path, name, tags[] }`;
+   - las etiquetas se recortan (vienen con espacios);
+   - si falta `icons.json`, se listan las imágenes de la carpeta con el nombre del archivo como nombre;
+   - un pack con errores se informa y no rompe la lista.
+3. **Importar packs.** `POST /api/iconpacks/import` con `{ path }`: una carpeta `.sdIconPack` o una carpeta que los contiene (la de StreamDock es `~/Library/Application Support/HotSpot/StreamDock/icons`).
+   - Copia a la carpeta del usuario solo `manifest.json`, `icons.json`, la licencia, el icono y las imágenes (PNG, JPG, GIF, WebP).
+   - Límites:
+     - 10 000 iconos y 300 MB por pack;
+     - 32 MB por imagen;
+     - sin enlaces simbólicos ni rutas que escapen.
+   - Escribe en una carpeta temporal y la mueve al final. Si el pack ya existe, lo reemplaza.
+   - Devuelve un informe: packs importados, cantidad de iconos y omitidos con su motivo.
+4. **Consultar:**
+   - `GET /api/iconpacks`: id, nombre, autor, versión, URL, cantidad de iconos y URL del icono del pack;
+   - `GET /api/iconpacks/{id}/icons?q=&offset=&limit=`: búsqueda por nombre y etiquetas, sin distinguir mayúsculas ni tildes, paginada (`limit` máximo 500);
+   - `GET /api/iconpacks/{id}/files/{*path}`: la imagen, con su tipo, solo si está declarada en el pack o en su carpeta de imágenes;
+   - `GET /api/iconpacks/{id}/license`: el texto de la licencia;
+   - `DELETE /api/iconpacks/{id}`.
+   Todo detrás de la misma autenticación que el resto de la API.
+5. **Editor:**
+   - En `IconEditor`, un botón "Elegir de un pack…" abre un selector con la lista de packs, un buscador y una rejilla de miniaturas, con carga diferida y de a 200.
+   - Al elegir un icono, se copia a los assets del perfil con la API que ya existe y queda como icono de la tecla, perilla o zona.
+   - Sin packs, el selector ofrece "Importar los packs de StreamDock" con la ruta prellenada.
+   - Se muestran el autor y un enlace a la licencia.
+   - Accesible con teclado: la rejilla navega con flechas, y Enter elige.
+6. `docs/api-local.md` con los endpoints nuevos.
+
+**Aceptación:**
+
+- Build sin warnings y todos los tests en verde; al menos 20 tests nuevos.
+- Los tests generan sus packs en carpetas temporales: nada de imágenes reales ni de `HotSpot`.
+- Casos que deben cubrir:
+  - pack con `icons.json`, pack sin él y etiquetas con espacios;
+  - ruta que escapa, enlace simbólico, imagen demasiado grande y formato no permitido, todos rechazados;
+  - búsqueda con y sin tildes, y paginación;
+  - archivo no declarado, que da 404;
+  - aislamiento entre usuarios y reimportar, que reemplaza.
+
+## T26 · Iconos desde una fuente pública
+
+**Alcance:** una carpeta nueva `src/ReN4.Host/OnlineIcons/` (cliente, catálogo y guardado), un archivo nuevo de endpoints en `src/ReN4.Host/Api/` con sus DTO y su contexto JSON, un rasterizador nuevo en `src/ReN4.Rendering/`, `IconPackPicker.razor` más el cliente y los modelos de la API en `src/ReN4.Web/`, los tests de esos proyectos y `docs/api-local.md`. T13 y T14 corren en paralelo y también tocan los DTO y el cliente de la API: limítate a agregar.
+
+Fuente: la API pública de **Iconify** (`https://api.iconify.design`), que reúne colecciones de iconos con licencias abiertas y publica la licencia de cada una. Solo se usan colecciones **monocromas** (`palette: false`), que se pintan del color que elija el usuario.
+
+1. **Cliente de red** (`OnlineIconClient`):
+   - solo `https` y solo el host `api.iconify.design`, fijo en el código; sin redirecciones;
+   - plazo de 10 s por solicitud, respuesta de hasta 2 MB y User-Agent `reN4`, sin datos del usuario;
+   - usa `/collections`, `/search?query=&limit=&prefixes=` y `/{prefix}.json?icons=a,b`;
+   - sin conexión o con error, un mensaje claro en español ("No se pudo conectar con Iconify…"), nunca una excepción hacia la API;
+   - el `HttpMessageHandler` se inyecta, para que los tests no salgan a la red.
+2. **Licencias permitidas:** se ofrecen solo colecciones con `license.spdx` en MIT, Apache-2.0, ISC, BSD-2-Clause, BSD-3-Clause, CC0-1.0, CC-BY-3.0, CC-BY-4.0, OFL-1.1 o Unlicense. La lista de colecciones se guarda en memoria durante 24 h.
+3. **Rasterizador SVG reducido** (`ReN4.Rendering`, con SkiaSharp, sin paquetes nuevos):
+   - lee el `body` del icono con `XmlReader`, sin DTD ni recursos externos;
+   - admite `path`, `circle`, `ellipse`, `rect`, `line`, `polyline`, `polygon` y `g`, con `fill`, `stroke`, `stroke-width`, `stroke-linecap`, `stroke-linejoin`, `fill-rule`, `opacity`, `fill-opacity`, `stroke-opacity` y `transform` (`translate`, `scale`, `rotate` y `matrix`); `currentColor` toma el color elegido;
+   - cualquier otro elemento (`image`, `use`, `text`, `style`, `script`, `foreignObject`, `mask`, gradientes…) hace que el icono se rechace como "no compatible", y el buscador lo omite. Así se sanea por construcción: solo se dibuja lo que se entiende;
+   - genera PNG con fondo transparente, escalado al `viewBox` del icono.
+4. **Endpoints**, con la misma autenticación que el resto:
+   - `GET /api/icons/online/collections`: prefijo, nombre, autor, licencia (nombre, SPDX y URL) y cantidad de iconos;
+   - `GET /api/icons/online/search?q=&prefix=&limit=`: hasta 200 resultados, sin los incompatibles;
+   - `GET /api/icons/online/preview/{prefix}/{name}.png?size=&color=`: miniatura dibujada por el host, de 32 a 256 px;
+   - `POST /api/icons/online/save` con `{ prefix, name, color }`: dibuja el icono a 256 px y lo guarda en un pack local `iconify-<prefix>` dentro de `users/<id>/iconpacks/`, con `manifest.json` (nombre, autor y URL de la colección), `icons.json` (nombre y etiquetas) y `license.txt` (licencia, SPDX, URL y autor). Devuelve `{ packId, path }`, para que el editor siga con el flujo de T24.
+   - El mismo icono con otro color se guarda como otro archivo (`<nombre>-<color>.png`). El pack sigue los límites y la escritura atómica de T24.
+5. **Preferencia** `icons.online` (por defecto, activada). Si está desactivada, los endpoints responden 403 con "La búsqueda de iconos en internet está desactivada." El editor permite cambiarla.
+6. **Editor:** en `IconPackPicker`, una pestaña "En internet" con:
+   - buscador, filtro por colección y selector de color (por defecto blanco);
+   - una rejilla de miniaturas, accesible con teclado como la de T24;
+   - al elegir un icono, se guarda en el pack y queda como icono de la tecla, perilla o zona;
+   - el nombre de la colección, su autor y su licencia a la vista;
+   - una línea que aclare que la búsqueda sale a internet (a Iconify).
+7. `docs/api-local.md` con los endpoints nuevos y la preferencia.
+
+**Aceptación:**
+
+- Build sin warnings y todos los tests en verde; al menos 25 tests nuevos.
+- **Ningún test sale a la red:** todo pasa por un handler falso con respuestas armadas en el test.
+- Casos que deben cubrir:
+  - host o esquema distinto, redirección, respuesta demasiado grande y plazo vencido, todos rechazados con mensaje;
+  - colección con licencia no permitida o con `palette: true`, omitida;
+  - SVG con `script`, `image`, `use`, `style` o `foreignObject`, rechazado; DTD o entidad externa, rechazados sin leer archivos;
+  - un trazo, un círculo y un `g` con `transform` dibujan píxeles en el lugar esperado, y `currentColor` toma el color pedido;
+  - guardar dos iconos crea un solo pack con los dos, con su licencia; el mismo icono con otro color, otro archivo;
+  - preferencia desactivada, 403; aislamiento entre usuarios.
+
+## T13 · Aprobar al guardar desde el editor · *seguridad*
+
+**Alcance:** `src/ReN4.Host/Profiles/` (`ProfileService`, `ApprovalService` y lo que haga falta para comparar versiones), `src/ReN4.Host/Api/ProfileEndpoints.cs` y sus DTO, el guardado del editor en `src/ReN4.Web/` (cliente de la API y donde hoy se llama a `PUT`/`POST /api/profiles`), los tests y `docs/api-local.md`. T14 corre en paralelo y toca `SensitiveActions.cs`: no lo modifiques; si te hace falta, explícalo en el informe.
+
+Lo pide el plan (§8: "Los del editor autenticado se aprueban al guardar"). Hoy el usuario tiene que aprobar aparte una acción que él mismo acaba de escribir en el editor.
+
+1. **Opción explícita del editor:** `PUT /api/profiles/{id}` y `POST /api/profiles` aceptan `?approveEdited=true`. Solo el editor la envía. Sin ella, nada cambia. La importación, duplicar, restaurar del historial, `ren4 import` y los archivos editados a mano nunca aprueban.
+2. **Qué se aprueba:** al guardar con la opción, se aprueban las acciones sensibles del perfil nuevo que cumplan las dos condiciones:
+   - su `ApprovalKey` no está aprobada y no estaba en la versión anterior del archivo (la que coincide con `If-Match`);
+   - el JSON de la acción, sin variables expandidas, no coincide con el de ninguna acción sensible pendiente de la versión anterior. Así, cambiar una variable o mover una tecla en el editor no aprueba una acción que llegó por importación o a mano.
+   - En `POST` (perfil nuevo) no hay versión anterior: se aprueban todas las aprobables.
+   - Las de tipo desconocido (`Approvable: false`) nunca se aprueban.
+3. **Respuesta:** `SaveResponse` suma `approved`: lista con ruta y resumen de lo aprobado. El editor muestra "Se aprobaron N acciones" y refresca el panel de aprobaciones.
+4. **Registro:** cada aprobación al guardar queda en el registro con el resumen de la acción y el origen ("editor"), sin secretos ni texto escrito, como las demás.
+5. **Orden:** primero se guarda y después se aprueba. Si el guardado falla (conflicto de revisión o validación), no se aprueba nada.
+6. `docs/api-local.md`: el parámetro, para qué existe y que **no** deben usarlo otros clientes. T25 (configurar en lenguaje natural) dependerá de esa regla.
+
+**Aceptación:**
+
+- Build sin warnings y todos los tests en verde; al menos 12 tests nuevos.
+- Casos que deben cubrir:
+  - acción nueva escrita en el editor: queda aprobada y el motor la ejecuta;
+  - acción importada sin tocar, guardada desde el editor por otro cambio: sigue pendiente;
+  - acción pendiente movida a otra tecla, o con una variable cambiada: sigue pendiente;
+  - `PUT` sin la opción: no aprueba nada; con `If-Match` viejo: 409 y no aprueba nada;
+  - `POST` con la opción aprueba las aprobables; tipo desconocido: no;
+  - aislamiento entre usuarios.
+
+## T14 · Perillas y franja comunes a todas las páginas
+
+**Alcance:** `src/ReN4.Core/` (modelo, validación y JSON), `schemas/profile.v1.json`, `src/ReN4.Engine/` (entrada, pintado y acciones de página), `src/ReN4.Host/Profiles/SensitiveActions.cs`, `src/ReN4.Interchange/` (importador de StreamDock y `ProfileActions`), el editor en `src/ReN4.Web/` (`ControlPanel`, `DeckView` y la edición), los tests, `docs/plan.md` §4 y `examples/profiles`. T13 corre en paralelo y toca `ApprovalService` y `ProfileEndpoints`: no los modifiques.
+
+Hoy cada página define sus perillas y su franja, y una página sin perillas deja al usuario sin forma de volver.
+
+1. **Modelo:** `Profile` suma `knobs` y `strip`, con la misma forma que en una página. Sigue siendo `schemaVersion: 1`, porque los campos nuevos son opcionales.
+2. **Reglas de herencia**, iguales en el motor, el editor y la validación:
+   - una perilla definida en la página reemplaza **entera** a la del perfil con el mismo número; si la página no la define, vale la del perfil;
+   - para que una página deje una perilla vacía a propósito, la define como `{}`;
+   - zonas: igual que las perillas, zona por zona;
+   - `onSwipeLeft` y `onSwipeRight`: cada uno se hereda por separado.
+3. **Motor:** la entrada, el pintado de zonas (título, icono y nivel) y el "zona sin acción hace lo de la perilla" usan la perilla efectiva.
+4. **Acciones de página:** `page.next` y `page.previous` aceptan `wrap` (por defecto `true`): en la última página, siguiente vuelve a la primera. Con una sola página no hacen nada.
+5. **Aprobaciones:** `SensitiveActions.Collect` recorre también las acciones del perfil, con rutas `/knobs/<n>/<evento>` y `/strip/...`, para que se puedan aprobar desde el editor y con `ren4 approve`. El motor las bloquea si no están aprobadas, igual que las de las páginas.
+6. **Importador de StreamDock:** si todas las páginas de un perfil tienen la misma perilla (mismas acciones, título e icono), se sube al perfil y se quita de las páginas. Lo mismo con las zonas y los deslizamientos.
+7. **Editor:**
+   - al editar una perilla o una zona, una opción "Usar en todas las páginas" la mueve al perfil; en las páginas que no la redefinen se muestra con una marca de "común";
+   - editar una perilla común desde cualquier página edita la del perfil;
+   - "Solo en esta página" crea la versión propia de la página, a partir de la común.
+8. `docs/plan.md` §4 y el esquema con las reglas, y un ejemplo en `examples/profiles` con perillas comunes.
+
+**Aceptación:**
+
+- Build sin warnings y todos los tests en verde; al menos 20 tests nuevos.
+- Casos que deben cubrir:
+  - perfil con perilla común y página que la redefine, y página con `{}`: el motor ejecuta y pinta lo que corresponde en cada página;
+  - deslizamiento heredado por separado;
+  - `page.next` con `wrap` por defecto y con `false`; con una sola página;
+  - acción sensible en una perilla común: aparece en la lista de aprobaciones con su ruta, se aprueba y se ejecuta; sin aprobar, se bloquea;
+  - importador: perillas iguales en todas las páginas suben al perfil, y distintas se quedan en cada página;
+  - un perfil sin campos nuevos se lee y se guarda igual que antes.
+
+## T15 y T16 · Indicador de macOS para el volumen y brillo de la pantalla del Mac
+
+Van juntas porque las dos usan las teclas de sistema de `MediaKeys`.
+
+**Alcance:** `src/ReN4.Platform.MacOS/` (`MediaKeys` y un control de brillo nuevo), `src/ReN4.Core/` (acciones y validación), `schemas/profile.v1.json`, `src/ReN4.Engine/` (ejecutor y nivel en la zona), `src/ReN4.Interchange/StreamDock/` (brillo de la pantalla), el editor en `src/ReN4.Web/` (`ActionKinds`, `ActionForm` y `ActionDescriber`), `src/ReN4.Host/Profiles/ActionSummary.cs` si hace falta, los tests y `docs/macos-integracion.md`. T25a corre en paralelo y mueve el catálogo de acciones del editor a Core: agrega las acciones nuevas en `ActionKinds` como hasta ahora; el coordinador las pasa al catálogo al fusionar.
+
+1. **Teclas de sistema en `MediaKeys`:** `SoundUp` (0), `SoundDown` (1), `Mute` (7), `BrightnessUp` (2) y `BrightnessDown` (3) de `ev_keymap.h`, por el mismo camino de `NSEvent` que Play/Pausa.
+2. **T15, indicador de volumen:** `audio.volume` y `audio.mute` suman `feedback`: `"silent"` (por defecto, el AppleScript de hoy) o `"system"` (teclas de sistema; macOS muestra su indicador y su sonido).
+   - Con `system`, el paso lo decide macOS (1/16 por pulsación). `step` se traduce en pulsaciones: `round(|step| / 6.25)`, al menos 1, como mucho 16.
+   - Después de las pulsaciones se lee el volumen con `AudioControl.GetAsync`, para que la zona siga mostrando el nivel.
+   - Sin el permiso de Accesibilidad, el mismo mensaje claro que las teclas multimedia.
+3. **T16, acción `screen.brightness`:** brillo de la pantalla del Mac, con `step` (±1 a ±100) o `value` (0 a 100), igual que `device.brightness`.
+   - Mecanismo principal: las teclas de brillo de sistema (muestran el indicador de macOS). Funcionan con la pantalla integrada y con los monitores de Apple; `step` se traduce en pulsaciones como en el punto 2.
+   - Leer y fijar un valor exacto: el framework privado `DisplayServices` (`DisplayServicesGetBrightness` y `DisplayServicesSetBrightness`), cargado con `NativeLibrary.TryLoad` y sin fallar si no está. Si no responde, `value` da un mensaje claro ("Este Mac no permite fijar el brillo exacto; usa un paso") y la zona no muestra nivel. Documentarlo como interfaz privada en `docs/macos-integracion.md`.
+   - Los monitores externos que no son de Apple (DDC) quedan fuera: mensaje claro si no hay pantalla compatible.
+   - No es sensible: no pide aprobación, como `device.brightness`.
+   - El nivel se muestra en la zona al girar, como el volumen.
+4. **Importador de StreamDock:** `touchbar.screen.brightness` (perilla), `touchbar.increasescreenbrightness` y `touchbar.decreasescreenbrightness` se convierten a `screen.brightness`; se quita `ScreenBrightnessMessage`.
+5. **Editor:** "Brillo de la pantalla" en el grupo Sistema, y en volumen y silencio una casilla "Mostrar el indicador de macOS" (`feedback: system`).
+6. `docs/macos-integracion.md` con los mecanismos, el permiso y los límites.
+
+**Aceptación:**
+
+- Build sin warnings y todos los tests en verde; al menos 15 tests nuevos.
+- **Los tests no envían teclas ni cambian el volumen ni el brillo:** todo pasa por interfaces falsas. Lo que necesita el Mac real lleva `[Trait("Category", "Manual")]` y `Skip`.
+- Casos: traducción de `step` a pulsaciones (1, 6, 7, 100, negativo); `feedback` por defecto y `system` en el ejecutor; `screen.brightness` con `step` y con `value` sin `DisplayServices`; validación de rangos; esquema y ejemplo; importación de las tres acciones de StreamDock; nivel en la zona tras girar.
+
+## T25a · Configurar con IA desde cualquier chat
+
+Primera fase del diseño en [docs/configurar-con-ia.md](docs/configurar-con-ia.md): léelo entero antes de empezar.
+
+**Alcance:** `src/ReN4.Core/` (catálogo de acciones y guía), `src/ReN4.Web/Editing/ActionKinds.cs` (pasa a usar el catálogo), `src/ReN4.Host/Cli/` (comandos nuevos), un endpoint nuevo de importación de JSON en `src/ReN4.Host/Api/` con sus DTO, `src/ReN4.Interchange/` si hace falta para escribir los perfiles, el editor (diálogos nuevos), los tests, `docs/guia-para-ia.md` (generado), `docs/api-local.md` y `README.md` (una sección corta). T15 y T16 corren en paralelo y suman acciones a `ActionKinds`: el coordinador las pasa al catálogo al fusionar.
+
+1. **Catálogo de acciones en Core** (`ActionCatalog`): para cada tipo, el nombre y la ayuda en español, el grupo, los parámetros (nombre, tipo, obligatorio, rango o valores permitidos, descripción), si es sensible y un ejemplo en JSON. `ActionKinds` del editor pasa a leer nombres, grupos y ayudas del catálogo. Un test compara el catálogo con `schemas/profile.v1.json`: cada tipo del esquema está en el catálogo y viceversa, con los mismos parámetros.
+2. **Guía para el asistente** (`AssistantGuide.Build()` en Core) genera un Markdown autocontenido:
+   - qué es reN4 y la geometría del N4E (10 teclas en 2 filas por 5, 4 perillas, 4 zonas; coordenadas `fila,columna` desde `1,1`; qué eventos tiene cada control);
+   - las reglas del formato, incluidas las perillas comunes (T14), `wrap`, variables y rutas de iconos;
+   - el catálogo, con un ejemplo por acción;
+   - que las acciones sensibles quedan pendientes hasta que el usuario las apruebe (T13), y por qué;
+   - cómo responder: un solo bloque de código JSON, un perfil o `{ "profiles": [...] }`, con ids en minúsculas; preguntar si falta un dato, como el `bundleId` de una app;
+   - un ejemplo completo.
+   Menos de 4 000 palabras. `docs/guia-para-ia.md` es la salida de `Build()`, y un test falla si el archivo del repositorio no coincide.
+3. **Leer la respuesta de un chat** (`AssistantResponse.Extract` en Core): acepta JSON suelto, un bloque ```json (o sin lenguaje) con texto alrededor, un perfil, una lista de perfiles o `{ "profiles": [...] }`. Si hay varios bloques, toma el último que sea JSON válido. Comentarios y comas finales ya se aceptan.
+4. **CLI:**
+   - `ren4 guide`: imprime la guía;
+   - `ren4 actions [--json]`: el catálogo;
+   - `ren4 validate ... --json`: los problemas como JSON (`path`, `code`, `severity`, `message`), con código de salida distinto de cero si hay errores;
+   - `ren4 import json <archivo> [--replace] [--dry-run]`: con `ren4 run` en marcha usa la API; si no, escribe directo, como `ren4 import`.
+5. **API:** `POST /api/import/json` con `{ text, replace?, dryRun? }` (`text` es lo que el usuario pegó, hasta `MaxProfileBytes`):
+   - extrae, valida y devuelve una vista previa por perfil: nuevo o reemplaza, problemas, acciones sensibles que quedarán pendientes y cuántas teclas, perillas y zonas define;
+   - con `dryRun` no escribe nada; sin `replace`, un id existente es un error con mensaje claro;
+   - con `replace`, guarda antes un respaldo `.ren4` como la importación de StreamDock, y la versión reemplazada entra al historial como `file`;
+   - **nunca aprueba nada**; recarga el runtime al terminar.
+6. **Editor:**
+   - **"Configurar con IA"** en la barra o en la lista de perfiles: un diálogo que explica el flujo en tres pasos y un botón "Copiar instrucciones" (la guía; con una casilla, también el JSON del perfil abierto).
+   - **"Pegar JSON"**: un área de texto, "Revisar" (llama a `dryRun`) y la vista previa: para cada perfil, la réplica del equipo (`DeckView`) con lo que quedará, los problemas y las acciones sensibles que quedarán pendientes; después "Guardar" o "Reemplazar" con confirmación.
+   - **"Copiar errores para el asistente"**: un texto listo para pegar en el chat, con ruta, problema y lo esperado.
+   - Accesible con teclado, textos en español.
+7. `docs/api-local.md` con el endpoint, `README.md` con una sección corta "Configurar con un asistente de IA", y la guía generada.
+
+**Aceptación:**
+
+- Build sin warnings y todos los tests en verde; al menos 30 tests nuevos.
+- Casos que deben cubrir:
+  - catálogo frente al esquema (los dos sentidos);
+  - la guía generada coincide con `docs/guia-para-ia.md` y tiene menos de 4 000 palabras;
+  - el ejemplo completo de la guía se importa sin errores;
+  - extracción: JSON suelto, bloque con texto alrededor, varios bloques, lista, `{ profiles }`, nada de JSON (mensaje claro);
+  - `dryRun` no escribe; id existente sin `replace` da error; `replace` deja el respaldo y la entrada de historial; un perfil con errores no se escribe;
+  - las acciones sensibles importadas quedan pendientes, aunque el editor guarde después (T13);
+  - `ren4 validate --json` y `ren4 import json` con y sin `ren4 run`.
+
+---
+
 ## Próximas (se detallan antes de lanzarlas)
 
 - **T09 · Empaquetado**, en partes que se lanzan de a una:
@@ -429,3 +922,44 @@ Las APIs que consume están documentadas en [docs/api-local.md](docs/api-local.m
   - **T09b:** LaunchAgent dentro de la sesión, `ren4 service install | uninstall | status`, y firma local con identidad estable (revisor con Opus);
   - **T09c:** icono en la barra de menús (abrir editor, perfil activo, salir);
   - **T09d:** guía de uso.
+
+### Plan de mejoras (pedido del usuario, 2026-12-13)
+
+Salen de la prueba con el equipo. La idea es ir sumándolas de a una; cada una se especifica (alcance, entregables y aceptación) antes de lanzarla.
+
+- **T13 · Aprobar al guardar desde el editor.** Lo dice [docs/plan.md](docs/plan.md) §8 ("Los del editor autenticado se aprueban al guardar"), pero no está hecho: hoy el usuario aprueba aparte una acción que él mismo acaba de crear, como escribir un emoji o un comando. Al guardar desde el editor quedan aprobadas las acciones sensibles nuevas o cambiadas. Las importadas y las editadas a mano en el archivo siguen pidiendo aprobación. Toca seguridad: revisor con Opus.
+- **T14 · Perillas y franja comunes a todas las páginas.** Hoy cada página define sus perillas y zonas, así que una página sin perillas deja al usuario sin forma de volver. Controles definidos en el perfil que valen para todas las páginas, y cada página puede reemplazar los que quiera. Que el importador de StreamDock y el editor lo usen. Opcional: que página siguiente dé la vuelta al llegar a la última.
+- **T15 · Indicador de macOS para volumen y brillo.** Al girar la perilla, macOS no muestra su indicador porque el volumen se cambia con AppleScript. Usar las teclas de sistema (subir, bajar y silenciar) para que aparezca, como opción de la acción. Usa el permiso "Device Control and Data Access", que ya está dado. Ojo: con las teclas, el paso lo decide macOS.
+- **T16 · Brillo de la pantalla del Mac.** Hoy solo existe el brillo del N4E. Nueva acción para el brillo de la pantalla del Mac, al menos la integrada (teclas de brillo o la API del sistema). Los monitores externos (DDC) quedan para después. Sumarla a una página de controles básicos en la pantalla táctil.
+- **T17 · Integrada.** La opción de alternar oculta la app si está al frente. Por defecto se abre o enfoca, también al importar de StreamDock.
+- **T18 · Integrada, pendiente de prueba física.** [GIF en teclas y zonas](docs/editor.md#gif-en-teclas-y-zonas).
+- **T19 · Paquete inicial de perfiles.** Varios perfiles listos para usar, por ejemplo general, multimedia, desarrollo y reuniones, con teclas, perillas y franja. Se instalan desde el editor con algo como "Agregar perfiles de ejemplo". Depende de T14 y T16.
+- **T20 · Revisión de UI y accesibilidad completada.** [Informe y criterios de aceptación](docs/revision-editor.md).
+  - **T20a · Alta.** Evitar que los avisos cubran controles.
+  - **T20b · Alta.** Resumir reemplazos y acciones pendientes antes de guardar.
+  - **T20c · Media.** Mejorar pestañas, selección y alcance en ventanas angostas.
+  - **T20d · Media.** Selector de apps y búsqueda general de iconos integrados. Queda unificar las entradas de importación.
+  - **T20e · Media.** Mejorar los mensajes de problemas y las fechas del historial.
+
+- **T21 · Sonidos de Discord (investigar).** Teclas que reproducen sonidos de la soundboard de Discord, o una integración configurable parecida. Primero investigar qué permite Discord: soundboard, atajos de teclado propios, API para bots o RPC local, y los límites de sus términos. Después, proponer cómo configurarlo desde el editor. Solo investigación hasta que el usuario elija un camino.
+- **T22 · Capas por app: cambio parcial al abrir una app.** Hoy un perfil ligado a una app reemplaza todo. La idea es una capa que cambia solo algunas teclas y deja fijo el resto, por ejemplo la pantalla táctil y las perillas. Ejemplo con VS Code: búsqueda general, buscar archivo, nueva terminal y abrir Claude Code. Evaluar el modelo: un perfil base más capas por app que heredan lo que no definen. Se apoya en T14, que trae los controles comunes a nivel de perfil. Primero un diseño corto para acordar con el usuario.
+
+- **T25 · Configurar en lenguaje natural (pedido del usuario, 2026-12-16).** Es uno de los motivos del proyecto: configurar el equipo diciendo lo que se quiere ("en la perilla 2 el brillo del Mac, y una página para reuniones con silenciar el micrófono") en lugar de aprender el editor y hacer clic en todo, como pasa con StreamDock. Primero un diseño corto para acordar con el usuario. Caminos a evaluar: un servidor MCP local que expone la API de `ren4` (listar perfiles, leer y escribir con validación, buscar acciones e iconos, vista previa) para que Claude u otro asistente configure; y comandos de la CLI pensados para eso. Lo que se cree así sigue la regla de aprobación de las acciones sensibles (§8 y T13). Toca seguridad: revisor con Opus. **Decidido con el usuario (2026-12-16):** el MCP usa el SDK oficial de C# (`ModelContextProtocol`, de Microsoft con Anthropic); el coordinador lo agrega a la caché local y a `Directory.Packages.props` al lanzar T25d. El listado de apps instaladas es opcional: el editor lo activa con un aviso ("reN4 va a leer la lista de apps instaladas para elegirlas en las teclas y traer al frente la que ya está abierta, sin abrir otra") y un botón de aceptar; sin aceptar, no se lee. La lista no sale de la máquina.
+- **T26 · Iconos desde una fuente pública.** El usuario no tiene packs. Buscar iconos en un catálogo público con licencias abiertas (por ejemplo Iconify, Lucide, Tabler o Material Symbols), elegir y descargar desde el editor, y guardarlos como un pack local con su licencia. Son solicitudes de red, así que hay que definir el host permitido, el tamaño máximo, sanear los SVG y registrar el origen. Encaja con T25: "ponele un icono de micrófono".
+
+- **T27 · [Teclas y perillas con estados](docs/estados.md).**
+  - **T27a integrada.** Cambiar al tocar, aspecto y acción por estado, con herencia de la base.
+  - **T27b integrada.** Según el sistema. Silencio, app al frente, app abierta y reproducción en Música o Spotify. Para otras apps, T29.
+  - **T27c integrada.** Alternancia local, silencio y acciones por estado en formatos compatibles. Si falta información o el complemento controla el cambio, se conserva el aspecto visible y se avisa. [Formatos y límites](docs/formato-streamdock.md#estados-de-teclas-y-perillas).
+- **T28 · GIF en teclas y zonas (pedido del usuario, 2026-12-16).**
+  - **T28a integrada.** Búsqueda sin conexión en el perfil y todos los packs. El motor adapta el original para cada pantalla y reduce los cuadros. Los clips extremos pueden quedar recortados o estáticos. [Límites y prueba pendiente en el N4E](docs/editor.md#gif-en-teclas-y-zonas). Queda evaluar videos cortos.
+  - **Fuentes:**
+    - **[GIPHY integrado en línea](docs/editor.md#gif-de-giphy).** El perfil conserva solo el ID según la [guía de integración](https://developers.giphy.com/docs/api/). Verificado con servicio y Llavero simulados. Pendiente probar con clave real y N4E.
+    - **T28b integrada.** Búsqueda general o filtro «Solo animados» para SVG Spinners y Line MD. Se convierten animaciones numéricas compatibles a WebP con transparencia. Quedan fuera la animación de rutas, las referencias entre eventos y los efectos que el rasterizador no admite.
+    - **Tenor (Google):** [sin acceso para clientes nuevos desde enero de 2026](https://developers.google.com/tenor/guides/quickstart?hl=es).
+    - **Wikimedia Commons:** abierta y sin clave, pero pocos GIF útiles.
+  - Encaja con T25: "ponele un GIF de fuego a la tecla de deploy".
+- **T30 · Biblioteca de plantillas (próxima tarea).** Incorporar al editor una galería local con vista previa de las páginas, las teclas y las perillas. Empezar con [Escritorio](examples/escritorio.ren4). Ofrecer una copia editable con nombre propio, detectar apps que necesiten ajustes y mostrar las acciones pendientes de aprobación. Permitir guardar y reutilizar una plantilla propia sin incluir aprobaciones, claves ni historial.
+- **T29 · Lo que suena ahora, en una tecla o en la franja (para analizar).** Un tipo de tecla o de zona que muestra el título, el artista, la carátula y el avance de lo que se reproduce, y un uso como estado de T27. Música y Spotify salen por AppleScript (público). Para cualquier otra app, como YouTube en el navegador, solo hay una vía no pública (ver [docs/macos-integracion.md](docs/macos-integracion.md) §3.10): queda desactivada hasta que el usuario lea un aviso y lo acepte, y si no acepta, no se instala ni se ejecuta nada. Abre la puerta a otras teclas de información, como hora, CPU o temperatura.
+
+Orden propuesto: T23 y T24 (paridad con StreamDock, pedido del 2026-12-14) → cerrar T10 (hecho el 2026-12-16) → T13 y T14 (arreglos chicos que se notan en el uso diario) → T15 y T16 → T17 → T20 → T18 → T19 → T22. T18 → T27 → T28 (estados y GIF, pedido del 2026-12-16), T29 para analizar. T25: el usuario decide dónde entra; el diseño de T25 puede hacerse en paralelo. T21 cuando haya tiempo para investigar. T09 (empaquetado) puede ir antes o después: lo decide el usuario.

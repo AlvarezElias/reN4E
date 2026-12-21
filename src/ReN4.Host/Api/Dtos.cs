@@ -19,7 +19,12 @@ public sealed record AuthCodeResponse(string Code, int ExpiresInSeconds);
 public sealed record ProfileResponse(
     string Id, string Status, string? Revision, JsonElement? Profile, IReadOnlyList<ValidationIssue> Issues, string? Raw);
 
-public sealed record SaveResponse(string Id, string Revision, IReadOnlyList<ValidationIssue> Issues);
+/// <param name="Approved">Sensitive actions approved by this save (only with <c>?approveEdited=true</c>); empty otherwise.</param>
+public sealed record SaveResponse(
+    string Id, string Revision, IReadOnlyList<ValidationIssue> Issues, IReadOnlyList<ApprovedAction>? Approved = null);
+
+/// <summary>A sensitive action approved while saving: its JSON Pointer and the same summary the approval list shows.</summary>
+public sealed record ApprovedAction(string Path, string Summary);
 
 public sealed record ValidateResponse(bool Valid, IReadOnlyList<ValidationIssue> Issues);
 
@@ -46,19 +51,23 @@ public sealed record TestActionRequest(string? Pointer);
 
 public sealed record DuplicateRequest(string? Id, string? Name);
 
-public sealed record StreamDockImportRequest(string? Path, bool? Reflow);
+/// <param name="Profiles">Source ids (from the analysis) to import; without it only the N4 family is imported.</param>
+/// <param name="Replace">Replace existing profiles with the same id (after saving a backup) instead of renaming the new ones.</param>
+public sealed record StreamDockImportRequest(string? Path, bool? Reflow, IReadOnlyList<string>? Profiles = null, bool? Replace = null);
 
-public sealed record ImportedProfileDto(string SourceId, string Id, string Name, bool Renamed);
+public sealed record ImportedProfileDto(string SourceId, string Id, string Name, bool Renamed, bool Replaced = false, ActionCountsDto? Actions = null);
 
 /// <param name="Severity"><c>info</c>, <c>warning</c> or <c>error</c>.</param>
 public sealed record ReportLineDto(string Severity, string Code, string Text, string? Location);
 
 /// <param name="Status"><c>converted</c>, <c>convertedWithWarning</c>, <c>unsupported</c> or <c>ignored</c>.</param>
-public sealed record ActionLineDto(string Status, string SourceType, string SourceLocation, string? TargetLocation, string Message);
+/// <param name="Group">What unsupported actions are grouped by when it is not the type, for example "Integración no soportada: OBS".</param>
+public sealed record ActionLineDto(string Status, string SourceType, string SourceLocation, string? TargetLocation, string Message, string? Group = null);
 
 public sealed record ActionCountsDto(int Converted, int ConvertedWithWarning, int Unsupported, int Ignored);
 
 /// <summary>Result of importing a <c>.ren4</c> package or StreamDock profiles. Actions only come with StreamDock.</summary>
+/// <param name="Backup">Where the profiles that were replaced were saved (relative to the data folder), when any were.</param>
 public sealed record ImportResponse(
     bool Success,
     IReadOnlyList<ImportedProfileDto> Profiles,
@@ -66,7 +75,29 @@ public sealed record ImportResponse(
     IReadOnlyList<ReportLineDto> Messages,
     ActionCountsDto? Actions,
     IReadOnlyList<ActionLineDto>? ActionDetails,
-    string Summary);
+    string Summary,
+    string? Backup = null);
+
+public sealed record StreamDockAnalyzeRequest(string? Path);
+
+/// <summary>A profile found in a StreamDock folder; <c>SourceId</c> is what the import takes in <c>profiles</c>.</summary>
+public sealed record StreamDockCandidateDto(
+    string SourceId,
+    string Name,
+    string DeviceType,
+    string DeviceName,
+    bool IsN4Family,
+    int Pages,
+    int Keys,
+    int Knobs,
+    IReadOnlyList<string> Apps,
+    bool AssignedToN4E,
+    bool Connected);
+
+public sealed record StreamDockAnalyzeResponse(
+    bool Success,
+    IReadOnlyList<StreamDockCandidateDto> Candidates,
+    IReadOnlyList<ReportLineDto> Messages);
 
 /// <summary>Contents of <c>run/host.json</c>: how other local processes find the running host.</summary>
 public sealed record RunInfo(int Port, int Pid, string Secret, DateTimeOffset StartedAt);
@@ -77,11 +108,15 @@ public sealed record RunInfo(int Port, int Pid, string Secret, DateTimeOffset St
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     UseStringEnumConverter = true)]
 [JsonSerializable(typeof(ErrorResponse))]
+[JsonSerializable(typeof(AppListSettings))]
+[JsonSerializable(typeof(AppListResponse))]
 [JsonSerializable(typeof(SessionResponse))]
 [JsonSerializable(typeof(AuthCodeRequest))]
 [JsonSerializable(typeof(AuthCodeResponse))]
 [JsonSerializable(typeof(ProfileResponse))]
 [JsonSerializable(typeof(SaveResponse))]
+[JsonSerializable(typeof(ApprovedAction))]
+[JsonSerializable(typeof(IReadOnlyList<ApprovedAction>))]
 [JsonSerializable(typeof(ValidateResponse))]
 [JsonSerializable(typeof(DeleteResponse))]
 [JsonSerializable(typeof(IReadOnlyList<HistoryItem>))]
@@ -94,8 +129,12 @@ public sealed record RunInfo(int Port, int Pid, string Secret, DateTimeOffset St
 [JsonSerializable(typeof(BrightnessRequest))]
 [JsonSerializable(typeof(TestActionRequest))]
 [JsonSerializable(typeof(DuplicateRequest))]
+[JsonSerializable(typeof(JsonImportRequest))]
+[JsonSerializable(typeof(JsonImportResponse))]
 [JsonSerializable(typeof(StreamDockImportRequest))]
 [JsonSerializable(typeof(ImportResponse))]
+[JsonSerializable(typeof(StreamDockAnalyzeRequest))]
+[JsonSerializable(typeof(StreamDockAnalyzeResponse))]
 [JsonSerializable(typeof(RunInfo))]
 [JsonSerializable(typeof(RuntimeStatus))]
 [JsonSerializable(typeof(RuntimeCommandResult))]

@@ -55,6 +55,17 @@
           "title": "Brillo",
           "onRotateLeft": { "type": "device.brightness", "step": -5 },
           "onRotateRight": { "type": "device.brightness", "step": 5 }
+        },
+        "3": {
+          "title": "Pantalla",
+          "onRotateLeft": { "type": "screen.brightness", "step": -6 },
+          "onRotateRight": { "type": "screen.brightness", "step": 6 }
+        },
+        "4": {
+          "title": "Volumen macOS",
+          "onRotateLeft": { "type": "audio.volume", "step": -6, "feedback": "system" },
+          "onRotateRight": { "type": "audio.volume", "step": 6, "feedback": "system" },
+          "onPress": { "type": "audio.mute", "mode": "toggle", "feedback": "system" }
         }
       },
       "strip": {

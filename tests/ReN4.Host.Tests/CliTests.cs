@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using ReN4.Host.Cli;
+using ReN4.Platform.MacOS;
 using ReN4.Storage;
 
 namespace ReN4.Host.Tests;
@@ -25,6 +26,14 @@ internal sealed class FakeDoctor : IDoctorEnvironment
     public bool PortFree { get; set; } = true;
     public string[] Interfaces { get; set; } = ["MiraBox N4E de prueba (página de uso 0xFFA0)"];
     public string[] StreamDock { get; set; } = [];
+
+    public PermissionsReportResult? Permissions { get; set; } = new(
+        [new PermissionCheck("accessibility", "Accesibilidad", PermissionStatus.Granted, "Para atajos.", null)],
+        [new ToolCheck("/usr/bin/open", true, "abrir apps")]);
+
+    public Exception? PermissionsError { get; set; }
+
+    public PermissionsReportResult? CheckPermissions() => PermissionsError is null ? Permissions : throw PermissionsError;
 
     public bool IsPortFree(int port) => PortFree;
 
@@ -62,6 +71,7 @@ internal sealed class CliHome : IDisposable
             GetEnvironmentVariable = name => name == DataPaths.HomeVariable ? Root : null,
             Browser = browser ?? Browser,
             Doctor = Doctor,
+            StreamDockAppResources = Path.Combine(Root, "sin-streamdock-app"),
             Shutdown = shutdown,
             ConfigureHost = options => options with { Quiet = true, WebRootPath = Path.Combine(TestHost.RepoRoot, "src", "ReN4.Host", "wwwroot") },
         };

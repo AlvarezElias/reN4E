@@ -23,6 +23,7 @@ public static class ProfileValidator
 
     private static readonly string[] MediaCommands = ["playpause", "next", "previous"];
     private static readonly string[] MuteModes = ["toggle", "on", "off"];
+    private static readonly string[] FeedbackModes = ["silent", "system"];
     private static readonly string[] ErrorModes = ["stop", "continue"];
     private static readonly string[] Fits = ["contain", "cover"];
     private static readonly string[] Positions = ["top", "middle", "bottom"];
@@ -90,6 +91,8 @@ public static class ProfileValidator
 
             if (profile.Pages.Count == 0) Error("/pages", IssueCodes.PagesEmpty, "El perfil necesita al menos una página.");
 
+            ValidateControls(profile.Knobs, profile.Strip, "");
+
             var seen = new HashSet<string>();
             for (var i = 0; i < profile.Pages.Count; i++)
             {
@@ -116,6 +119,7 @@ public static class ProfileValidator
             {
                 var keyPath = JsonPointer.Append(path + "/keys", coord);
                 ValidateKeyCoordinate(coord, keyPath);
+                ValidateStates(key.States, key.StateSource, keyPath);
                 ValidateIcon(key.Icon, keyPath + "/icon");
                 ValidateStyle(key.Style, keyPath + "/style");
                 Action(key.OnPress, keyPath + "/onPress");
@@ -123,7 +127,12 @@ public static class ProfileValidator
                 Action(key.OnLongPress, keyPath + "/onLongPress");
             }
 
-            foreach (var (id, knob) in page.Knobs.OrEmpty())
+            ValidateControls(page.Knobs, page.Strip, path);
+        }
+
+        private void ValidateControls(IReadOnlyDictionary<string, KnobSpec>? knobs, StripSpec? strip, string path)
+        {
+            foreach (var (id, knob) in knobs.OrEmpty())
             {
                 var knobPath = JsonPointer.Append(path + "/knobs", id);
                 if (!int.TryParse(id, out var n) || n < 1 || n > options.Layout.Knobs || n.ToString() != id)
@@ -131,13 +140,14 @@ public static class ProfileValidator
                     Error(knobPath, IssueCodes.KnobOutOfRange, $"La perilla \"{id}\" no existe: usa un número del 1 al {options.Layout.Knobs}.");
                 }
 
+                ValidateStates(knob.States, knob.StateSource, knobPath);
                 ValidateIcon(knob.Icon, knobPath + "/icon");
                 Action(knob.OnRotateLeft, knobPath + "/onRotateLeft");
                 Action(knob.OnRotateRight, knobPath + "/onRotateRight");
                 Action(knob.OnPress, knobPath + "/onPress");
             }
 
-            if (page.Strip is { } strip)
+            if (strip is not null)
             {
                 var stripPath = path + "/strip";
                 foreach (var (id, zone) in strip.Zones.OrEmpty())
@@ -174,9 +184,43 @@ public static class ProfileValidator
             }
         }
 
+        private void ValidateStates(IReadOnlyList<ControlState>? states, StateSource? source, string path)
+        {
+            if (source is not null)
+            {
+                if (states?.Count != 2)
+                    Error(path + "/states", IssueCodes.StatesInvalid, "Según el sistema requiere dos estados, inactivo y activo.");
+                var valid = source.Type switch
+                {
+                    "audio.muted" or "microphone.muted" => source.BundleId is null,
+                    "app.frontmost" or "app.running" => !string.IsNullOrWhiteSpace(source.BundleId)
+                        && !source.BundleId.Any(char.IsControl),
+                    "media.playing" => source.BundleId is "com.apple.Music" or "com.spotify.client",
+                    _ => false,
+                };
+                if (!valid)
+                    Error(path + "/stateSource", IssueCodes.StatesInvalid, "Elige una fuente de estado válida y, si corresponde, una app.");
+            }
+            if (states is null) return;
+            if (source is null && states.Count < 2)
+            {
+                Error(path + "/states", IssueCodes.StatesInvalid, "Añade al menos dos estados o elige un solo aspecto.");
+            }
+
+            for (var i = 0; i < states.Count; i++)
+            {
+                var prefix = $"{path}/states/{i}";
+                ValidateIcon(states[i].Icon, prefix + "/icon");
+                ValidateStyle(states[i].Style, prefix + "/style");
+                Action(states[i].OnPress, prefix + "/onPress");
+            }
+        }
+
         private void ValidateIcon(IconSpec? icon, string path)
         {
             if (icon is null) return;
+            if (icon.GiphyId is { } id && (!IconSpec.ValidGiphyId(id) || icon.File is not null))
+                Error(path + "/giphyId", IssueCodes.ValueInvalid, "Usa solo un identificador de GIPHY de hasta 64 letras y números, sin archivo.");
             if (icon.File is { } file)
             {
                 if (!IsSafeRelativePath(file))
@@ -252,9 +296,11 @@ public static class ProfileValidator
                 case AppOpenAction a:
                     if (string.IsNullOrWhiteSpace(a.BundleId) && string.IsNullOrWhiteSpace(a.Path))
                     {
-                        Missing(path + "/bundleId", "bundleId o path");
+                        Error(path + "/bundleId", IssueCodes.FieldMissing, "Falta el campo obligatorio «Aplicación». Elige una app de la lista o indica su identificador o ruta.");
                     }
 
+                    if (a.CycleWindows == true && a.Toggle == true)
+                        Error(path + "/cycleWindows", IssueCodes.ValueInvalid, "Elige entre recorrer ventanas y ocultar la app.");
                     Vars(a.BundleId, path + "/bundleId");
                     Vars(a.Path, path + "/path");
                     break;
@@ -301,9 +347,23 @@ public static class ProfileValidator
                         Error(path + "/step", IssueCodes.OutOfRange, "step debe estar entre -100 y 100 y no puede ser 0.");
                     }
 
+                    if (v.Feedback is not null) OneOf(v.Feedback, FeedbackModes, path + "/feedback", "feedback");
                     break;
                 case AudioMuteAction m:
+                    if (m.Microphone == true && m.Feedback == "system")
+                        Error(path + "/feedback", IssueCodes.ValueInvalid, "El indicador de sonido de macOS solo corresponde a la salida.");
                     OneOf(m.Mode, MuteModes, path + "/mode", "mode");
+                    if (m.Feedback is not null) OneOf(m.Feedback, FeedbackModes, path + "/feedback", "feedback");
+                    break;
+                case ScreenBrightnessAction sb:
+                    if ((sb.Step is null) == (sb.Value is null))
+                    {
+                        Error(path, IssueCodes.ValueInvalid, "Indica exactamente uno de los dos: step o value.");
+                    }
+
+                    if (sb.Step == 0) Error(path + "/step", IssueCodes.OutOfRange, "El cambio de brillo no puede ser 0.");
+                    Range(sb.Step, -100, 100, path + "/step", "step");
+                    Range(sb.Value, 0, 100, path + "/value", "value");
                     break;
                 case DeviceBrightnessAction b:
                     if ((b.Step is null) == (b.Value is null))
@@ -354,7 +414,7 @@ public static class ProfileValidator
                 case AppleScriptAction s:
                     Required(s.Script, path + "/script");
                     break;
-                case PageNextAction or PagePreviousAction:
+                case PageNextAction or PagePreviousAction or ProfileNextAction or ProfilePreviousAction:
                     break;
             }
         }

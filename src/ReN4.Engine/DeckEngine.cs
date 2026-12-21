@@ -93,7 +93,7 @@ public sealed partial class DeckEngine : IDeckRuntime, IEngineOps, IAsyncDisposa
             _options.DefaultActionTimeout, _options.MaxParallelActions, _options.MaxKnobRepeat, _options.HomeDirectory);
         var services = new ExecutorServices(
             dependencies.AppLauncher, dependencies.ProcessRunner, dependencies.Terminal, dependencies.Keyboard,
-            dependencies.MediaKeys, dependencies.Audio, dependencies.Shortcuts);
+            dependencies.MediaKeys, dependencies.Audio, dependencies.Shortcuts, dependencies.ScreenBrightness);
         _runner = new ActionRunner(
             new ActionExecutor(services, this, _time, limits), _db, this, _time, _tracker, limits, _log, _shutdown.Token);
         _gifs = new GifScheduler(_time, _options.MaxGifUpdatesPerSecond, OnGifDue);
@@ -207,20 +207,26 @@ public sealed partial class DeckEngine : IDeckRuntime, IEngineOps, IAsyncDisposa
 
     /// <summary>Tells the engine whether the display is on. Animations pause while it is off.</summary>
     public void SetDisplayAwake(bool awake) =>
-        SpawnState(async () =>
-        {
-            if (_displayAwake == awake)
-            {
-                return;
-            }
+        SpawnState(() => ApplyDisplayAwakeAsync(awake));
 
-            _displayAwake = awake;
-            _gifs.SetPaused(!awake || _device is null);
-            if (awake)
-            {
-                await RepaintAsync(force: true).ConfigureAwait(false);
-            }
-        });
+    private async Task ApplyDisplayAwakeAsync(bool awake)
+    {
+        if (_displayAwake == awake)
+        {
+            return;
+        }
+
+        _displayAwake = awake;
+        _gifs.SetPaused(!awake || _device is null);
+        if (awake)
+        {
+            await RepaintAsync(force: true).ConfigureAwait(false);
+        }
+        else
+        {
+            StopWatchingControls();
+        }
+    }
 
     /// <summary>Waits until the engine has no work in flight. For tests and for tools that need a quiet moment.</summary>
     internal Task WaitIdleAsync(CancellationToken cancellationToken = default) => _tracker.WaitIdleAsync(cancellationToken);
@@ -229,7 +235,18 @@ public sealed partial class DeckEngine : IDeckRuntime, IEngineOps, IAsyncDisposa
 
     private void Emit(RuntimeEvent runtimeEvent) => _events.Enqueue(runtimeEvent);
 
-    void IEngineOps.Emit(RuntimeEvent runtimeEvent) => Emit(runtimeEvent);
+    void IEngineOps.Emit(RuntimeEvent runtimeEvent)
+    {
+        Emit(runtimeEvent);
+        if (runtimeEvent is ActionRunEvent { Outcome: ActionOutcome.Succeeded })
+        {
+            SpawnState(() =>
+            {
+                RequestRead();
+                return Task.CompletedTask;
+            });
+        }
+    }
 
     /// <summary>Runs <paramref name="work"/> in the background, if the engine is still alive.</summary>
     private void Spawn(Func<Task> work)

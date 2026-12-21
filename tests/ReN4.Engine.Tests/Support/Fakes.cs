@@ -20,9 +20,9 @@ internal sealed class FakeAppLauncher(CallLog log) : IAppLauncher
 {
     public PlatformResult Result { get; set; } = PlatformResult.Ok();
 
-    public Task<PlatformResult> OpenAppAsync(string bundleIdOrPath, CancellationToken cancellationToken = default)
+    public Task<PlatformResult> OpenAppAsync(string bundleIdOrPath, CancellationToken cancellationToken = default, bool toggle = false, bool cycleWindows = false)
     {
-        log.Add($"app:{bundleIdOrPath}");
+        log.Add(cycleWindows ? $"cycle:{bundleIdOrPath}" : toggle ? $"toggle:{bundleIdOrPath}" : $"app:{bundleIdOrPath}");
         return Task.FromResult(Result);
     }
 
@@ -116,11 +116,46 @@ internal sealed class FakeMediaKeys(CallLog log) : IMediaKeys
     }
 }
 
+internal sealed class FakeScreenBrightness(CallLog log) : IScreenBrightness
+{
+    /// <summary>What the "screen" reports; null means this Mac does not answer.</summary>
+    public int? Level { get; set; } = 40;
+
+    public int? Get() => Level;
+
+    public PlatformResult Set(int percent)
+    {
+        if (Level is null)
+        {
+            return PlatformResult.Fail(ScreenBrightness.UnavailableMessage);
+        }
+
+        log.Add($"screen-set:{percent}");
+        Level = percent;
+        return PlatformResult.Ok();
+    }
+}
+
 internal sealed class FakeAudio(CallLog log) : IAudioControl
 {
     private static AudioResult Done => new(true, "ok", new VolumeState(50, false));
 
-    public Task<AudioResult> GetAsync(CancellationToken cancellationToken = default) => Task.FromResult(Done);
+    public bool? InputMuted { get; set; } = false;
+    public bool? MicrophoneMuted() => InputMuted;
+    public PlatformResult SetMicrophoneMuted(bool? muted)
+    {
+        InputMuted = muted ?? !InputMuted;
+        log.Add("mic:" + InputMuted);
+        return PlatformResult.Ok();
+    }
+
+    public AudioResult Reading { get; set; } = Done;
+    public int Reads { get; private set; }
+    public Task<AudioResult> GetAsync(CancellationToken cancellationToken = default)
+    {
+        Reads++;
+        return Task.FromResult(Reading);
+    }
 
     public Task<AudioResult> SetVolumeAsync(int percent, CancellationToken cancellationToken = default)
     {

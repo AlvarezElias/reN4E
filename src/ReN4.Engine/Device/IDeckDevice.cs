@@ -10,7 +10,10 @@ public enum DeckSurfaceKind
 }
 
 /// <summary>A JPEG for one key or strip zone. <see cref="Index"/> is zero-based; keys go row by row from the top left.</summary>
-public sealed record DeckImage(DeckSurfaceKind Kind, int Index, byte[] Jpeg);
+public sealed record DeckImage(DeckSurfaceKind Kind, int Index, byte[] Jpeg)
+{
+    internal ReN4.Device.ImageWriteProbe? Probe { get; init; }
+}
 
 /// <summary>Physical layout and image format of a connected deck.</summary>
 public sealed record DeckGeometry(

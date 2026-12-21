@@ -21,7 +21,9 @@ public static class IssueCodes
     public const string IdInvalid = "id.invalid";
     public const string IdDuplicate = "id.duplicate";
     public const string IdMismatch = "id.mismatch";
+    public const string IdExists = "id.exists";
     public const string NameMissing = "name.missing";
+    public const string StatesInvalid = "states.invalid";
     public const string PagesEmpty = "pages.empty";
     public const string KeyInvalid = "key.invalid-coordinate";
     public const string KeyOutOfRange = "key.out-of-range";
@@ -37,6 +39,7 @@ public static class IssueCodes
     public const string PageNotFound = "reference.page-not-found";
     public const string ProfileNotFound = "reference.profile-not-found";
     public const string ActionUnknown = "action.unknown";
+    public const string FieldUnknown = "field.unknown";
     public const string ActionTooDeep = "action.too-deep";
     public const string SaveConflict = "save.conflict";
     public const string SaveInvalid = "save.invalid";

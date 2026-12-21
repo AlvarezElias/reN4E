@@ -34,42 +34,62 @@ internal static class ActionPointer
             return false;
         }
 
-        if (!Take(out var first) || first != "pages" || !Take(out var pageText)
-            || !int.TryParse(pageText, out var pageIndex) || pageIndex < 0 || pageIndex >= profile.Pages.Count)
-        {
-            error = "La ruta no apunta a una página del perfil.";
-            return false;
-        }
+        ProfileAction? StatePress(IReadOnlyList<ControlState>? states) =>
+            states is not null && Take(out var number) && int.TryParse(number, out var i) && i >= 0 && i < states.Count
+                && Take(out var name) && name == "onPress" ? states[i].OnPress : null;
 
-        var page = profile.Pages[pageIndex];
-        ProfileAction? found = null;
-        if (!Take(out var area))
+        if (!Take(out var first))
         {
             error = "La ruta está incompleta.";
             return false;
         }
 
+        // Profile-level controls live outside any page: /knobs/... and /strip/...
+        Page? page = null;
+        if (first == "pages")
+        {
+            if (!Take(out var pageText) || !int.TryParse(pageText, out var pageIndex) || pageIndex < 0 || pageIndex >= profile.Pages.Count)
+            {
+                error = "La ruta no apunta a una página del perfil.";
+                return false;
+            }
+
+            page = profile.Pages[pageIndex];
+            if (!Take(out first))
+            {
+                error = "La ruta está incompleta.";
+                return false;
+            }
+        }
+
+        var area = first;
+        var knobs = page is null ? profile.Knobs : page.Knobs;
+        var stripSpec = page is null ? profile.Strip : page.Strip;
+        ProfileAction? found = null;
+
         switch (area)
         {
-            case "keys" when Take(out var coordinate) && page.Keys?.GetValueOrDefault(coordinate) is { } key && Take(out var slot):
+            case "keys" when page is not null && Take(out var coordinate) && page.Keys?.GetValueOrDefault(coordinate) is { } key && Take(out var slot):
                 found = slot switch
                 {
+                    "states" => StatePress(key.States),
                     "onPress" => key.OnPress,
                     "onRelease" => key.OnRelease,
                     "onLongPress" => key.OnLongPress,
                     _ => null,
                 };
                 break;
-            case "knobs" when Take(out var knobId) && page.Knobs?.GetValueOrDefault(knobId) is { } knob && Take(out var knobSlot):
+            case "knobs" when Take(out var knobId) && knobs?.GetValueOrDefault(knobId) is { } knob && Take(out var knobSlot):
                 found = knobSlot switch
                 {
                     "onRotateLeft" => knob.OnRotateLeft,
                     "onRotateRight" => knob.OnRotateRight,
+                    "states" => StatePress(knob.States),
                     "onPress" => knob.OnPress,
                     _ => null,
                 };
                 break;
-            case "strip" when page.Strip is { } strip && Take(out var stripSlot):
+            case "strip" when stripSpec is { } strip && Take(out var stripSlot):
                 if (stripSlot == "zones")
                 {
                     found = Take(out var zoneId) && strip.Zones?.GetValueOrDefault(zoneId) is { } zone && Take(out var zoneSlot) && zoneSlot == "onTap"

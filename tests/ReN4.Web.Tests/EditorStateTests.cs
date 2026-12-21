@@ -126,7 +126,7 @@ public class EditorStateTests
         var clock = new FakeClock();
         var state = New(clock);
         Retitle(state, "Uno", "titulo");
-        state.MarkSaved("rev2");
+        state.MarkSaved(state.CaptureForSave(), "rev2");
         Assert.False(state.IsDirty);
         Retitle(state, "Dos", "titulo");
         Assert.Equal(2, state.UndoDepth);
@@ -140,7 +140,7 @@ public class EditorStateTests
     {
         var state = New();
         Retitle(state, "Uno");
-        state.MarkSaved("rev2");
+        state.MarkSaved(state.CaptureForSave(), "rev2");
         Retitle(state, "Dos");
         Assert.True(state.IsDirty);
         state.Undo();
@@ -254,6 +254,15 @@ public class EditorStateTests
         state.CopyKey("1,2");
         Assert.Equal("Vol", state.Clipboard!.Title);
         state.CopyKey("5,5");
+        Assert.Null(state.Clipboard);
+    }
+
+    [Fact]
+    public void Recargar_el_perfil_vacia_el_portapapeles()
+    {
+        var state = New();
+        state.CopyKey("1,2");
+        state.Reset(state.Profile, "otra-revision");
         Assert.Null(state.Clipboard);
     }
 }

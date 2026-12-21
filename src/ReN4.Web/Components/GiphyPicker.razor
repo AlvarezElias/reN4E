@@ -1,0 +1,169 @@
+@implements IDisposable
+@inject AppState App
+
+<img src="powered-by-giphy.png" width="180" alt="Powered by GIPHY" />
+<p class="help">Al elegir un GIF se descarga una copia al perfil para usar sin conexión. Se incluye al exportar el perfil. La guía de GIPHY prohíbe guardar copias.</p>
+@if (_enabled)
+{
+    <form @onsubmit="Search" @onsubmit:preventDefault>
+        <label>Buscar en GIPHY <input type="search" maxlength="50" @bind="_query" @bind:event="oninput" placeholder="Por ejemplo, fuego" /></label>
+        <button type="submit" class="btn" disabled="@(_busy || string.IsNullOrWhiteSpace(_query))">Buscar</button>
+        <button type="button" class="btn small" disabled="@_busy" @onclick="() => Configure(null)">Desactivar y borrar clave</button>
+    </form>
+}
+else
+{
+    <p>Para activar el servicio, crea una <a href="https://developers.giphy.com/dashboard/" target="_blank" rel="noreferrer">clave de API de GIPHY</a>. Se guardará en el Llavero de macOS.</p>
+    <label class="btn small file-btn">Elegir archivo .key…
+        <InputFile OnChange="ReadKey" accept=".key" disabled="@_busy" aria-label="Elegir archivo de clave" />
+    </label>
+    <label>Clave de API <input type="password" maxlength="128" autocomplete="off" @bind="_key" @bind:event="oninput" /></label>
+    <button type="button" class="btn" disabled="@(_busy || string.IsNullOrWhiteSpace(_key))" @onclick="() => Configure(_key)">Guardar y activar</button>
+}
+@if (_busy)
+{
+    <p role="status">Cargando…</p>
+}
+@if (_error is not null && _chosen is null)
+{
+    <p class="banner error" role="alert">@_error</p>
+}
+@if (_items is { Count: 0 })
+{
+    <p role="status">No se encontraron GIF.</p>
+}
+else if (_items is not null)
+{
+    <div class="gif-results">
+        @if (_chosen is { } chosen)
+        {
+            <div class="icon-row gif-progress">
+                <div class="icon-thumb">
+                    <img src="@chosen.Preview" alt="@chosen.Title" referrerpolicy="no-referrer" />
+                </div>
+                <div>
+                    @if (_error is null)
+                    {
+                        <div role="status">@(_uploading ? "Copiando el GIF al perfil…" : "Descargando el GIF…")</div>
+                        <small>Al terminar, guardá el perfil para actualizar el N4E.</small>
+                        <button type="button" class="btn small" @onclick="CancelSelection">Cancelar</button>
+                    }
+                    else
+                    {
+                        <div role="alert">@_error</div>
+                        <button type="button" class="btn small" @onclick="() => Choose(chosen)">Reintentar</button>
+                    }
+                </div>
+            </div>
+        }
+        <div class="icon-grid">
+            @foreach (var item in _items)
+            {
+                <button type="button" class="icon-cell" title="@item.Title" aria-pressed="@(_chosen == item ? "true" : "false")" disabled="@_busy" @onclick="() => Choose(item)">
+                    <img src="@item.Preview" alt="@item.Title" loading="lazy" referrerpolicy="no-referrer" />
+                    <span class="icon-cell-name">@item.Credit</span>
+                </button>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
+    [Parameter] public EventCallback<string> OnReady { get; set; }
+    private GifTransfer _transfer = null!;
+    private GiphyItem? _chosen;
+    private bool _uploading;
+    private int _selection;
+    private readonly CancellationTokenSource _stop = new();
+    private bool _enabled;
+    private bool _busy = true;
+    private string _key = "";
+    private string _query = "";
+    private string? _error;
+    private List<GiphyItem>? _items;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _transfer = new GifTransfer(Ctx.Session, App.Api);
+        var result = await App.Api.GiphySettingsAsync(_stop.Token);
+        _enabled = result.Value?.Enabled == true;
+        _error = result.Message;
+        _busy = false;
+    }
+
+    private async Task ReadKey(InputFileChangeEventArgs args)
+    {
+        _key = "";
+        _error = null;
+        try
+        {
+            using var reader = new StreamReader(args.File.OpenReadStream(256, _stop.Token));
+            var key = (await reader.ReadToEndAsync(_stop.Token)).Trim();
+            if (key.Length is >= 8 and <= 128 && key.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))
+                _key = key;
+            else
+                _error = "El archivo debe contener únicamente la clave de GIPHY.";
+        }
+        catch (IOException)
+        {
+            _error = "No se pudo leer el archivo de clave o supera los 256 bytes.";
+        }
+        catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
+    }
+
+    private async Task Configure(string? key)
+    {
+        CancelSelection();
+        _busy = true;
+        _items = null;
+        _key = "";
+        var result = await App.Api.ConfigureGiphyAsync(key, _stop.Token);
+        if (result.IsOk) _enabled = result.Value!.Enabled;
+        _error = result.Message;
+        _busy = false;
+    }
+
+    private async Task Search()
+    {
+        if (_busy || string.IsNullOrWhiteSpace(_query)) return;
+        CancelSelection();
+        _busy = true;
+        _items = null;
+        _error = null;
+        var result = await App.Api.SearchGiphyAsync(_query.Trim(), _stop.Token);
+        _items = result.Value?.Items;
+        _error = result.Message;
+        _busy = false;
+    }
+
+    private void CancelSelection()
+    {
+        _selection++;
+        _chosen = null;
+        _error = null;
+        _transfer.Cancel();
+    }
+
+    private async Task Choose(GiphyItem item)
+    {
+        if (_busy) return;
+        _error = null;
+        var selection = ++_selection;
+        _chosen = item;
+        _uploading = false;
+        await _transfer.RunAsync(item.Id, () =>
+        {
+            _uploading = true;
+            StateHasChanged();
+        }, path => OnReady.InvokeAsync(path), error => _error = error);
+        if (selection == _selection && _error is null) _chosen = null;
+    }
+
+    public void Dispose()
+    {
+        _transfer.Dispose();
+        _stop.Cancel();
+        _stop.Dispose();
+    }
+}

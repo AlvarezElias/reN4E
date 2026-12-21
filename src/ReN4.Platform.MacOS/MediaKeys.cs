@@ -5,6 +5,11 @@ namespace ReN4.Platform.MacOS;
 /// <summary>Values of <c>NX_KEYTYPE_*</c> in <c>IOKit/hidsystem/ev_keymap.h</c>.</summary>
 public enum MediaKey
 {
+    SoundUp = 0,
+    SoundDown = 1,
+    BrightnessUp = 2,
+    BrightnessDown = 3,
+    Mute = 7,
     PlayPause = 16,
     Next = 17,
     Previous = 18,
@@ -13,6 +18,35 @@ public enum MediaKey
 public interface IMediaKeys
 {
     PlatformResult Send(MediaKey key);
+}
+
+/// <summary>
+/// Volume and brightness through the system keys: macOS decides the step (1/16 per press) and shows its own
+/// indicator. A step in percentage points is translated into a number of presses.
+/// </summary>
+public static class SystemKeySteps
+{
+    public const double PointsPerPress = 6.25;
+    public const int MaxPresses = 16;
+
+    /// <summary>Presses for <paramref name="step"/>: round(|step| / 6.25), at least 1 and at most 16.</summary>
+    public static int PressesFor(int step) =>
+        Math.Clamp((int)Math.Round(Math.Abs(step) / PointsPerPress, MidpointRounding.AwayFromZero), 1, MaxPresses);
+
+    /// <summary>Presses the key <paramref name="presses"/> times; stops at the first failure.</summary>
+    public static PlatformResult Press(IMediaKeys media, MediaKey key, int presses)
+    {
+        for (var i = 0; i < presses; i++)
+        {
+            var result = media.Send(key);
+            if (!result.Success)
+            {
+                return result;
+            }
+        }
+
+        return PlatformResult.Ok();
+    }
 }
 
 /// <summary>

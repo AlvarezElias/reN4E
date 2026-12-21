@@ -19,7 +19,8 @@ internal sealed class EngineHarness : IAsyncDisposable
     private readonly List<string> _logs = [];
     private readonly Lock _lock = new();
 
-    public EngineHarness(bool deckAvailable = true, bool realWatcher = false, DeckEngineOptions? options = null, bool withFrontmost = false)
+    public EngineHarness(bool deckAvailable = true, bool realWatcher = false, DeckEngineOptions? options = null, bool withFrontmost = false,
+        Func<bool?>? readDisplayAwake = null, Func<string, bool?>? isAppRunning = null)
     {
         Root = Path.Combine(Path.GetTempPath(), "ren4-engine-tests-" + Guid.NewGuid().ToString("N"));
         Db = Ren4Database.Open(DataPaths.FromRoot(Root), Time).Value!;
@@ -39,10 +40,13 @@ internal sealed class EngineHarness : IAsyncDisposable
             Terminal = Terminal = new FakeTerminal(Calls),
             Keyboard = Keyboard = new FakeKeyboard(Calls),
             MediaKeys = new FakeMediaKeys(Calls),
-            Audio = new FakeAudio(Calls),
+            Audio = Audio = new FakeAudio(Calls),
+            ScreenBrightness = Screen = new FakeScreenBrightness(Calls),
             Shortcuts = Shortcuts = new FakeShortcuts(Calls),
             Frontmost = Frontmost,
             TimeProvider = Time,
+            ReadDisplayAwake = readDisplayAwake,
+            IsAppRunning = isAppRunning,
             WatcherFactory = realWatcher ? null : (_ => Changes = new ManualChangeSource()),
         };
         Engine = new DeckEngine(dependencies, (options ?? new DeckEngineOptions()) with
@@ -85,6 +89,9 @@ internal sealed class EngineHarness : IAsyncDisposable
     public FakeKeyboard Keyboard { get; }
 
     public FakeShortcuts Shortcuts { get; }
+
+    public FakeAudio Audio { get; }
+    public FakeScreenBrightness Screen { get; }
 
     public FakeFrontmost? Frontmost { get; }
 

@@ -28,6 +28,16 @@
       "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
       "additionalProperties": { "type": "string" }
     },
+    "knobs": {
+      "type": "object",
+      "description": "Perillas comunes a todas las páginas, del \"1\" al \"4\". Una página reemplaza una perilla entera si define la del mismo número; con {} la deja vacía a propósito.",
+      "propertyNames": { "pattern": "^[1-4]$" },
+      "additionalProperties": { "$ref": "#/$defs/knob" }
+    },
+    "strip": {
+      "description": "Franja común a todas las páginas. Cada zona y cada deslizamiento se hereda por separado; una página reemplaza una zona definiendo la del mismo número.",
+      "$ref": "#/$defs/strip"
+    },
     "pages": {
       "type": "array",
       "minItems": 1,
@@ -62,7 +72,7 @@
         },
         "knobs": {
           "type": "object",
-          "description": "Perillas del \"1\" al \"4\".",
+          "description": "Perillas del \"1\" al \"4\". Una perilla definida aquí reemplaza entera a la del perfil con el mismo número; con {} la página la deja vacía a propósito.",
           "propertyNames": { "pattern": "^[1-4]$" },
           "additionalProperties": { "$ref": "#/$defs/knob" }
         },
@@ -70,13 +80,47 @@
       },
       "additionalProperties": false
     },
+    "stateSource": {
+      "description": "El estado 1 corresponde a inactivo y el 2 a activo. Si falta la fuente, cada pulsación avanza en ciclo.",
+      "type": "object",
+      "properties": {
+        "type": { "enum": ["audio.muted", "microphone.muted", "app.frontmost", "app.running", "media.playing"] },
+        "bundleId": { "type": "string", "minLength": 1, "pattern": "\\S" }
+      },
+      "required": ["type"],
+      "additionalProperties": false,
+      "oneOf": [
+        { "properties": { "type": { "enum": ["audio.muted", "microphone.muted"] } }, "not": { "required": ["bundleId"] } },
+        { "properties": { "type": { "enum": ["app.frontmost", "app.running"] } }, "required": ["bundleId"] },
+        { "properties": { "type": { "const": "media.playing" }, "bundleId": { "enum": ["com.apple.Music", "com.spotify.client"] } }, "required": ["bundleId"] }
+      ]
+    },
+    "states": {
+      "type": "array",
+      "minItems": 2,
+      "description": "Sin stateSource, cada pulsación corta ejecuta la acción visible y avanza al siguiente estado. Lo omitido se hereda del control.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "icon": { "$ref": "#/$defs/icon" },
+          "style": { "$ref": "#/$defs/style" },
+          "onPress": { "$ref": "#/$defs/action" }
+        },
+        "additionalProperties": false
+      }
+    },
     "key": {
       "type": "object",
       "description": "Una tecla: imagen, estilo y acciones.",
+      "if": { "required": ["stateSource"] },
+      "then": { "required": ["states"], "properties": { "states": { "maxItems": 2 } } },
       "properties": {
         "title": { "type": "string", "description": "Texto que se dibuja en la tecla." },
         "icon": { "$ref": "#/$defs/icon" },
         "style": { "$ref": "#/$defs/style" },
+        "stateSource": { "$ref": "#/$defs/stateSource" },
+        "states": { "$ref": "#/$defs/states" },
         "onPress": { "$ref": "#/$defs/action", "description": "Se ejecuta al presionar la tecla." },
         "onRelease": { "$ref": "#/$defs/action", "description": "Se ejecuta al soltar la tecla." },
         "onLongPress": { "$ref": "#/$defs/action", "description": "Se ejecuta con una pulsación larga, si el equipo la informa." }
@@ -86,11 +130,15 @@
     "knob": {
       "type": "object",
       "description": "Una perilla: giro a cada lado y clic.",
+      "if": { "required": ["stateSource"] },
+      "then": { "required": ["states"], "properties": { "states": { "maxItems": 2 } } },
       "properties": {
         "title": { "type": "string", "description": "Texto que describe la perilla." },
         "icon": { "$ref": "#/$defs/icon" },
         "onRotateLeft": { "$ref": "#/$defs/action", "description": "Se ejecuta por cada paso de giro a la izquierda." },
         "onRotateRight": { "$ref": "#/$defs/action", "description": "Se ejecuta por cada paso de giro a la derecha." },
+        "stateSource": { "$ref": "#/$defs/stateSource" },
+        "states": { "$ref": "#/$defs/states" },
         "onPress": { "$ref": "#/$defs/action", "description": "Se ejecuta al presionar la perilla." }
       },
       "additionalProperties": false
@@ -101,7 +149,7 @@
       "properties": {
         "zones": {
           "type": "object",
-          "description": "Zonas del \"1\" al \"4\".",
+          "description": "Zonas del \"1\" al \"4\". En una página, una zona reemplaza a la del perfil con el mismo número; con {} queda sin acción propia (tocarla hace lo que hace presionar la perilla de abajo).",
           "propertyNames": { "pattern": "^[1-4]$" },
           "additionalProperties": {
             "type": "object",
@@ -120,7 +168,9 @@
     "icon": {
       "type": "object",
       "description": "Imagen de la tecla o perilla.",
+      "not": { "required": ["file", "giphyId"] },
       "properties": {
+        "giphyId": { "type": "string", "pattern": "^[a-zA-Z0-9]{1,64}$" },
         "file": { "type": "string", "description": "Ruta relativa dentro de la carpeta del perfil. No puede ser absoluta ni contener \"..\"." },
         "fit": { "enum": ["contain", "cover"], "description": "Cómo se ajusta la imagen: entera (contain) o llenando el recuadro (cover)." },
         "maxFps": { "type": "integer", "minimum": 1, "maximum": 30, "description": "Cuadros por segundo máximos para un GIF." }
@@ -167,10 +217,13 @@
         { "$ref": "#/$defs/action-audio.volume" },
         { "$ref": "#/$defs/action-audio.mute" },
         { "$ref": "#/$defs/action-device.brightness" },
+        { "$ref": "#/$defs/action-screen.brightness" },
         { "$ref": "#/$defs/action-page.goto" },
         { "$ref": "#/$defs/action-page.next" },
         { "$ref": "#/$defs/action-page.previous" },
         { "$ref": "#/$defs/action-profile.switch" },
+        { "$ref": "#/$defs/action-profile.next" },
+        { "$ref": "#/$defs/action-profile.previous" },
         { "$ref": "#/$defs/action-sequence" },
         { "$ref": "#/$defs/action-delay" },
         { "$ref": "#/$defs/action-shortcut.run" },
@@ -182,8 +235,11 @@
       "description": "Abre o enfoca una app, por bundle id o por ruta. Indica al menos uno.",
       "required": ["type"],
       "anyOf": [{ "required": ["bundleId"] }, { "required": ["path"] }],
+      "not": { "required": ["toggle", "cycleWindows"], "properties": { "toggle": { "const": true }, "cycleWindows": { "const": true } } },
       "properties": {
         "type": { "const": "app.open" },
+        "cycleWindows": { "type": "boolean", "description": "Recorre las ventanas de la app si ya está al frente." },
+        "toggle": { "type": "boolean", "default": false, "description": "Oculta la app si ya está al frente." },
         "bundleId": { "type": "string", "description": "Identificador de la app, por ejemplo com.apple.Safari." },
         "path": { "type": "string", "description": "Ruta de la app (.app)." }
       },
@@ -272,17 +328,21 @@
       "required": ["type", "step"],
       "properties": {
         "type": { "const": "audio.volume" },
-        "step": { "type": "integer", "minimum": -100, "maximum": 100, "not": { "const": 0 }, "description": "Cambio en puntos porcentuales; negativo baja el volumen." }
+        "step": { "type": "integer", "minimum": -100, "maximum": 100, "not": { "const": 0 }, "description": "Cambio en puntos porcentuales; negativo baja el volumen." },
+        "feedback": { "enum": ["silent", "system"], "description": "silent (por defecto): sin indicador. system: usa las teclas de volumen del sistema y macOS muestra su indicador; el paso lo decide macOS (1/16 por pulsación)." }
       },
       "additionalProperties": false
     },
     "action-audio.mute": {
       "type": "object",
-      "description": "Silencia o reactiva el audio del sistema.",
+      "description": "Silencia o reactiva la salida o el micrófono del sistema.",
+      "not": { "required": ["microphone", "feedback"], "properties": { "microphone": { "const": true }, "feedback": { "const": "system" } } },
       "required": ["type", "mode"],
       "properties": {
         "type": { "const": "audio.mute" },
-        "mode": { "enum": ["toggle", "on", "off"], "description": "Alternar, silenciar o reactivar." }
+        "microphone": { "type": "boolean", "description": "Actúa sobre el micrófono predeterminado. Requiere aprobación." },
+        "mode": { "enum": ["toggle", "on", "off"], "description": "Alternar, silenciar o reactivar." },
+        "feedback": { "enum": ["silent", "system"], "description": "silent (por defecto) o system: usa la tecla de silencio del sistema y macOS muestra su indicador." }
       },
       "additionalProperties": false
     },
@@ -294,6 +354,18 @@
       "properties": {
         "type": { "const": "device.brightness" },
         "step": { "type": "integer", "minimum": -100, "maximum": 100, "description": "Cambio relativo en puntos porcentuales." },
+        "value": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Brillo absoluto de 0 a 100." }
+      },
+      "additionalProperties": false
+    },
+    "action-screen.brightness": {
+      "type": "object",
+      "description": "Cambia el brillo de la pantalla del Mac. Indica step o value, no ambos. El paso usa las teclas de brillo del sistema (macOS muestra su indicador); value necesita que el Mac permita fijar el brillo exacto.",
+      "required": ["type"],
+      "oneOf": [{ "required": ["step"] }, { "required": ["value"] }],
+      "properties": {
+        "type": { "const": "screen.brightness" },
+        "step": { "type": "integer", "minimum": -100, "maximum": 100, "not": { "const": 0 }, "description": "Cambio relativo en puntos porcentuales; macOS lo traduce en pulsaciones (1/16 cada una)." },
         "value": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Brillo absoluto de 0 a 100." }
       },
       "additionalProperties": false
@@ -310,16 +382,22 @@
     },
     "action-page.next": {
       "type": "object",
-      "description": "Va a la página siguiente.",
+      "description": "Va a la página siguiente. Con una sola página no hace nada.",
       "required": ["type"],
-      "properties": { "type": { "const": "page.next" } },
+      "properties": {
+        "type": { "const": "page.next" },
+        "wrap": { "type": "boolean", "default": true, "description": "En la última página vuelve a la primera. Con false se queda en la última." }
+      },
       "additionalProperties": false
     },
     "action-page.previous": {
       "type": "object",
-      "description": "Va a la página anterior.",
+      "description": "Va a la página anterior. Con una sola página no hace nada.",
       "required": ["type"],
-      "properties": { "type": { "const": "page.previous" } },
+      "properties": {
+        "type": { "const": "page.previous" },
+        "wrap": { "type": "boolean", "default": true, "description": "En la primera página salta a la última. Con false se queda en la primera." }
+      },
       "additionalProperties": false
     },
     "action-profile.switch": {
@@ -330,6 +408,20 @@
         "type": { "const": "profile.switch" },
         "profile": { "$ref": "#/$defs/id", "description": "Id del perfil de destino." }
       },
+      "additionalProperties": false
+    },
+    "action-profile.next": {
+      "type": "object",
+      "description": "Activa el perfil siguiente, en el orden de sus ids; después del último vuelve al primero.",
+      "required": ["type"],
+      "properties": { "type": { "const": "profile.next" } },
+      "additionalProperties": false
+    },
+    "action-profile.previous": {
+      "type": "object",
+      "description": "Activa el perfil anterior, en el orden de sus ids; antes del primero va al último.",
+      "required": ["type"],
+      "properties": { "type": { "const": "profile.previous" } },
       "additionalProperties": false
     },
     "action-sequence": {

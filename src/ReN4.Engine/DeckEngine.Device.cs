@@ -13,7 +13,19 @@ public sealed partial class DeckEngine
 {
     private void OnScanDue()
     {
-        if (Volatile.Read(ref _device) is not null || Interlocked.CompareExchange(ref _scanning, 1, 0) != 0)
+        if (Volatile.Read(ref _device) is not null)
+        {
+            SpawnState(async () =>
+            {
+                var awake = _deps.ReadDisplayAwake?.Invoke() ?? _displayAwake;
+                if (awake != _displayAwake) await ApplyDisplayAwakeAsync(awake).ConfigureAwait(false);
+                else if (awake) RequestRead();
+            });
+
+            return;
+        }
+
+        if (Interlocked.CompareExchange(ref _scanning, 1, 0) != 0)
         {
             return;
         }
@@ -111,9 +123,16 @@ public sealed partial class DeckEngine
         _geometry = device.Geometry;
         Volatile.Write(ref _router, new InputRouter(
             device.Geometry, _time, _options.LongPress, _options.KnobWindow,
-            () => Volatile.Read(ref _view), _runner.Submit, Emit));
+            () => Volatile.Read(ref _view), _runner.Submit, Emit,
+            surface => SpawnState(() => _displayAwake && _painter is { } painter
+                ? painter.PaintAsync(_view, false, _shutdown.Token, surface)
+                : Task.CompletedTask)));
         _painter = new DeckPainter(
-            device, new ArtBuilder(device.Geometry, _files!), _gifs, _time, OnOverlayElapsed, _log);
+            device, new ArtBuilder(device.Geometry, _files!, _options.LoadGiphy,
+                surface => SpawnState(() => _displayAwake && _painter is { } active
+                    ? active.PaintAsync(_view, false, _shutdown.Token, surface)
+                    : Task.CompletedTask), _options.TraceGif), _gifs, _time, OnOverlayElapsed, _log);
+        _displayAwake = _deps.ReadDisplayAwake?.Invoke() ?? _displayAwake;
         _gifs.SetPaused(!_displayAwake);
 
         TryRestoreFor(device.Serial);
@@ -174,6 +193,7 @@ public sealed partial class DeckEngine
 
             Volatile.Read(ref _router)?.Dispose();
             Volatile.Write(ref _router, null);
+            StopWatchingControls();
             _painter?.Reset();
             _painter = null;
             _gifs.SetPaused(true);
@@ -219,10 +239,22 @@ public sealed partial class DeckEngine
         });
     }
 
+    public void RefreshGiphy() => SpawnState(() =>
+    {
+        _painter?.Art.StopStreams();
+        return _displayAwake && _painter is { } painter
+            ? painter.PaintAsync(_view, false, _shutdown.Token)
+            : Task.CompletedTask;
+    });
+
     private void OnOverlayElapsed(Surface surface) =>
         SpawnState(() =>
         {
-            _painter?.RestoreOverlay(surface);
+            if (_displayAwake)
+            {
+                _painter?.RestoreOverlay(surface);
+            }
+
             return Task.CompletedTask;
         });
 
@@ -236,13 +268,43 @@ public sealed partial class DeckEngine
 
         SpawnState(() =>
         {
-            _painter?.ShowFrame(surface, kind, _options.FrameDuration);
+            if (_displayAwake)
+            {
+                _painter?.ShowFrame(surface, kind, _options.FrameDuration);
+            }
+
             return Task.CompletedTask;
         });
     }
 
+    void IEngineOps.ShowLevel(string control, string label, int? percent, bool muted)
+    {
+        var geometry = Volatile.Read(ref _geometry);
+        if (geometry is null || SurfaceFor(control, geometry) is not { } surface)
+        {
+            return;
+        }
+
+        SpawnState(() =>
+        {
+            if (_displayAwake && _painter is { } painter && painter.Art.BuildLevel(surface.Kind, label, percent, muted) is { } jpeg)
+            {
+                painter.ShowOverlay(surface, jpeg, _options.LevelDuration);
+            }
+
+            return Task.CompletedTask;
+        });
+    }
+
+    /// <summary>The screen that shows a control: a key's own, or for a knob the strip zone above it.</summary>
     private static Surface? SurfaceFor(string control, DeckGeometry geometry)
     {
+        if (control.StartsWith("knobs/", StringComparison.Ordinal)
+            && int.TryParse(control["knobs/".Length..], out var knob) && knob >= 1 && knob <= geometry.Zones)
+        {
+            return new Surface(DeckSurfaceKind.Zone, knob - 1);
+        }
+
         if (control.StartsWith("keys/", StringComparison.Ordinal) && geometry.KeyIndex(control["keys/".Length..]) is { } key)
         {
             return new Surface(DeckSurfaceKind.Key, key);

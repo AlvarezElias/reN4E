@@ -27,6 +27,37 @@ public class ActionTests
     }
 
     [Fact]
+    public async Task Cycle_windows_reaches_the_launcher()
+    {
+        await using var h = await StartAsync(J.Act("app.open", "\"bundleId\":\"org.example.Editor\",\"cycleWindows\":true"), approve: false);
+        await PressAsync(h);
+        Assert.Equal(["cycle:org.example.Editor"], h.Calls.Lines);
+    }
+
+    [Theory]
+    [InlineData("toggle", false, true, true)]
+    [InlineData("on", false, true, true)]
+    [InlineData("off", true, false, true)]
+    [InlineData("toggle", true, true, false)]
+    public async Task Microphone_is_separate_from_output_and_requires_approval(string mode, bool initial, bool expected, bool approved)
+    {
+        await using var h = await StartAsync(J.Act("audio.mute", $"\"mode\":\"{mode}\",\"microphone\":true"), approve: approved);
+        h.Audio.InputMuted = initial;
+        await PressAsync(h);
+        Assert.Equal(expected, h.Audio.InputMuted);
+        if (approved) Assert.Equal(["mic:" + expected], h.Calls.Lines);
+        else Assert.Empty(h.Calls.Lines);
+    }
+
+    [Fact]
+    public async Task App_toggle_expands_the_path_without_approval()
+    {
+        await using var h = await StartAsync(J.Act("app.open", "\"path\": \"~/Applications/Editor.app\", \"toggle\": true"), approve: false);
+        await PressAsync(h);
+        Assert.Equal(["toggle:/home/tester/Applications/Editor.app"], h.Calls.Lines);
+    }
+
+    [Fact]
     public async Task App_open_uses_the_bundle_id_or_the_expanded_path()
     {
         await using var byId = await StartAsync(J.Act("app.open", "\"bundleId\": \"com.apple.Safari\""));

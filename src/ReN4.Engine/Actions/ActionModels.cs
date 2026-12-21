@@ -47,10 +47,19 @@ internal interface IEngineOps
 {
     Task<RuntimeCommandResult> GotoPageAsync(string pageId, CancellationToken cancellationToken);
 
-    /// <summary>Moves by <paramref name="delta"/> pages, wrapping around at both ends.</summary>
-    Task<RuntimeCommandResult> MovePageAsync(int delta, CancellationToken cancellationToken);
+    /// <summary>Moves by <paramref name="delta"/> pages, wrapping around at both ends when <paramref name="wrap"/> is set, and stopping at the first or last page otherwise.</summary>
+    Task<RuntimeCommandResult> MovePageAsync(int delta, bool wrap, CancellationToken cancellationToken);
 
     Task<RuntimeCommandResult> SwitchProfileAsync(string profileId, CancellationToken cancellationToken);
+
+    /// <summary>Activates the profile <paramref name="delta"/> places away, in id order, wrapping around.</summary>
+    Task<RuntimeCommandResult> CycleProfileAsync(int delta, CancellationToken cancellationToken);
+
+    /// <summary>The deck brightness (0-100) after the last change.</summary>
+    int Brightness { get; }
+
+    /// <summary>Shows a level (volume or brightness) on the screen of <paramref name="control"/> for a moment.</summary>
+    void ShowLevel(string control, string label, int? percent, bool muted);
 
     Task<RuntimeCommandResult> ChangeBrightnessAsync(int? step, int? value, CancellationToken cancellationToken);
 

@@ -21,10 +21,14 @@ public static class CliApp
             "  --no-browser   No abre el editor en el navegador.\n" +
             "  --offline      No usa el equipo: solo el servidor y los perfiles.",
             ["user", "port"], ["no-browser", "offline"], CliCommands.RunAsync),
+        new("guide", "Imprime las instrucciones para configurar perfiles con IA.",
+            "ren4 guide", ["user"], [], CliCommands.GuideAsync),
+        new("actions", "Lista las acciones y sus parámetros.",
+            "ren4 actions [--json]", ["user"], ["json"], CliCommands.ActionsAsync),
         new("validate", "Valida un perfil sin ejecutarlo.",
-            "ren4 validate <carpeta|profile.json>\n\n" +
+            "ren4 validate <carpeta|profile.json> [--json]\n\n" +
             "  Acepta la carpeta de un perfil, un profile.json o una carpeta que contiene varios perfiles.",
-            ["user"], [], CliCommands.ValidateAsync),
+            ["user"], ["json"], CliCommands.ValidateAsync),
         new("doctor", "Revisa carpeta de datos, base, puerto, equipo y StreamDock.",
             "ren4 doctor [--port <n>]",
             ["user", "port"], [], CliCommands.DoctorAsync),
@@ -37,13 +41,17 @@ public static class CliApp
         new("open", "Abre el editor en el navegador (reN4 debe estar en ejecución).",
             "ren4 open",
             ["user"], [], CliCommands.OpenAsync),
-        new("import", "Importa perfiles de StreamDock o de un paquete .ren4.",
-            "ren4 import streamdock <carpeta> [--dry-run] [--user <id>]\nren4 import ren4 <archivo.ren4> [--dry-run] [--user <id>]\n\n" +
+        new("import", "Importa perfiles de StreamDock, JSON o un paquete .ren4.",
+            "ren4 import json <archivo> [--replace] [--dry-run] [--user <id>]\nren4 import streamdock <carpeta> [--dry-run] [--all] [--replace] [--user <id>]\nren4 import ren4 <archivo.ren4> [--dry-run] [--user <id>]\n\n" +
             "  streamdock <carpeta>  Convierte los perfiles .sdProfile de esa carpeta (solo lee el origen).\n" +
+            "                        Por defecto importa solo los perfiles del N4E (familia N4).\n" +
             "  ren4 <archivo>        Importa un paquete exportado por reN4.\n" +
-            "  --dry-run             Muestra el informe sin escribir nada en la carpeta de perfiles.\n\n" +
+            "  --all                 (streamdock) Importa también los perfiles de otros equipos, por ejemplo los de fábrica.\n" +
+            "  --replace             (streamdock o json) Si ya existe un perfil con el mismo id, lo reemplaza. Antes guarda un\n" +
+            "                        respaldo .ren4 de esos perfiles en backups/importacion-<fecha y hora>.ren4.\n" +
+            "  --dry-run             Muestra los candidatos y el informe sin escribir nada en la carpeta de perfiles.\n\n" +
             "Sale con 2 si hubo errores o acciones que no se pudieron convertir.",
-            ["user"], ["dry-run"], CliCommands.ImportAsync),
+            ["user"], ["dry-run", "all", "replace"], CliCommands.ImportAsync),
         new("users", "Lista o crea usuarios locales.",
             "ren4 users [list]\nren4 users add <id> <nombre>",
             ["user"], [], CliCommands.UsersAsync),

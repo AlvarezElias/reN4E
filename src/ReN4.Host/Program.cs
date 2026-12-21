@@ -8,13 +8,7 @@ Console.CancelKeyPress += (_, e) =>
     shutdown.Cancel();
 };
 
-using var terminate = System.Runtime.InteropServices.PosixSignalRegistration.Create(
-    System.Runtime.InteropServices.PosixSignal.SIGTERM,
-    context =>
-    {
-        context.Cancel = true;
-        shutdown.Cancel();
-    });
+using var signals = ReN4.Host.ShutdownSignals.Register(shutdown);
 
 return await CliApp.RunAsync(args, new CliContext
 {

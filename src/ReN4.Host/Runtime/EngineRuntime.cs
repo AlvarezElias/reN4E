@@ -19,7 +19,24 @@ internal sealed class EngineRuntime : IDeckRuntime, IAsyncDisposable
         _engine = engine;
     }
 
-    public static EngineRuntime Create(HostServices services, TextWriter log)
+    public static EngineRuntime Create(HostServices services, TextWriter log) =>
+        Create(services, message => WriteLine(log, services.Log, message));
+
+    /// <summary>Console and file both get the engine's messages; a closed terminal must not stop the file.</summary>
+    internal static void WriteLine(TextWriter console, Action<string> file, string message)
+    {
+        file(message);
+        try
+        {
+            console.WriteLine(message);
+        }
+        catch (Exception e) when (e is IOException or ObjectDisposedException or UnauthorizedAccessException)
+        {
+            // The terminal is gone (its tab was closed); the shutdown is already on its way.
+        }
+    }
+
+    internal static EngineRuntime Create(HostServices services, Action<string> log)
     {
         var frontmost = new FrontmostApp();
         var engine = new DeckEngine(
@@ -27,7 +44,9 @@ internal sealed class EngineRuntime : IDeckRuntime, IAsyncDisposable
             new DeckEngineOptions
             {
                 UserId = services.Workspace.Current.UserId,
-                Log = message => log.WriteLine(message),
+                LoadGiphy = (user, id, ct) => Api.GiphyEndpoints.Play(services, user, id, ct),
+                TraceGif = services.Options.TraceGif,
+                Log = log,
             });
         return new EngineRuntime(frontmost, engine);
     }
@@ -44,6 +63,8 @@ internal sealed class EngineRuntime : IDeckRuntime, IAsyncDisposable
         add => _engine.EventRaised += value;
         remove => _engine.EventRaised -= value;
     }
+
+    internal void RefreshGiphy() => _engine.RefreshGiphy();
 
     public RuntimeStatus GetStatus() => _engine.GetStatus();
 

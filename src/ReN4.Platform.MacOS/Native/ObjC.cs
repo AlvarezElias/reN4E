@@ -50,6 +50,12 @@ internal static unsafe partial class ObjC
     public static nint Send(nint receiver, string selector) =>
         ((delegate* unmanaged<nint, nint, nint>)MsgSend)(receiver, sel_registerName(selector));
 
+    public static nint Send(nint receiver, string selector, nint argument) =>
+        ((delegate* unmanaged<nint, nint, nint, nint>)MsgSend)(receiver, sel_registerName(selector), argument);
+
+    public static bool SendForBool(nint receiver, string selector) =>
+        ((delegate* unmanaged<nint, nint, byte>)MsgSend)(receiver, sel_registerName(selector)) != 0;
+
     /// <summary>[receiver selector:int] returning an object or pointer.</summary>
     public static nint Send(nint receiver, string selector, int argument) =>
         ((delegate* unmanaged<nint, nint, int, nint>)MsgSend)(receiver, sel_registerName(selector), argument);

@@ -14,7 +14,13 @@ public sealed class EditorState
     /// <summary>Edits to the same field closer than this are one undo step (typing a title is not 20 steps).</summary>
     public static readonly TimeSpan CoalesceWindow = TimeSpan.FromSeconds(1.5);
 
-    private sealed record Snapshot(long Id, Profile Profile);
+    public sealed class Snapshot
+    {
+        internal Snapshot(long id, Profile profile) => (Id, Profile) = (id, profile);
+
+        internal long Id { get; }
+        public Profile Profile { get; }
+    }
 
     private readonly TimeProvider _clock;
     private readonly List<Snapshot> _undo = [];
@@ -119,13 +125,20 @@ public sealed class EditorState
         return true;
     }
 
-    /// <summary>Marks the current profile as the one on disk, with the revision the server gave.</summary>
-    public void MarkSaved(string revision)
+    /// <summary>Keep the sent version reachable by undo even if typing continues during the request.</summary>
+    public Snapshot CaptureForSave()
     {
-        _savedId = _current.Id;
-        Saved = _current.Profile;
-        Revision = revision;
         _lastKey = null;
+        return _current;
+    }
+
+    internal bool IsCurrent(Snapshot snapshot) => _current == snapshot;
+
+    public void MarkSaved(Snapshot sent, string revision)
+    {
+        _savedId = sent.Id;
+        Saved = sent.Profile;
+        Revision = revision;
         _serverIssues = [];
         _issues = Validate();
         Changed?.Invoke();
@@ -143,6 +156,9 @@ public sealed class EditorState
     {
         _undo.Clear();
         _redo.Clear();
+        // A copied key could carry an action from a version that never reached the history (for example, two
+        // external edits in a row); pasting it later must not look like something typed in the editor.
+        Clipboard = null;
         _current = new Snapshot(_nextId++, profile);
         _savedId = _current.Id;
         Saved = profile;
@@ -171,6 +187,21 @@ public sealed class EditorState
 
     // ---- selection and clipboard ----
 
+    // -1 shows the base fields. Other controls preview their initial position.
+    public int StateIndex { get; private set; } = -1;
+
+    public void PreviewState(int index)
+    {
+        StateIndex = index;
+        Changed?.Invoke();
+    }
+
+    public ControlState Preview(ControlRef control, IReadOnlyList<ControlState>? states)
+    {
+        var index = Selected == control ? StateIndex : 0;
+        return states is not null && index >= 0 && index < states.Count ? states[index] : default;
+    }
+
     public void SelectPage(int index)
     {
         if (index < 0 || index >= Profile.Pages.Count || index == PageIndex) return;
@@ -182,6 +213,7 @@ public sealed class EditorState
     public void Select(ControlRef? control)
     {
         if (Selected == control) return;
+        StateIndex = 0;
         Selected = control;
         Changed?.Invoke();
     }
@@ -190,6 +222,15 @@ public sealed class EditorState
     public bool Reveal(string pointer)
     {
         var location = PointerLocation.Parse(pointer);
+        StateIndex = location.StateIndex ?? -1;
+        if (location is { IsCommon: true, Control: { } common })
+        {
+            // Shared controls show on every page: stay on the current one.
+            Selected = common;
+            Changed?.Invoke();
+            return true;
+        }
+
         if (location.PageIndex is not { } page || page >= Profile.Pages.Count) return false;
         PageIndex = page;
         Selected = location.Control;

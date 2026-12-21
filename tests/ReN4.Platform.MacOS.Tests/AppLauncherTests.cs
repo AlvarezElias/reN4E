@@ -170,14 +170,16 @@ public class AppLauncherTests
     }
 
     [Fact]
-    public async Task OpenApp_ReportsWhatOpenSaid()
+    public async Task OpenApp_NeverRepeatsWhatOpenSaid()
     {
-        var runner = new FakeProcessRunner(_ => FakeProcessRunner.Exit(1, error: "Unable to find application with bundle id com.example.Missing\n"));
+        var runner = new FakeProcessRunner(_ => FakeProcessRunner.Exit(1, error: "The file miapp://hook?token=XYZ123 does not exist\n"));
 
         var result = await new AppLauncher(runner).OpenAppAsync("com.example.Missing");
 
         Assert.False(result.Success);
-        Assert.Contains("Unable to find application", result.Message);
+        Assert.StartsWith("No se pudo abrir", result.Message);
+        Assert.DoesNotContain("XYZ123", result.Message);
+        Assert.DoesNotContain("does not exist", result.Message);
     }
 
     [Fact]

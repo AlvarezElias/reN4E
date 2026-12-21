@@ -8,18 +8,18 @@
     }
 
     <ul class="history-list">
-        @foreach (var (item, index) in Ctx.Session.History.Select((h, i) => (h, i)))
+        @foreach (var item in Ctx.Session.History)
         {
             <li @key="item.Id">
                 <div>
                     <strong>@item.CreatedAt.ToLocalTime().ToString("d MMM yyyy, HH:mm:ss")</strong>
                     <span class="muted">· @SourceText(item.Source) · <code>@item.Revision[..Math.Min(8, item.Revision.Length)]</code></span>
-                    @if (index == 0)
+                    @if (item.Revision == Ctx.State.Revision)
                     {
-                        <span class="badge ok">Más reciente</span>
+                        <span class="badge ok">En disco</span>
                     }
                 </div>
-                @if (index > 0)
+                @if (item.Revision != Ctx.State.Revision)
                 {
                     <button type="button" class="btn small" @onclick="() => _restoring = item">Restaurar</button>
                 }
@@ -47,7 +47,7 @@
     private static string SourceText(string source) => source switch
     {
         "editor" => "guardado desde el editor",
-        "file" => "versión del archivo editada a mano",
+        "file" => "versión anterior del archivo",
         _ => source,
     };
 

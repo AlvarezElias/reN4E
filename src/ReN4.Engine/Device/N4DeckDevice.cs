@@ -33,9 +33,9 @@ public sealed class N4DeckDevice : IDeckDevice
     public void SetImages(IReadOnlyList<DeckImage> images)
     {
         var model = _device.Model;
-        _device.SetImages(images.Select(image => (
+        _device.SetTrackedImages(images.Select(image => (
             image.Kind == DeckSurfaceKind.Key ? model.KeyImageIds[image.Index] : model.ZoneImageIds[image.Index],
-            image.Jpeg)));
+            image.Jpeg, image.Probe)));
     }
 
     public void SetBrightness(int percent) => _device.SetBrightness(percent);

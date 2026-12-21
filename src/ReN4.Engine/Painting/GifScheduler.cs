@@ -16,6 +16,9 @@ internal sealed class GifScheduler : IDisposable
         public required AnimatedArt Art { get; init; }
         public int Index { get; set; }
         public int ShownIndex { get; set; }
+        public bool NeedsRedraw { get; set; }
+        public bool Pending => NeedsRedraw || ShownIndex != Index;
+        public long LastSent { get; set; }
         public long NextDueMs { get; set; }
         public int LoopsDone { get; set; }
         public bool Finished { get; set; }
@@ -31,6 +34,7 @@ internal sealed class GifScheduler : IDisposable
     private double _tokens;
     private long _lastRefillMs;
     private bool _allPaused;
+    private long _sequence;
 
     /// <param name="onDue">Raised from the timer thread when frames are due; the engine then calls <see cref="Tick"/>.</param>
     public GifScheduler(TimeProvider time, int maxUpdatesPerSecond, Action onDue)
@@ -48,16 +52,20 @@ internal sealed class GifScheduler : IDisposable
 
     private long NowMs => (long)_time.GetElapsedTime(_origin).TotalMilliseconds;
 
-    /// <summary>Starts an animation at its first frame, which the caller has already drawn.</summary>
-    public void Set(Surface surface, AnimatedArt art)
+    /// <summary>Returns the frame for a page repaint, preserving progress when waking or clearing an overlay.</summary>
+    public byte[] Set(Surface surface, AnimatedArt art)
     {
-        _animations[surface] = new Animation
+        if (!_animations.TryGetValue(surface, out var a) || a.Art.Key != art.Key)
         {
-            Art = art,
-            NextDueMs = NowMs + art.Frames[0].DurationMs,
-            Paused = false,
-        };
+            a = new Animation { Art = art, NextDueMs = NowMs + art.Frames[0].DurationMs };
+            _animations[surface] = a;
+        }
+
+        a.Paused = false;
+        a.ShownIndex = a.Index;
+        a.NeedsRedraw = false;
         Reschedule();
+        return art.Frames[a.Index].Jpeg;
     }
 
     public void Remove(Surface surface)
@@ -73,9 +81,6 @@ internal sealed class GifScheduler : IDisposable
         _animations.Clear();
         Reschedule();
     }
-
-    public bool IsAnimating(Surface surface, string artKey) =>
-        _animations.TryGetValue(surface, out var a) && a.Art.Key == artKey;
 
     /// <summary>The frame an animation is on, so a temporary overlay can be drawn over it and removed later.</summary>
     public byte[]? CurrentFrame(Surface surface) =>
@@ -96,7 +101,7 @@ internal sealed class GifScheduler : IDisposable
         if (_animations.TryGetValue(surface, out var a))
         {
             a.Paused = false;
-            a.ShownIndex = -1;
+            a.NeedsRedraw = true;
             Reschedule();
         }
     }
@@ -111,7 +116,7 @@ internal sealed class GifScheduler : IDisposable
             foreach (var a in _animations.Values)
             {
                 a.NextDueMs = now + a.Art.Frames[a.Index].DurationMs;
-                a.ShownIndex = -1;
+                a.NeedsRedraw = true;
             }
         }
 
@@ -126,7 +131,8 @@ internal sealed class GifScheduler : IDisposable
         var images = new List<DeckImage>();
         if (!_allPaused)
         {
-            foreach (var (surface, animation) in _animations.OrderBy(p => p.Value.NextDueMs))
+            // Synchronized keys and zones tie on due time. Serve the least recently drawn first.
+            foreach (var (surface, animation) in _animations.OrderBy(p => p.Value.LastSent))
             {
                 if (animation.Paused)
                 {
@@ -134,9 +140,11 @@ internal sealed class GifScheduler : IDisposable
                 }
 
                 Advance(animation, now);
-                if (animation.ShownIndex != animation.Index && _tokens >= 1)
+                if (animation.Pending && _tokens >= 1)
                 {
                     _tokens -= 1;
+                    animation.LastSent = ++_sequence;
+                    animation.NeedsRedraw = false;
                     animation.ShownIndex = animation.Index;
                     images.Add(new DeckImage(surface.Kind, surface.Index, animation.Art.Frames[animation.Index].Jpeg));
                 }
@@ -211,7 +219,7 @@ internal sealed class GifScheduler : IDisposable
             }
 
             long? due = null;
-            if (animation.ShownIndex != animation.Index)
+            if (animation.Pending)
             {
                 // A frame is waiting for room in the update budget.
                 due = now + (_tokens >= 1 ? 0 : (long)Math.Ceiling((1 - _tokens) * 1000.0 / _updatesPerSecond));

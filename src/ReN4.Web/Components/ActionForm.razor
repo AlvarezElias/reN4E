@@ -13,11 +13,21 @@
     @switch (Action)
     {
         case AppOpenAction a:
-            <TextField Label="Identificador de la app (bundle id)" Value="@a.BundleId" Path="@P("bundleId")" Mono="true"
-                       Placeholder="com.apple.Safari" Help="Es el identificador que macOS da a la app. Si no lo conoces, usa la ruta."
-                       ValueChanged="@(v => Set(a with { BundleId = N(v) }, "bundleId"))" />
-            <TextField Label="Ruta de la app (opcional)" Value="@a.Path" Path="@P("path")" Mono="true"
-                       Placeholder="/Applications/Safari.app" ValueChanged="@(v => Set(a with { Path = N(v) }, "path"))" />
+            <AppPicker BundleId="@a.BundleId" AppPath="@a.Path"
+                       OnPick="@(app => Ctx.SetAction(Pointer, a with { BundleId = app.BundleId, Path = null }))" />
+            <details class="app-manual">
+                <summary>Ingresar identificador o ruta manualmente</summary>
+                <TextField Label="Identificador de la app" Value="@a.BundleId" Path="@P("bundleId")" Mono="true"
+                           Placeholder="com.apple.Safari" ValueChanged="@(v => Set(a with { BundleId = N(v), Path = null }, "bundleId"))" />
+                <TextField Label="Ruta de la app" Value="@a.Path" Path="@P("path")" Mono="true"
+                           Placeholder="/Applications/Safari.app" ValueChanged="@(v => Set(a with { Path = N(v), BundleId = null }, "path"))" />
+            </details>
+            <CheckField Label="Alternar visibilidad" Value="@(a.Toggle == true)"
+                        Help="Si la app está al frente, la oculta sin cerrarla. Vuelve a pulsar para mostrarla."
+                        ValueChanged="@(v => Set(a with { Toggle = v ? true : null, CycleWindows = null }, "toggle"))" />
+            <CheckField Label="Recorrer ventanas" Value="@(a.CycleWindows == true)"
+                        Help="Si la app está al frente, pasa a otra ventana visible. Requiere Accesibilidad."
+                        ValueChanged="@(v => Set(a with { CycleWindows = v ? true : null, Toggle = null }, "cycleWindows"))" />
             break;
         case UrlOpenAction a:
             <TextField Label="Dirección" Value="@a.Url" Path="@P("url")" Mono="true" Placeholder="https://ejemplo.com"
@@ -89,11 +99,42 @@
             <NumberField Label="Cambio de volumen" Value="@a.Step" Path="@P("step")" Min="-100" Max="100"
                          Help="Positivo sube, negativo baja. En una perilla se aplica en cada clic de giro."
                          ValueChanged="@(v => Set(a with { Step = v }, "step"))" />
+            <CheckField Label="Mostrar el indicador de macOS" Value="@(a.Feedback == "system")"
+                        Help="Usa las teclas de volumen del sistema: macOS muestra su indicador y su sonido, y decide el paso."
+                        ValueChanged="@(v => Set(a with { Feedback = v ? "system" : null }, "feedback"))" />
             break;
         case AudioMuteAction a:
+            <CheckField Label="Silenciar el micrófono del sistema" Value="@(a.Microphone == true)"
+                        Help="Silencia la entrada predeterminada del Mac si lo permite. El botón de Meet puede seguir mostrando el micrófono activo. Requiere aprobación."
+                        ValueChanged="@(v => Set(a with { Microphone = v ? true : null, Feedback = null }, "microphone"))" />
             <SelectField Label="Modo" Value="@a.Mode" Path="@P("mode")"
                          Options="@(ActionKinds.MuteModes.Select(m => (m, ActionKinds.MuteLabel(m))).ToList())"
                          ValueChanged="@(v => Set(a with { Mode = v }, "mode"))" />
+            @if (a.Microphone != true)
+            {
+                <CheckField Label="Mostrar el indicador de macOS" Value="@(a.Feedback == "system")"
+                            Help="Usa la tecla de silencio para mostrar el indicador de macOS."
+                            ValueChanged="@(v => Set(a with { Feedback = v ? "system" : null }, "feedback"))" />
+            }
+            break;
+        case ScreenBrightnessAction a:
+            var screenByValue = a.Value is not null;
+            <SelectField Label="Cómo cambiar el brillo" Value="@(screenByValue ? "value" : "step")"
+                         Options="@(new List<(string, string)> { ("step", "Subir o bajar en pasos"), ("value", "Fijar un valor") })"
+                         ValueChanged="@(v => Set(v == "value" ? new ScreenBrightnessAction { Value = 50 } : new ScreenBrightnessAction { Step = 10 }, "mode"))" />
+            @if (screenByValue)
+            {
+                <NumberField Label="Brillo (0 a 100)" Value="@a.Value" Path="@P("value")" Min="0" Max="100"
+                             Help="Algunos Mac no permiten fijar el brillo exacto; usa un paso si falla."
+                             ValueChanged="@(v => Set(a with { Value = v }, "value"))" />
+            }
+            else
+            {
+                <NumberField Label="Cambio de brillo" Value="@a.Step" Path="@P("step")" Min="-100" Max="100"
+                             Help="Positivo sube, negativo baja. macOS muestra su indicador y decide el paso real."
+                             ValueChanged="@(v => Set(a with { Step = v }, "step"))" />
+            }
+
             break;
         case DeviceBrightnessAction a:
             var byValue = a.Value is not null;
@@ -118,11 +159,23 @@
                          Options="@(Ctx.State.Profile.Pages.Select(p => (p.Id, p.Name ?? p.Id)).ToList())"
                          ValueChanged="@(v => Set(a with { Page = v }, "page"))" />
             break;
-        case PageNextAction:
-            <p class="help">Avanza a la página siguiente y, desde la última, vuelve a la primera.</p>
+        case PageNextAction a:
+            <p class="help">Avanza a la página siguiente. Con una sola página no hace nada.</p>
+            <CheckField Label="Dar la vuelta" Value="@(a.Wrap != false)"
+                        Help="Desde la última página, vuelve a la primera."
+                        ValueChanged="@(v => Set(a with { Wrap = v ? null : false }, "wrap"))" />
             break;
-        case PagePreviousAction:
-            <p class="help">Retrocede a la página anterior y, desde la primera, salta a la última.</p>
+        case PagePreviousAction a:
+            <p class="help">Retrocede a la página anterior. Con una sola página no hace nada.</p>
+            <CheckField Label="Dar la vuelta" Value="@(a.Wrap != false)"
+                        Help="Desde la primera página, salta a la última."
+                        ValueChanged="@(v => Set(a with { Wrap = v ? null : false }, "wrap"))" />
+            break;
+        case ProfileNextAction:
+            <p class="help">Activa el perfil siguiente, en el orden de sus ids. Después del último vuelve al primero.</p>
+            break;
+        case ProfilePreviousAction:
+            <p class="help">Activa el perfil anterior, en el orden de sus ids. Antes del primero salta al último.</p>
             break;
         case ProfileSwitchAction a:
             <SelectField Label="Perfil" Value="@a.Profile" Path="@P("profile")" Placeholder="Elige un perfil…"

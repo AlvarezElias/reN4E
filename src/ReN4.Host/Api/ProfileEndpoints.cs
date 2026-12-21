@@ -39,7 +39,7 @@ internal static class ProfileEndpoints
                 return;
             }
 
-            var result = await Profiles().CreateAsync(body, context.RequestAborted).ConfigureAwait(false);
+            var result = await Profiles().CreateAsync(body, ApproveEdited(context), context.RequestAborted).ConfigureAwait(false);
             if (result.IsOk)
             {
                 context.Response.Headers.Location = "/api/profiles/" + result.Value!.Id;
@@ -65,7 +65,7 @@ internal static class ProfileEndpoints
                 return;
             }
 
-            var result = await Profiles().UpdateAsync(id, body, expected, context.RequestAborted).ConfigureAwait(false);
+            var result = await Profiles().UpdateAsync(id, body, expected, ApproveEdited(context), context.RequestAborted).ConfigureAwait(false);
             if (result.IsOk)
             {
                 await Reload(id, context).ConfigureAwait(false);
@@ -206,6 +206,13 @@ internal static class ProfileEndpoints
                 HostJsonContext.Default.ApprovalChangeResponse).ConfigureAwait(false);
         }
     }
+
+    /// <summary>
+    /// <c>?approveEdited=true</c>: the editor asks to approve what the user just wrote. Anything else (missing, empty,
+    /// or another value) is false, so a mistaken client never approves by accident.
+    /// </summary>
+    private static bool ApproveEdited(HttpContext context) =>
+        string.Equals(context.Request.Query["approveEdited"].ToString(), "true", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Accepts <c>"abc"</c>, <c>W/"abc"</c> or a bare value; null when empty.</summary>
     internal static string? ParseIfMatch(string header)

@@ -50,7 +50,7 @@ public sealed record ApiResult<T>(
 /// Talks to the local API. Writes carry the CSRF token from <c>/api/session</c>; the session cookie travels by itself
 /// because the browser sends it to the same origin. No call throws: failures come back as a status and a message.
 /// </summary>
-public sealed class ApiClient(HttpClient http)
+public sealed partial class ApiClient(HttpClient http)
 {
     public const string CsrfHeader = "X-ReN4-CSRF";
 
@@ -84,10 +84,14 @@ public sealed class ApiClient(HttpClient http)
     public Task<ApiResult<SaveResponse>> CreateProfileAsync(Profile profile, CancellationToken ct = default) =>
         SendAsync("/api/profiles", HttpMethod.Post, JsonContent(profile), WebJsonContext.Default.SaveResponse, ct);
 
-    /// <summary>Saves with <c>If-Match</c>. A 409 means the file changed on disk since <paramref name="revision"/>.</summary>
-    public Task<ApiResult<SaveResponse>> SaveProfileAsync(string id, Profile profile, string revision, CancellationToken ct = default) =>
+    /// <summary>
+    /// Saves with <c>If-Match</c>. A 409 means the file changed on disk since <paramref name="revision"/>.
+    /// <paramref name="approveEdited"/> approves the sensitive actions the user wrote in this editor; only the editor sets it.
+    /// </summary>
+    public Task<ApiResult<SaveResponse>> SaveProfileAsync(
+        string id, Profile profile, string revision, bool approveEdited = false, CancellationToken ct = default) =>
         SendAsync(
-            $"/api/profiles/{Uri.EscapeDataString(id)}",
+            $"/api/profiles/{Uri.EscapeDataString(id)}" + (approveEdited ? "?approveEdited=true" : ""),
             HttpMethod.Put,
             JsonContent(profile),
             WebJsonContext.Default.SaveResponse,
@@ -170,6 +174,18 @@ public sealed class ApiClient(HttpClient http)
 
     public const string ExportAllUrl = "/api/export";
 
+    public Task<ApiResult<AppListResponse>> AppsAsync() =>
+        GetAsync("/api/apps", WebJsonContext.Default.AppListResponse, default);
+
+    public Task<ApiResult<AppListSettings>> SetAppListAsync(bool enabled) =>
+        SendAsync("/api/apps/settings", HttpMethod.Put,
+            JsonContent(new AppListSettings(enabled), WebJsonContext.Default.AppListSettings),
+            WebJsonContext.Default.AppListSettings, default);
+
+    public Task<ApiResult<JsonImportResponse>> ImportJsonAsync(JsonImportRequest request, CancellationToken ct = default) =>
+        SendAsync("/api/import/json", HttpMethod.Post,
+            JsonContent(request, WebJsonContext.Default.JsonImportRequest), WebJsonContext.Default.JsonImportResponse, ct);
+
     public Task<ApiResult<ImportReport>> ImportRen4Async(Stream package, CancellationToken ct = default)
     {
         var content = new StreamContent(package);
@@ -177,11 +193,23 @@ public sealed class ApiClient(HttpClient http)
         return SendAsync("/api/import/ren4", HttpMethod.Post, content, WebJsonContext.Default.ImportReport, ct);
     }
 
-    public Task<ApiResult<ImportReport>> ImportStreamDockAsync(string path, bool reflow, CancellationToken ct = default) =>
+    /// <summary>Lists the profiles in a StreamDock folder with their device type. Writes nothing.</summary>
+    public Task<ApiResult<StreamDockAnalysis>> AnalyzeStreamDockAsync(string path, CancellationToken ct = default) =>
+        SendAsync(
+            "/api/import/streamdock/analyze",
+            HttpMethod.Post,
+            JsonContent(new StreamDockAnalyzeRequest(path), WebJsonContext.Default.StreamDockAnalyzeRequest),
+            WebJsonContext.Default.StreamDockAnalysis,
+            ct);
+
+    /// <param name="profiles">Source ids from the analysis; without them the host imports only the N4 family.</param>
+    /// <param name="replace">Replace profiles with the same id (the host saves a backup first).</param>
+    public Task<ApiResult<ImportReport>> ImportStreamDockAsync(
+        string path, bool reflow, IReadOnlyList<string>? profiles = null, bool replace = false, CancellationToken ct = default) =>
         SendAsync(
             "/api/import/streamdock",
             HttpMethod.Post,
-            JsonContent(new StreamDockImportRequest(path, reflow), WebJsonContext.Default.StreamDockImportRequest),
+            JsonContent(new StreamDockImportRequest(path, reflow, profiles, replace), WebJsonContext.Default.StreamDockImportRequest),
             WebJsonContext.Default.ImportReport,
             ct);
 

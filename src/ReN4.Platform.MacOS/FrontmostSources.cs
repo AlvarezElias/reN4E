@@ -90,15 +90,15 @@ public sealed unsafe class ProcessManagerSource : IFrontmostAppSource
 {
     public string Name => "GetFrontProcess + NSRunningApplication";
 
-    public ValueTask<string?> GetBundleIdAsync(CancellationToken cancellationToken = default)
+    public ValueTask<string?> GetBundleIdAsync(CancellationToken cancellationToken = default) =>
+        ValueTask.FromResult(FrontPid() is { } pid ? RunningApplication.BundleIdForPid(pid) : null);
+
+    internal static int? FrontPid()
     {
         ApplicationServices.ProcessSerialNumber psn = default;
-        if (ApplicationServices.GetFrontProcess(&psn) != 0)
-            return ValueTask.FromResult<string?>(null);
         int pid;
-        if (ApplicationServices.GetProcessPID(&psn, &pid) != 0)
-            return ValueTask.FromResult<string?>(null);
-        return ValueTask.FromResult(RunningApplication.BundleIdForPid(pid));
+        return ApplicationServices.GetFrontProcess(&psn) == 0 && ApplicationServices.GetProcessPID(&psn, &pid) == 0
+            ? pid : null;
     }
 }
 

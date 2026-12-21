@@ -134,7 +134,8 @@ public sealed class PermissionsReport
         [
             new("accessibility", "Accesibilidad", accessibility,
                 "Hace falta para enviar atajos de teclado, escribir texto y usar las teclas multimedia. Sin ella esas acciones no hacen nada.",
-                $"Abre {PrivacyPath} > Accesibilidad y activa la app desde la que ejecutas ren4 (Terminal, o ren4 si usas la app). " +
+                $"Abre {PrivacyPath} > \"Device Control and Data Access\" (\"Accesibilidad\" en macOS anteriores) y activa la app " +
+                "desde la que ejecutas ren4 (Terminal, o ren4 si usas la app); si no está, agrégala con +. Después vuelve a arrancar ren4. " +
                 "Si ya estaba activada y falla, quítala de la lista y vuelve a agregarla."),
             new("automation-terminal", "Automatización de Terminal", terminal,
                 "Hace falta para la acción \"comando en Terminal\", que controla Terminal.app con AppleScript.",

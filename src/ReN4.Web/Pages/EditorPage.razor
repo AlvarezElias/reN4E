@@ -50,11 +50,25 @@ else
                 <span class="save-state @(state.IsDirty ? "dirty" : "clean")" role="status">
                     @(Session.Saving ? "Guardando…" : state.IsDirty ? "Cambios sin guardar" : "Guardado")
                 </span>
+                @if (_ctx.ActivationBlock is { } reason)
+                {
+                    <span class="muted" role="status">@reason</span>
+                }
+                else if (state.CurrentPage is { } page)
+                {
+                    var active = state.Profile.Pages.FirstOrDefault(p => _ctx.IsActivePage(p.Id));
+                    @if (active is not null)
+                    {
+                        <span class="badge ok" role="status">Página «@(active.Name ?? active.Id)» activa en el N4E</span>
+                    }
+                    @if (active?.Id != page.Id)
+                    {
+                        <button class="btn small" @onclick="_ctx.ActivateAsync">@(active is null ? "Activar en el equipo" : $"Mostrar «{page.Name ?? page.Id}»")</button>
+                    }
+                }
                 <span class="spacer"></span>
-                <button class="btn" disabled="@(!state.CanUndo)" @onclick="Undo" title="Deshacer (Ctrl/Cmd+Z)">Deshacer</button>
-                <button class="btn" disabled="@(!state.CanRedo)" @onclick="Redo" title="Rehacer (Ctrl/Cmd+Mayús+Z)">Rehacer</button>
-                <button class="btn primary" disabled="@(Session.Saving || (!state.IsDirty && Session.LoadKind == LoadKind.Loaded))" @onclick="Save"
-                        title="Guardar (Ctrl/Cmd+S)">Guardar</button>
+                <button class="btn primary save-profile" disabled="@(Session.Saving || (!state.IsDirty && Session.LoadKind == LoadKind.Loaded))" @onclick="Save"
+                        title="Guardar (Ctrl/Cmd+S)">Guardar perfil</button>
             </div>
 
             @if (state.Issues.Errors > 0)
@@ -86,34 +100,56 @@ else
 
             <div class="editor-main">
                 <section class="deck-wrap" aria-label="Réplica del equipo">
-                    <DeckView />
-                    <p class="help center">
-                        Presiona una tecla del equipo y se resaltará aquí. @(App.Live.IsShowing(Id, null) ? "Este perfil está activo en el equipo." : "")
-                        @if (!App.Live.IsShowing(Id, null))
-                        {
-                            <button type="button" class="link" @onclick="Activate">Activarlo en el equipo</button>
-                        }
-                    </p>
-                </section>
-
-                <aside class="inspector" aria-label="Panel de edición">
-                    <div class="tablist inspector-tabs" role="tablist" aria-label="Secciones">
-                        @TabButton(Tab.Control, "Control")
-                        @TabButton(Tab.Profile, "Perfil")
+                    <div class="deck-tools row">
+                        <strong>Tu N4E</strong>
+                        <span class="spacer"></span>
+                        <AssistantDialog Current="state.Profile" HasUnsavedChanges="state.IsDirty" OnReplaced="Reload" />
+                        <button class="btn" disabled="@(!state.CanUndo)" @onclick="Undo" title="Deshacer (Ctrl/Cmd+Z)">Deshacer</button>
+                        <button class="btn" disabled="@(!state.CanRedo)" @onclick="Redo" title="Rehacer (Ctrl/Cmd+Mayús+Z)">Rehacer</button>
+                    </div>
+                    <DeckView OnPick="OpenControl" />
+                    <div class="profile-tools" role="group" aria-label="Herramientas del perfil">
+                        @TabButton(Tab.Control, state.Selected?.Label ?? "Editar controles")
+                        @TabButton(Tab.Profile, "Ajustes del perfil")
                         @TabButton(Tab.Approvals, "Aprobaciones", Session.Approvals.Count(a => !a.Approved && a.Approvable))
                         @TabButton(Tab.Issues, "Problemas", state.Issues.All.Count)
                         @TabButton(Tab.History, "Historial")
                     </div>
-                    <div class="inspector-body" role="tabpanel">
+                </section>
+
+                <aside class="inspector" tabindex="-1" @ref="_panel" aria-label="Panel de edición">
+                    <div class="inspector-body" @key="(_tab, state.PageIndex, state.Selected)">
                         @switch (_tab)
                         {
                             case Tab.Control when state.Selected is not null:
                                 <ControlPanel OnReviewApproval="Review" />
                                 break;
                             case Tab.Control:
-                                <div class="empty small">
-                                    <h2>Elige un control</h2>
-                                    <p>Haz clic en una tecla, una zona o una perilla de la réplica para editarla. También puedes presionarla en el equipo.</p>
+                                <div class="start-edit">
+                                    <h2>¿Qué querés configurar?</h2>
+                                    <p>Elegí un control en la vista previa. Presionarlo en el N4E puede ejecutar su acción.</p>
+                                    <h3>Teclas</h3>
+                                    <p>Elegí una de las diez teclas para asignar una acción, un atajo o una imagen. Arrastrala sobre otra para intercambiarlas.</p>
+                                    <h3>Pantalla táctil</h3>
+                                    <p>Cambiá la imagen o la acción al tocar cada zona.</p>
+                                    <div class="row">
+                                        @for (var i = 1; i <= 4; i++)
+                                        {
+                                            var zone = ControlRef.Zone(i);
+                                            <button class="btn" @onclick="() => state.Select(zone)">@zone.Label</button>
+                                        }
+                                    </div>
+                                    <h3>Perillas</h3>
+                                    <p>Elegí qué pasa al girar o presionar.</p>
+                                    <div class="row">
+                                        @for (var i = 1; i <= 4; i++)
+                                        {
+                                            var dial = ControlRef.Knob(i);
+                                            var spec = EffectiveControls.Knob(state.Profile, state.PageIndex, dial.Id);
+                                            <button class="btn" @onclick="() => state.Select(dial)">@(spec?.Title ?? dial.Label)</button>
+                                        }
+                                    </div>
+                                    <button class="btn swipe-action" @onclick="() => state.Select(ControlRef.Strip)">↔ Configurar deslizamientos</button>
                                 </div>
                                 break;
                             case Tab.Profile:
@@ -218,6 +254,11 @@ else
             _shortcutsStarted = true;
             await Shortcuts.StartAsync();
         }
+        if (_showPanel)
+        {
+            _showPanel = false;
+            await Shortcuts.RevealAsync(_panel, narrowOnly: true);
+        }
     }
 
     private void Watch(EditorState? state)
@@ -235,15 +276,25 @@ else
         InvokeAsync(StateHasChanged);
     }
 
+    private ElementReference _panel;
+    private bool _showPanel;
+
+    private void OpenControl() => OpenPanel(Tab.Control);
+
+    private void OpenPanel(Tab tab)
+    {
+        _tab = tab;
+        _showPanel = true;
+    }
+
     private RenderFragment TabButton(Tab tab, string label, int count = 0) => builder =>
     {
         var selected = _tab == tab;
         builder.OpenElement(0, "button");
         builder.AddAttribute(1, "type", "button");
-        builder.AddAttribute(2, "role", "tab");
-        builder.AddAttribute(3, "class", "tab" + (selected ? " active" : ""));
-        builder.AddAttribute(4, "aria-selected", selected ? "true" : "false");
-        builder.AddAttribute(5, "onclick", EventCallback.Factory.Create(this, () => _tab = tab));
+        builder.AddAttribute(3, "class", "btn" + (selected ? " current" : ""));
+        builder.AddAttribute(4, "aria-pressed", selected ? "true" : "false");
+        builder.AddAttribute(5, "onclick", EventCallback.Factory.Create(this, () => OpenPanel(tab)));
         builder.AddContent(6, label);
         if (count > 0)
         {
@@ -279,8 +330,8 @@ else
         switch (outcome.Kind)
         {
             case SaveKind.Saved:
-                App.Live.Notify(NoticeKind.Info, "Perfil guardado.");
-                App.Live.Notify(NoticeKind.Info, "El equipo ya usa la versión nueva.");
+                App.Live.Notify(NoticeKind.Info, Session.State?.IsDirty == true ? "Se guardó la versión enviada. Quedan cambios sin guardar." : "Perfil guardado.");
+                NotifyApproved(outcome);
                 await App.RefreshProfilesAsync();
                 break;
             case SaveKind.Conflict:
@@ -296,13 +347,18 @@ else
         }
     }
 
+    private void NotifyApproved(SaveOutcome outcome)
+    {
+        if (outcome.Approved is { Count: > 0 } approved) App.Live.Notify(NoticeKind.Info, ApprovedNotice.Format(approved));
+    }
+
     private async Task Overwrite()
     {
         _showConflict = false;
         var outcome = await Session.OverwriteAsync();
         if (outcome.IsSaved)
         {
-            App.Live.Notify(NoticeKind.Info, "Guardado: tu versión reemplazó a la del disco.");
+            App.Live.Notify(NoticeKind.Info, "Guardado: tu versión reemplazó a la del disco. No se aprobó ninguna acción: revisa el panel de aprobaciones.");
             await App.RefreshProfilesAsync();
         }
         else if (outcome.Kind == SaveKind.Conflict)
@@ -328,12 +384,6 @@ else
         _loadMessage = outcome.Message;
         Watch(Session.State);
         await App.RefreshProfilesAsync();
-    }
-
-    private async Task Activate()
-    {
-        var result = await App.Api.ActivateProfileAsync(Id, Session.State?.CurrentPage?.Id);
-        App.Notify(result, "Perfil activado en el equipo.");
     }
 
     private void Guard(LocationChangingContext context)

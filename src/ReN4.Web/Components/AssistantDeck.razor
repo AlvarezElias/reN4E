@@ -1,0 +1,29 @@
+@using ReN4.Core.Json
+
+@if (_state is not null)
+{
+    <div class="row">
+        @for (int i = 0; i < _state.Profile.Pages.Count; i++)
+        {
+            var index = i;
+            var page = _state.Profile.Pages[index];
+            <button class="btn small" aria-pressed="@(_state.PageIndex == index ? "true" : "false")"
+                    @onclick="() => _state.SelectPage(index)">@(page.Name ?? page.Id)</button>
+        }
+    </div>
+    <DeckView Preview="_state" Pending="Item.Pending" />
+}
+
+@code {
+    [Parameter, EditorRequired] public JsonPreview Item { get; set; } = null!;
+    private EditorState? _state;
+
+    protected override void OnInitialized()
+    {
+        if (Item.Profile is { } json && ProfileJson.Deserialize(json.GetRawText()) is { } profile)
+        {
+            _state = new(profile, null);
+            _state.SetServerIssues(Item.Issues);
+        }
+    }
+}

@@ -48,6 +48,10 @@ Opcional, para después de la v1: publicar el mismo editor como página estátic
 
 El estilo visual no depende de esto: la interfaz principal es web, así que puede parecerse a macOS (tipografía del sistema, translucidez, modo oscuro) sin estar atada a las guías de Apple.
 
+### Segundo editor para macOS
+
+La [evaluación de SwiftUI](editor-swiftui.md) estudia una interfaz nativa que comparte el host en C#. Queda propuesta para decidir después de probar un prototipo.
+
 ### Qué tomamos de FreeDock
 
 FreeDock suma ~900 KB de Python. Se porta el **núcleo**, no todo:
@@ -194,7 +198,19 @@ Ejemplo del formato propuesto:
 ```
 
 - Las teclas usan `fila,columna` y empiezan en `1,1`. **Es distinto del formato oficial**, que según FreeDock usa `columna,fila` desde cero. El importador hace la conversión.
+- Una tecla o perilla puede tener [estados](estados.md). Cada entrada de `states` puede cambiar título, estilo, imagen y acción. Sin `stateSource` la pulsación avanza al siguiente estado. Con una fuente del sistema se usan dos estados, inactivo y activo. El motor y el editor identifican cada acción por su ruta, por ejemplo `/pages/0/keys/1,1/states/1/onPress`.
 - Cada perilla tiene `onRotateLeft`, `onRotateRight` y `onPress`. Las zonas de la franja usan `onTap`, porque el equipo solo avisa al soltar.
+- Cada zona de la franja **muestra el título y la imagen de la perilla de abajo**. Si la zona no tiene `onTap`, tocarla hace lo mismo que presionar esa perilla, así lo que se ve y lo que se toca coinciden.
+- **Perillas y franja comunes:** el perfil también acepta `knobs` y `strip` (con la misma forma que en una página) y valen para todas las páginas, así una página sin perillas no deja al usuario sin forma de volver. Reglas, iguales en el motor, el editor y la validación:
+  - una perilla de la página reemplaza **entera** a la del perfil con el mismo número; si la página no la define, vale la del perfil;
+  - para dejar una perilla vacía en una página se define como `{}`;
+  - las zonas siguen la misma regla, zona por zona. Una zona en `{}` no tiene acción propia, así que tocarla hace lo que hace presionar la perilla de abajo (regla de más arriba), si esa perilla tiene acción;
+  - `onSwipeLeft` y `onSwipeRight` se heredan cada uno por separado (una página puede reemplazarlos, no dejarlos vacíos);
+  - las acciones comunes se aprueban como las de las páginas, con rutas `/knobs/<n>/<evento>` y `/strip/...`.
+  Ejemplo en [examples/profiles/comun](../examples/profiles/comun).
+- `page.next` y `page.previous` aceptan `"wrap": false` para quedarse en la última (o primera) página en vez de dar la vuelta; por defecto dan la vuelta. Con una sola página no hacen nada.
+- Al girar una perilla de volumen o brillo (o al silenciar), la zona de arriba muestra el nivel durante 1,5 s y luego vuelve a lo de siempre.
+- `profile.next` y `profile.previous` recorren los perfiles en el orden de sus ids, y dan la vuelta al llegar al final.
 - El esquema completo está en [schemas/profile.v1.json](../schemas/profile.v1.json) y hay perfiles de ejemplo en [examples/profiles](../examples/profiles).
 - Las rutas a imágenes son relativas y no pueden salir del perfil.
 - `schemaVersion` permite migrar con copia previa. Una versión más nueva se rechaza sin modificarla.
@@ -297,10 +313,12 @@ El ejecutable usaba otra instalación de .NET (`/usr/local/share/dotnet`, hasta 
 
 ### Fase 2: GIF y migración · mediana
 
-- [ ] GIF con tiempos por cuadro, transparencia, caché, límites y pausa al suspender.
-- [ ] Importar y exportar `.ren4`, con todos los controles de la sección 7.
-- [ ] Importador de StreamDock con simulación (`--dry-run`) e informe.
-- [ ] Cambio de perfil según la app activa, **también con el editor cerrado o en segundo plano**.
+El software ya incluye las cuatro funciones siguientes. Quedan pendientes las pruebas físicas y la verificación completa con perfiles reales según los criterios de esta fase.
+
+- [x] GIF con tiempos por cuadro, transparencia, caché, límites y pausa al suspender.
+- [x] Importar y exportar `.ren4`, con todos los controles de la sección 7.
+- [x] Importador de StreamDock con simulación (`--dry-run`) e informe.
+- [x] Cambio de perfil según la app activa, **también con el editor cerrado o en segundo plano**.
 
 **Lista cuando:** exportar e importar conserva perfiles y archivos; los 198 JSON se importan o generan un aviso concreto, y se cumplen las metas de la fase 0.
 

@@ -34,7 +34,8 @@ public sealed class N4Device : IDisposable
     // A plain object rather than System.Threading.Lock: the writer needs Monitor.Wait and Monitor.PulseAll.
     private readonly object _gate = new();
     private readonly Queue<byte[]> _commands = new();
-    private readonly Dictionary<byte, byte[]> _images = [];
+    private readonly record struct PendingImage(byte[] Jpeg, ImageWriteProbe? Probe);
+    private readonly Dictionary<byte, PendingImage> _images = [];
     private readonly Thread _writer;
     private bool _running = true;
     private bool _busy;
@@ -97,24 +98,45 @@ public sealed class N4Device : IDisposable
             throw new ArgumentException($"Image is {jpeg.Length} bytes; the firmware accepts at most {N4Protocol.MaxImageBytes}.", nameof(jpeg));
         lock (_gate)
         {
-            _images[imageId] = jpeg;
+            QueueImage(imageId, jpeg, null);
             Monitor.PulseAll(_gate);
         }
     }
 
     /// <summary>Queues several images that the writer sends together, followed by a single flush.</summary>
-    public void SetImages(IEnumerable<(byte ImageId, byte[] Jpeg)> images)
+    public void SetImages(IEnumerable<(byte ImageId, byte[] Jpeg)> images) =>
+        SetTrackedImages(images.Select(i => (i.ImageId, i.Jpeg, (ImageWriteProbe?)null)));
+
+    public void SetTrackedImages(IEnumerable<(byte ImageId, byte[] Jpeg, ImageWriteProbe? Probe)> images)
     {
         lock (_gate)
         {
-            foreach (var (id, jpeg) in images)
+            foreach (var (id, jpeg, probe) in images)
             {
                 if (jpeg.Length > N4Protocol.MaxImageBytes)
                     throw new ArgumentException($"Image for slot {id} is {jpeg.Length} bytes; the limit is {N4Protocol.MaxImageBytes}.", nameof(images));
-                _images[id] = jpeg;
+                QueueImage(id, jpeg, probe);
             }
             Monitor.PulseAll(_gate);
         }
+    }
+
+    private void QueueImage(byte id, byte[] jpeg, ImageWriteProbe? probe)
+    {
+        if (!_running)
+        {
+            probe?.Drop();
+            return;
+        }
+        if (_images.TryGetValue(id, out var previous)) previous.Probe?.Drop();
+        probe?.Enqueue();
+        _images[id] = new PendingImage(jpeg, probe);
+    }
+
+    private void DropImages()
+    {
+        foreach (var image in _images.Values) image.Probe?.Drop();
+        _images.Clear();
     }
 
     public void SetBrightness(int percent) => Enqueue(N4Protocol.Brightness(percent));
@@ -124,9 +146,9 @@ public sealed class N4Device : IDisposable
         lock (_gate)
         {
             if (imageId == N4Protocol.ClearAll)
-                _images.Clear();
-            else
-                _images.Remove(imageId);
+                DropImages();
+            else if (_images.Remove(imageId, out var cleared))
+                cleared.Probe?.Drop();
         }
         Enqueue(N4Protocol.Clear(imageId), N4Protocol.Flush());
     }
@@ -170,7 +192,7 @@ public sealed class N4Device : IDisposable
         while (true)
         {
             byte[][] commands;
-            KeyValuePair<byte, byte[]>[] images;
+            KeyValuePair<byte, PendingImage>[] images;
             lock (_gate)
             {
                 while (_running && _commands.Count == 0 && _images.Count == 0
@@ -193,17 +215,34 @@ public sealed class N4Device : IDisposable
 
                 if (images.Length > 0)
                 {
-                    foreach (var (id, jpeg) in images)
+                    var tracked = false;
+                    var sent = 0;
+                    foreach (var (id, image) in images)
                     {
                         // When closing, stop between images and never inside one.
                         if (!Volatile.Read(ref _running))
                             break;
-                        foreach (var packet in N4Protocol.Image(id, jpeg))
+                        if (image.Probe is { } probe)
+                        {
+                            tracked = true;
+                            probe.Start();
+                        }
+                        foreach (var packet in N4Protocol.Image(id, image.Jpeg))
                             Send(packet);
+                        sent++;
                         Interlocked.Increment(ref _imagesSent);
                     }
                     Send(N4Protocol.Flush());
                     Interlocked.Increment(ref _flushes);
+                    if (tracked || sent != images.Length)
+                    {
+                        var flushed = Stopwatch.GetTimestamp();
+                        for (var i = 0; i < images.Length; i++)
+                        {
+                            if (i < sent) images[i].Value.Probe?.Finish(flushed);
+                            else images[i].Value.Probe?.Drop();
+                        }
+                    }
                 }
 
                 if (Stopwatch.GetTimestamp() - lastBeat >= beatTicks)
@@ -214,10 +253,12 @@ public sealed class N4Device : IDisposable
             }
             catch (Exception e)
             {
+                foreach (var image in images) image.Value.Probe?.Drop();
                 ReportLost(e);
                 lock (_gate)
                 {
                     _running = false;
+                    DropImages();
                     _busy = false;
                     Monitor.PulseAll(_gate);
                 }
@@ -310,6 +351,7 @@ public sealed class N4Device : IDisposable
         lock (_gate)
         {
             _running = false;
+            DropImages();
             Monitor.PulseAll(_gate);
         }
         if (Thread.CurrentThread != _writer)

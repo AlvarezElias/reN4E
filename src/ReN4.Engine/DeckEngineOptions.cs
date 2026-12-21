@@ -8,6 +8,8 @@ namespace ReN4.Engine;
 /// <summary>Timings and limits. The defaults are the ones the product is specified with.</summary>
 public sealed record DeckEngineOptions
 {
+    public bool TraceGif { get; init; }
+    public Func<string, string, CancellationToken, Task<byte[]?>>? LoadGiphy { get; init; }
     /// <summary>User to start as. Null uses the active user stored in the database.</summary>
     public string? UserId { get; init; }
 
@@ -16,7 +18,7 @@ public sealed record DeckEngineOptions
 
     public string HomeDirectory { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
-    /// <summary>How often to look for the deck while it is not connected.</summary>
+    /// <summary>How often to look for a deck or check display power while connected.</summary>
     public TimeSpan ScanInterval { get; init; } = TimeSpan.FromSeconds(2);
 
     public TimeSpan LongPress { get; init; } = TimeSpan.FromMilliseconds(500);
@@ -29,6 +31,9 @@ public sealed record DeckEngineOptions
     public TimeSpan DefaultActionTimeout { get; init; } = TimeSpan.FromSeconds(30);
 
     public TimeSpan FrameDuration { get; init; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>How long a volume or brightness level stays on screen after the last change.</summary>
+    public TimeSpan LevelDuration { get; init; } = TimeSpan.FromSeconds(1.5);
 
     public int MaxParallelActions { get; init; } = 4;
 
@@ -56,8 +61,16 @@ public sealed record DeckEngineDependencies
     public required IAudioControl Audio { get; init; }
     public required IShortcutsRunner Shortcuts { get; init; }
 
+    /// <summary>Exact brightness of the Mac's screen. Null means this Mac cannot read or set it (steps still work).</summary>
+    public IScreenBrightness? ScreenBrightness { get; init; }
+
     /// <summary>Source of "which app is in front". Null disables switching profiles by app.</summary>
     public IFrontmostApp? Frontmost { get; init; }
+
+    /// <summary>True if any display is awake. An unknown reading preserves the previous state.</summary>
+    public Func<bool?>? ReadDisplayAwake { get; init; }
+
+    public Func<string, bool?>? IsAppRunning { get; init; }
 
     public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
 
@@ -79,7 +92,10 @@ public sealed record DeckEngineDependencies
             MediaKeys = new MediaKeys(),
             Audio = new AudioControl(runner),
             Shortcuts = new ShortcutsRunner(runner),
+            ScreenBrightness = new ScreenBrightness(),
             Frontmost = frontmost,
+            ReadDisplayAwake = DisplayPower.IsAwake,
+            IsAppRunning = AppStatus.IsRunning,
         };
     }
 }

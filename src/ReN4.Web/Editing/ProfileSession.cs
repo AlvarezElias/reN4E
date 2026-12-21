@@ -20,8 +20,24 @@ public enum SaveKind
     Failed,
 }
 
-public sealed record SaveOutcome(SaveKind Kind, string? Message = null)
+/// <summary>Text for the notice that lists what a save approved.</summary>
+public static class ApprovedNotice
 {
+    private const int MaxListed = 5;
+
+    public static string Format(IReadOnlyList<ApprovedAction> approved)
+    {
+        if (approved.Count == 0) return "";
+        var head = approved.Count == 1 ? "Se aprobó 1 acción: " : $"Se aprobaron {approved.Count} acciones: ";
+        var text = head + string.Join("; ", approved.Take(MaxListed).Select(a => a.Summary));
+        return approved.Count > MaxListed ? $"{text}; y {approved.Count - MaxListed} más." : text + ".";
+    }
+}
+
+public sealed record SaveOutcome(SaveKind Kind, string? Message = null, IReadOnlyList<ApprovedAction>? Approved = null)
+{
+    public int ApprovedCount => Approved?.Count ?? 0;
+
     public bool IsSaved => Kind == SaveKind.Saved;
 }
 
@@ -73,10 +89,12 @@ public sealed class ProfileSession(ApiClient api, TimeProvider? clock = null)
     /// <summary>Bumped after every icon upload so previews reload the image.</summary>
     public int AssetVersion { get; private set; }
 
+    internal event Action? Loading;
     public event Action? Changed;
 
     public async Task<LoadOutcome> LoadAsync(string id, IEnumerable<string>? knownProfiles = null, CancellationToken ct = default)
     {
+        Loading?.Invoke();
         ProfileId = id;
         ConflictMessage = null;
         var result = await api.GetProfileAsync(id, ct).ConfigureAwait(false);
@@ -141,7 +159,11 @@ public sealed class ProfileSession(ApiClient api, TimeProvider? clock = null)
     public Task<LoadOutcome> ReloadAsync(IEnumerable<string>? knownProfiles = null, CancellationToken ct = default) =>
         ProfileId is { } id ? LoadAsync(id, knownProfiles, ct) : Task.FromResult(new LoadOutcome(LoadKind.NotFound));
 
-    public async Task<SaveOutcome> SaveAsync(CancellationToken ct = default)
+    /// <param name="approveEdited">
+    /// Ask the host to approve the sensitive actions typed in this editor. Only a plain save does this: after a conflict
+    /// the file on disk is not the version the user was editing, so nothing is approved on their behalf.
+    /// </param>
+    public async Task<SaveOutcome> SaveAsync(bool approveEdited = true, CancellationToken ct = default)
     {
         if (State is not { } state || ProfileId is not { } id) return new SaveOutcome(SaveKind.Failed, "No hay un perfil abierto.");
         if (!state.IsDirty && LoadKind == LoadKind.Loaded) return new SaveOutcome(SaveKind.NothingToSave);
@@ -152,12 +174,13 @@ public sealed class ProfileSession(ApiClient api, TimeProvider? clock = null)
 
         if (state.Revision is null) return new SaveOutcome(SaveKind.Failed, "No se conoce la revisión del archivo. Vuelve a cargar el perfil.");
 
+        var sent = state.CaptureForSave();
         Saving = true;
         Changed?.Invoke();
         try
         {
-            var result = await api.SaveProfileAsync(id, state.Profile, state.Revision, ct).ConfigureAwait(false);
-            return await AfterSaveAsync(state, result, ct).ConfigureAwait(false);
+            var result = await api.SaveProfileAsync(id, sent.Profile, state.Revision, approveEdited, ct).ConfigureAwait(false);
+            return await AfterSaveAsync(state, sent, result, ct).ConfigureAwait(false);
         }
         finally
         {
@@ -182,26 +205,26 @@ public sealed class ProfileSession(ApiClient api, TimeProvider? clock = null)
 
         state.AdoptRevision(revision);
         ConflictMessage = null;
-        return await SaveAsync(ct).ConfigureAwait(false);
+        return await SaveAsync(approveEdited: false, ct).ConfigureAwait(false);
     }
 
-    private async Task<SaveOutcome> AfterSaveAsync(EditorState state, ApiResult<SaveResponse> result, CancellationToken ct)
+    private async Task<SaveOutcome> AfterSaveAsync(EditorState state, EditorState.Snapshot sent, ApiResult<SaveResponse> result, CancellationToken ct)
     {
         switch (result.Status)
         {
             case ApiStatus.Ok:
-                state.MarkSaved(result.Value!.Revision);
+                state.MarkSaved(sent, result.Value!.Revision);
                 ConflictMessage = null;
                 LoadKind = LoadKind.Loaded;
                 DiskIssues = [];
                 await RefreshApprovalsAsync(ct).ConfigureAwait(false);
                 await RefreshHistoryAsync(ct).ConfigureAwait(false);
-                return new SaveOutcome(SaveKind.Saved);
+                return new SaveOutcome(SaveKind.Saved, Approved: result.Value.Approved);
             case ApiStatus.Conflict:
                 ConflictMessage = result.Message ?? "El archivo del perfil cambió en el disco desde que lo abriste.";
                 return new SaveOutcome(SaveKind.Conflict, ConflictMessage);
             case ApiStatus.Invalid:
-                if (result.Issues is { Count: > 0 } issues) state.SetServerIssues(issues);
+                if (state.IsCurrent(sent) && result.Issues is { Count: > 0 } issues) state.SetServerIssues(issues);
                 return new SaveOutcome(SaveKind.Invalid, result.Message);
             case ApiStatus.Unauthorized:
                 return new SaveOutcome(SaveKind.Unauthorized, result.Message);
@@ -254,6 +277,7 @@ public sealed class ProfileSession(ApiClient api, TimeProvider? clock = null)
         if (path is null) return (null, "Solo se admiten imágenes PNG, JPG, GIF, WebP o BMP.");
         var result = await api.UploadAssetAsync(id, path, data, ct).ConfigureAwait(false);
         if (!result.IsOk) return (null, result.Message);
+        ct.ThrowIfCancellationRequested();
         AssetVersion++;
         Changed?.Invoke();
         return (path, null);

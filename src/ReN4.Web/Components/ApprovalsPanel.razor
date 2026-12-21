@@ -26,11 +26,12 @@
         {
             var action = ProfileOps.GetAction(saved, ActionPointer.TryParse(item.Path, out var pointer) ? pointer : ActionPointer.Of(0, ControlRef.Strip, "onSwipeLeft"));
             var location = ControlRef.TryParse(item.Control, out var control) ? $"{control.Label} · {ControlRef.SlotLabel(item.Slot)}" : $"{item.Control} · {item.Slot}";
+            if (pointer?.StateIndex is { } index) location += $" · Estado {index + 1}";
             <li class="approval @(item.Path == Highlight ? "highlight" : "") @(item.Approved ? "approved" : "")" @key="item.Path">
                 <div class="approval-head">
                     <div>
                         <strong>@location</strong>
-                        <span class="muted">· página "@item.PageId"</span>
+                        <span class="muted">· @(item.PageId.Length == 0 ? "común a todas las páginas" : $"página \"{item.PageId}\"")</span>
                     </div>
                     @if (item.Approved)
                     {

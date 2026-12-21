@@ -1,0 +1,159 @@
+@implements IDisposable
+@inject AppState App
+
+<Modal Title="Buscar GIF" OnClose="OnClose" CssClass="wide icon-picker">
+    <ChildContent>
+        <div class="icon-actions">
+            <button type="button" class="btn small" disabled="@(!_online)" @onclick="() => _online = false">Perfil y packs</button>
+            <button type="button" class="btn small" disabled="@_online" @onclick="() => _online = true">GIPHY</button>
+        </div>
+        @if (_online)
+        {
+            <GiphyPicker OnReady="OnReuse" />
+        }
+        else
+        {
+        <TextField Label="Buscar GIF por nombre o etiqueta" Value="@_query" ValueChanged="Search"
+                   MaxLength="200" Placeholder="Por ejemplo, música" Help="Busca en este perfil y en todos tus packs instalados. Funciona sin conexión." />
+        @if (_local.Count > 0)
+        {
+            <h3>En este perfil</h3>
+            <div class="icon-grid">
+                @foreach (var file in _local.Take(_visible))
+                {
+                    var name = System.IO.Path.GetFileNameWithoutExtension(file);
+                    <button type="button" class="icon-cell" title="@name" disabled="@_picking" @onclick="() => OnReuse.InvokeAsync(file)">
+                        <img src="@Ctx.AssetUrl(file)" alt="" loading="lazy" decoding="async" />
+                        <span class="icon-cell-name">@name</span>
+                    </button>
+                }
+            </div>
+            @if (_local.Count > _visible)
+            {
+                <button type="button" class="btn small" @onclick="() => _visible += 24">Más del perfil</button>
+            }
+        }
+        @if (_items.Count > 0)
+        {
+            <h3>En tus packs</h3>
+            <div class="icon-grid">
+                @foreach (var item in _items)
+                {
+                    <button type="button" class="icon-cell" title="@($"{item.Name} · {item.PackName}")"
+                            disabled="@_picking" @onclick="() => Pick(item)">
+                        <img src="@ApiClient.IconFileUrl(item.PackId, item.Path)" alt="" loading="lazy" decoding="async" />
+                        <span class="icon-cell-name">@item.Name</span>
+                        <span class="icon-cell-name muted">@item.PackName</span>
+                    </button>
+                }
+            </div>
+            @if (_items.Count < _total)
+            {
+                <button type="button" class="btn small" disabled="@_loading" @onclick="() => Load(false)">Más de tus packs</button>
+            }
+        }
+        @if (_loading || _picking)
+        {
+            <p role="status">@(_picking ? "Copiando el GIF…" : "Buscando GIF…")</p>
+        }
+        else if (_error is not null)
+        {
+            <p class="banner error" role="alert">@_error</p>
+        }
+        else if (_items.Count + _local.Count == 0)
+        {
+            <p role="status">@(string.IsNullOrWhiteSpace(_query) ? "Todavía no hay GIF en este perfil ni en tus packs." : "No se encontraron GIF para esa búsqueda.")</p>
+            <p class="help">Para cargar un GIF del Mac, cerrá esta ventana y elegí «Subir imagen». Para importar una colección, abrí «Mis packs».</p>
+        }
+        }
+    </ChildContent>
+    <Footer>
+        <button type="button" class="btn" @onclick="OnClose">Cerrar</button>
+    </Footer>
+</Modal>
+
+@code {
+    [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<string> OnReuse { get; set; }
+    [Parameter] public EventCallback<(string FileName, byte[] Data)> OnPicked { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private CancellationTokenSource? _search;
+    private readonly List<GifEntry> _items = [];
+    private List<string> _local = [];
+    private int _visible = 24;
+    private int _total;
+    private bool _online;
+    private bool _loading;
+    private bool _picking;
+    private string? _error;
+    private string _query = "";
+
+    protected override Task OnInitializedAsync() => Search("");
+
+    private Task Search(string? query)
+    {
+        _query = query ?? "";
+        var words = _query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        _local = ProfileControls.IconFiles(Ctx.State.Profile)
+            .Where(file => IconNaming.IsGif(file) && ProfileValidator.IsSafeRelativePath(file)
+                && words.All(word => file.Contains(word, StringComparison.OrdinalIgnoreCase)))
+            .Distinct(StringComparer.Ordinal).ToList();
+        _visible = 24;
+        _items.Clear();
+        _total = 0;
+        return Load(_query.Length > 0);
+    }
+
+    private async Task Load(bool debounce)
+    {
+        _search?.Cancel();
+        using var current = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        _search = current;
+        _loading = true;
+        _error = null;
+        try
+        {
+            if (debounce) await Task.Delay(200, current.Token);
+            var result = await App.Api.SearchGifsAsync(_query.Trim(), _items.Count, current.Token);
+            if (current.IsCancellationRequested) return;
+            if (!result.IsOk) _error = result.Message ?? "No se pudieron leer los packs.";
+            else
+            {
+                _total = result.Value!.Total;
+                _items.AddRange(result.Value.Items);
+            }
+        }
+        catch (OperationCanceledException) when (current.IsCancellationRequested) { }
+        finally
+        {
+            if (_search == current)
+            {
+                _loading = false;
+                _search = null;
+            }
+        }
+    }
+
+    private async Task Pick(GifEntry item)
+    {
+        _picking = true;
+        var ct = _lifetime.Token;
+        try
+        {
+            var result = await App.Api.DownloadIconAsync(item.PackId, item.Path, ct);
+            if (ct.IsCancellationRequested) return;
+            if (!result.IsOk) _error = result.Message ?? "No se pudo leer el GIF.";
+            else await OnPicked.InvokeAsync((System.IO.Path.GetFileName(item.Path), result.Value!));
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        finally { _picking = false; }
+    }
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

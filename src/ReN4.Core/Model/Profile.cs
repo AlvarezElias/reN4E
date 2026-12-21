@@ -15,6 +15,10 @@ public sealed record Profile
     public string Name { get; init; } = "";
     public ActivateWhen? ActivateWhen { get; init; }
     public IReadOnlyDictionary<string, string>? Variables { get; init; }
+    /// <summary>Knobs shared by every page; a page replaces one by defining the same number. See <see cref="ProfileControls"/>.</summary>
+    public IReadOnlyDictionary<string, KnobSpec>? Knobs { get; init; }
+    /// <summary>Strip shared by every page, zone by zone and swipe by swipe.</summary>
+    public StripSpec? Strip { get; init; }
     public IReadOnlyList<Page> Pages { get; init; } = [];
 }
 
@@ -34,8 +38,36 @@ public sealed record Page
     public StripSpec? Strip { get; init; }
 }
 
+/// <summary>Optional overrides for one position in a control's press cycle.</summary>
+public readonly record struct ControlState
+{
+    public string? Title { get; init; }
+    public IconSpec? Icon { get; init; }
+    public KeyStyle? Style { get; init; }
+    public ProfileAction? OnPress { get; init; }
+
+    public KeySpec Apply(KeySpec key) => key with
+    {
+        Title = Title ?? key.Title, Icon = Icon ?? key.Icon, Style = Style ?? key.Style, OnPress = OnPress ?? key.OnPress,
+    };
+
+    public KnobSpec Apply(KnobSpec knob) => knob with
+    {
+        Title = Title ?? knob.Title, Icon = Icon ?? knob.Icon, OnPress = OnPress ?? knob.OnPress,
+    };
+}
+
+/// <summary>When present, the two states follow a system reading instead of cycling on press.</summary>
+public sealed record StateSource
+{
+    public string Type { get; init; } = "";
+    public string? BundleId { get; init; }
+}
+
 public sealed record KeySpec
 {
+    public StateSource? StateSource { get; init; }
+    public IReadOnlyList<ControlState>? States { get; init; }
     public string? Title { get; init; }
     public IconSpec? Icon { get; init; }
     public KeyStyle? Style { get; init; }
@@ -46,6 +78,8 @@ public sealed record KeySpec
 
 public sealed record KnobSpec
 {
+    public StateSource? StateSource { get; init; }
+    public IReadOnlyList<ControlState>? States { get; init; }
     public string? Title { get; init; }
     public IconSpec? Icon { get; init; }
     public ProfileAction? OnRotateLeft { get; init; }
@@ -70,6 +104,9 @@ public sealed record IconSpec
 {
     /// <summary>Path relative to the profile folder.</summary>
     public string? File { get; init; }
+    public string? GiphyId { get; init; }
+    public static bool ValidGiphyId(string? id) => id is { Length: >= 1 and <= 64 } && id.All(char.IsAsciiLetterOrDigit);
+
     /// <summary>"contain" or "cover".</summary>
     public string? Fit { get; init; }
     public int? MaxFps { get; init; }

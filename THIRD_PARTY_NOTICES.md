@@ -37,3 +37,7 @@ SOFTWARE.
 - MiraboxSpace StreamDock-Device-SDK (MIT): USB ids and the N4/N4E image and input map.
 - Bitfocus companion-surface-mirabox-stream-dock (MIT): input ids and command bytes.
 - 4ndv/mirajazz (MPL-2.0): command bytes and the firmware feature report.
+
+## GIPHY
+
+La marca «Powered by GIPHY» en `src/ReN4.Web/wwwroot/powered-by-giphy.png` procede del [paquete oficial de atribución](https://media.giphy.com/giphy-attribution-marks.zip) y se usa según los [términos de la API](https://support.giphy.com/hc/en-us/articles/360028134111-GIPHY-API-Terms-of-Service).

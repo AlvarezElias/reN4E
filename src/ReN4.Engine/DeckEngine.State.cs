@@ -12,6 +12,8 @@ namespace ReN4.Engine;
 // Profiles, the active selection, painting and status. Every method here runs with the state gate held.
 public sealed partial class DeckEngine
 {
+    private readonly PressCycles _cycles = new();
+
     private async Task LoadUserAsync(UserContext user, CancellationToken ct)
     {
         _user = user;
@@ -89,7 +91,7 @@ public sealed partial class DeckEngine
         {
             var profile = _loaded[id].Profile!;
             _pageIndex = Math.Clamp(_pageIndex, 0, profile.Pages.Count - 1);
-            Volatile.Write(ref _view, new ActiveView(_user.UserId, id, profile, _pageIndex));
+            Volatile.Write(ref _view, new ActiveView(_user.UserId, id, profile, _pageIndex, _cycles));
         }
         else
         {
@@ -97,10 +99,12 @@ public sealed partial class DeckEngine
         }
     }
 
-    private Task RepaintAsync(bool force = false) =>
-        _painter is { } painter && _displayAwake
-            ? painter.PaintAsync(Volatile.Read(ref _view), force, _shutdown.Token)
-            : Task.CompletedTask;
+    private async Task RepaintAsync(bool force = false)
+    {
+        if (_painter is not { } painter || !_displayAwake) return;
+        WatchVisibleControls(painter.Geometry);
+        await painter.PaintAsync(_view, force, _shutdown.Token).ConfigureAwait(false);
+    }
 
     /// <summary>Stores what the user chose (not what an app rule switched to) for this user and device.</summary>
     private void PersistSelection()
@@ -147,6 +151,7 @@ public sealed partial class DeckEngine
         {
             _frontmost = change.Current;
             await EvaluateAppRuleAsync().ConfigureAwait(false);
+            await UpdateFrontmostStatesAsync().ConfigureAwait(false);
             PublishStatus();
         });
 
@@ -363,32 +368,47 @@ public sealed partial class DeckEngine
         {
             foreach (var key in page.Keys?.Values ?? [])
             {
+                foreach (var state in key.States ?? [])
+                {
+                    if (state.OnPress is { } press) yield return press;
+                }
+
                 foreach (var action in new[] { key.OnPress, key.OnRelease, key.OnLongPress })
                 {
                     if (action is not null) yield return action;
                 }
             }
 
-            foreach (var knob in page.Knobs?.Values ?? [])
+            foreach (var action in ControlActions(page.Knobs, page.Strip)) yield return action;
+        }
+
+        foreach (var action in ControlActions(profile.Knobs, profile.Strip)) yield return action;
+    }
+
+    private static IEnumerable<ProfileAction> ControlActions(IReadOnlyDictionary<string, KnobSpec>? knobs, StripSpec? strip)
+    {
+        foreach (var knob in knobs?.Values ?? [])
+        {
+            foreach (var state in knob.States ?? [])
             {
-                foreach (var action in new[] { knob.OnRotateLeft, knob.OnRotateRight, knob.OnPress })
-                {
-                    if (action is not null) yield return action;
-                }
+                if (state.OnPress is { } press) yield return press;
             }
 
-            if (page.Strip is { } strip)
+            foreach (var action in new[] { knob.OnRotateLeft, knob.OnRotateRight, knob.OnPress })
             {
-                foreach (var zone in strip.Zones?.Values ?? [])
-                {
-                    if (zone.OnTap is not null) yield return zone.OnTap;
-                }
-
-                foreach (var action in new[] { strip.OnSwipeLeft, strip.OnSwipeRight })
-                {
-                    if (action is not null) yield return action;
-                }
+                if (action is not null) yield return action;
             }
+        }
+
+        if (strip is null) yield break;
+        foreach (var zone in strip.Zones?.Values ?? [])
+        {
+            if (zone.OnTap is not null) yield return zone.OnTap;
+        }
+
+        foreach (var action in new[] { strip.OnSwipeLeft, strip.OnSwipeRight })
+        {
+            if (action is not null) yield return action;
         }
     }
 

@@ -6,7 +6,7 @@
     var device = status?.Device;
     var connected = device?.Connection == DeviceConnection.Connected;
     var connecting = device?.Connection == DeviceConnection.Connecting;
-    var activeName = status?.ActiveProfileId is { } pid ? App.Profiles.FirstOrDefault(p => p.Id == pid)?.Name ?? pid : null;
+    var activeName = App.Live.Connected && connected && status?.ActiveProfileId is { } pid ? App.Profiles.FirstOrDefault(p => p.Id == pid)?.Name ?? pid : null;
 }
 
 <div class="device-bar" role="group" aria-label="Estado del equipo">

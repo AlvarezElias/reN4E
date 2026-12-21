@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using ReN4.Device.Platform.MacOS;
+using ReN4.Platform.MacOS;
 
 namespace ReN4.Host.Cli;
 
@@ -22,6 +23,12 @@ public interface IDoctorEnvironment
 
     /// <summary>Names of running processes that look like the official StreamDock software.</summary>
     IReadOnlyList<string> FindStreamDockProcesses();
+
+    /// <summary>
+    /// Reads the macOS permissions and tools ren4 needs. Only reads: it never asks for a permission or shows a macOS prompt.
+    /// Null when it cannot be checked (not macOS).
+    /// </summary>
+    PermissionsReportResult? CheckPermissions();
 }
 
 public sealed class SystemBrowserLauncher : IBrowserLauncher
@@ -79,6 +86,9 @@ public sealed class SystemDoctorEnvironment : IDoctorEnvironment
             .ToList();
     }
 
+    public PermissionsReportResult? CheckPermissions() =>
+        OperatingSystem.IsMacOS() ? new PermissionsReport().Create() : null;
+
     public IReadOnlyList<string> FindStreamDockProcesses()
     {
         var names = new List<string>();
@@ -107,6 +117,12 @@ public sealed class CliContext
     public IBrowserLauncher Browser { get; init; } = new SystemBrowserLauncher();
     public IDoctorEnvironment Doctor { get; init; } = new SystemDoctorEnvironment();
     public TimeProvider Clock { get; init; } = TimeProvider.System;
+
+    /// <summary>
+    /// <c>StreamDock.app/Contents/Resources</c> for importing StreamDock profiles. Null uses the default location;
+    /// tests point it at an empty folder so they never read what is installed.
+    /// </summary>
+    public string? StreamDockAppResources { get; init; }
 
     /// <summary>Cancelling it stops <c>ren4 run</c>.</summary>
     public CancellationToken Shutdown { get; init; }

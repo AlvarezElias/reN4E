@@ -6,13 +6,14 @@ using ReN4.Core.Validation;
 using ReN4.Host.Api;
 using ReN4.Interchange;
 using ReN4.Interchange.StreamDock;
+using ReN4.Platform.MacOS;
 using ReN4.Host.Profiles;
 using ReN4.Host.Runtime;
 using ReN4.Storage;
 
 namespace ReN4.Host.Cli;
 
-internal static class CliCommands
+internal static partial class CliCommands
 {
     private sealed record Data(DataPaths Paths, Ren4Database Db, UserContext User);
 
@@ -49,31 +50,55 @@ internal static class CliCommands
 
         options = context.ConfigureHost?.Invoke(options) ?? options;
 
-        var started = await RunningHost.StartAsync(options, context.Shutdown).ConfigureAwait(false);
+        StorageResult<RunningHost> started;
+        try
+        {
+            started = await RunningHost.StartAsync(options, context.Shutdown).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Closed while starting: nothing is left running, so there is nothing to report.
+            return CliApp.Ok;
+        }
+
         if (!started.IsSuccess)
         {
-            context.Error.WriteLine(started.Error);
+            Say(context.Error, started.Error);
             return CliApp.ProblemsFound;
         }
 
         await using var host = started.Value!;
         if (host.Services.Runtime is EngineRuntime engine)
         {
-            var engineStarted = await engine.StartAsync(context.Shutdown).ConfigureAwait(false);
-            if (!engineStarted.Ok)
+            try
             {
-                context.Error.WriteLine($"El motor del equipo no arrancó: {engineStarted.Message}");
+                var engineStarted = await engine.StartAsync(context.Shutdown).ConfigureAwait(false);
+                if (!engineStarted.Ok)
+                {
+                    Say(context.Error, $"El motor del equipo no arrancó: {engineStarted.Message}");
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Closed while the engine was still starting.
             }
         }
 
-        context.Out.WriteLine($"ren4 está escuchando en {host.BaseUri} (usuario \"{host.Services.Workspace.Current.UserId}\"). Pulsa Ctrl+C para salir.");
+        if (context.Shutdown.IsCancellationRequested)
+        {
+            // Nobody is left to read the address, and opening the browser now would only show a dead page.
+            Say(context, "ren4 se detuvo.");
+            return CliApp.Ok;
+        }
+
+        Say(context, $"ren4 está escuchando en {host.BaseUri} (usuario \"{host.Services.Workspace.Current.UserId}\"). Pulsa Ctrl+C para salir.");
         if (args.Flag("no-browser"))
         {
-            context.Out.WriteLine("Para abrir el editor: ren4 open");
+            Say(context, "Para abrir el editor: ren4 open");
         }
         else if (host.Services.Auth.IssueCode() is { } code && !context.Browser.TryOpen(LoginUrl(host.Port, code)))
         {
-            context.Out.WriteLine("No se pudo abrir el navegador. Ejecuta \"ren4 open\".");
+            Say(context, "No se pudo abrir el navegador. Ejecuta \"ren4 open\".");
         }
 
         try
@@ -84,8 +109,22 @@ internal static class CliCommands
         {
         }
 
-        context.Out.WriteLine("ren4 se detuvo.");
+        Say(context, "ren4 se detuvo.");
         return CliApp.Ok;
+    }
+
+    /// <summary>Writes to the console unless it is gone: a closed terminal tab must not break the shutdown.</summary>
+    private static void Say(CliContext context, string? text) => Say(context.Out, text);
+
+    private static void Say(TextWriter writer, string? text)
+    {
+        try
+        {
+            writer.WriteLine(text);
+        }
+        catch (Exception e) when (e is IOException or ObjectDisposedException or UnauthorizedAccessException)
+        {
+        }
     }
 
     // ---- validate -----------------------------------------------------------------------------
@@ -95,6 +134,19 @@ internal static class CliCommands
         if (args.Positionals.Count != 1)
         {
             return Usage(context, "Indica la carpeta de un perfil o un profile.json: ren4 validate <carpeta|profile.json>");
+        }
+
+        var json = args.Flag("json");
+        var problems = new List<CliIssue>();
+        int Missing(string message)
+        {
+            if (json)
+            {
+                problems.Add(new("", IssueCodes.FileNotFound, "error", message));
+                context.Out.WriteLine(JsonSerializer.Serialize(problems, CliJson.Default.ListCliIssue));
+            }
+            else context.Error.WriteLine(message);
+            return CliApp.ProblemsFound;
         }
 
         var target = Path.GetFullPath(args.Positionals[0]);
@@ -119,14 +171,12 @@ internal static class CliCommands
         }
         else
         {
-            context.Error.WriteLine($"No existe \"{args.Positionals[0]}\".");
-            return CliApp.ProblemsFound;
+            return Missing($"No existe \"{args.Positionals[0]}\".");
         }
 
         if (folders.Count == 0)
         {
-            context.Error.WriteLine($"No se encontró ningún {ProfileSchema.FileName} en \"{args.Positionals[0]}\".");
-            return CliApp.ProblemsFound;
+            return Missing($"No se encontró ningún {ProfileSchema.FileName} en \"{args.Positionals[0]}\".");
         }
 
         var failed = 0;
@@ -135,7 +185,9 @@ internal static class CliCommands
             var id = Path.GetFileName(folder);
             if (!ProfileValidator.IsValidId(id))
             {
-                context.Out.WriteLine($"{id}: la carpeta no es un id de perfil válido (minúsculas, números, guion y guion bajo).");
+                var message = $"{id}: la carpeta no es un id de perfil válido (minúsculas, números, guion y guion bajo).";
+                if (json) problems.Add(new("/id", IssueCodes.IdInvalid, "error", message));
+                else context.Out.WriteLine(message);
                 failed++;
                 continue;
             }
@@ -143,13 +195,22 @@ internal static class CliCommands
             var store = new ProfileStore(new DiskProfileFileStore(Path.GetDirectoryName(folder)!));
             var load = await store.LoadAsync(id, context.Shutdown).ConfigureAwait(false);
             var errors = load.Issues.Count(i => i.Severity == IssueSeverity.Error);
-            var warnings = load.Issues.Count - errors;
-            context.Out.WriteLine(errors > 0
-                ? $"{id}: {errors} error(es), {warnings} aviso(s)"
-                : warnings > 0 ? $"{id}: correcto, con {warnings} aviso(s)" : $"{id}: correcto");
-            foreach (var issue in load.Issues.OrderByDescending(i => i.Severity))
+            if (json)
             {
-                context.Out.WriteLine("  " + FormatIssue(issue));
+                problems.AddRange(load.Issues.Select(i => new CliIssue(i.Path, i.Code,
+                    i.Severity == IssueSeverity.Error ? "error" : "warning",
+                    folders.Count > 1 ? $"{id}: {i.Message}" : i.Message)));
+            }
+            else
+            {
+                var warnings = load.Issues.Count - errors;
+                context.Out.WriteLine(errors > 0
+                    ? $"{id}: {errors} error(es), {warnings} aviso(s)"
+                    : warnings > 0 ? $"{id}: correcto, con {warnings} aviso(s)" : $"{id}: correcto");
+                foreach (var issue in load.Issues.OrderByDescending(i => i.Severity))
+                {
+                    context.Out.WriteLine("  " + FormatIssue(issue));
+                }
             }
 
             if (errors > 0)
@@ -158,6 +219,7 @@ internal static class CliCommands
             }
         }
 
+        if (json) context.Out.WriteLine(JsonSerializer.Serialize(problems, CliJson.Default.ListCliIssue));
         return failed == 0 ? CliApp.Ok : CliApp.ProblemsFound;
     }
 
@@ -272,8 +334,60 @@ internal static class CliCommands
             Report("OK", "StreamDock", "no está en ejecución.");
         }
 
+        ReportPermissions(context, Report);
+
         context.Out.WriteLine(failures == 0 ? "Todo en orden." : $"Se encontraron {failures} problema(s).");
         return Task.FromResult(failures == 0 ? CliApp.Ok : CliApp.ProblemsFound);
+    }
+
+    private static void ReportPermissions(CliContext context, Action<string, string, string> report)
+    {
+        context.Out.WriteLine("Permisos de macOS (son de la app desde la que ejecutas ren4, por ejemplo Terminal; doctor solo los lee, nunca los pide):");
+        PermissionsReportResult? result;
+        try
+        {
+            result = context.Doctor.CheckPermissions();
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            report("AVISO", "Permisos", $"no se pudieron comprobar: {e.Message}");
+            return;
+        }
+
+        if (result is null)
+        {
+            report("AVISO", "Permisos", "no se pueden comprobar fuera de macOS.");
+            return;
+        }
+
+        foreach (var permission in result.Permissions)
+        {
+            if (permission.Status == PermissionStatus.Granted)
+            {
+                report("OK", permission.Name, "concedido.");
+                continue;
+            }
+
+            var state = permission.Status switch
+            {
+                PermissionStatus.Denied => "falta.",
+                PermissionStatus.NotDetermined => "macOS lo pedirá la primera vez que se use.",
+                _ => "no se puede comprobar ahora.",
+            };
+            report("AVISO", permission.Name, $"{state} {permission.Explanation}" + (permission.Remedy is null ? "" : $" Qué hacer: {permission.Remedy}"));
+        }
+
+        foreach (var tool in result.Tools)
+        {
+            if (tool.Exists)
+            {
+                report("OK", $"Herramienta {tool.Path}", $"está ({tool.UsedFor}).");
+            }
+            else
+            {
+                report("AVISO", $"Herramienta {tool.Path}", $"no está; hace falta para {tool.UsedFor}.");
+            }
+        }
     }
 
     // ---- approve ------------------------------------------------------------------------------
@@ -532,8 +646,8 @@ internal static class CliCommands
 
     public static async Task<int> ImportAsync(ParsedArgs args, CliContext context)
     {
-        const string usage = "Uso: ren4 import streamdock <carpeta> [--dry-run] | ren4 import ren4 <archivo.ren4> [--dry-run]";
-        if (args.Positionals.Count != 2 || args.Positionals[0] is not ("streamdock" or "ren4"))
+        const string usage = "Uso: ren4 import streamdock <carpeta> [--dry-run] [--all] [--replace] | ren4 import ren4 <archivo.ren4> [--dry-run] | ren4 import json <archivo> [--replace] [--dry-run]";
+        if (args.Positionals.Count != 2 || args.Positionals[0] is not ("streamdock" or "ren4" or "json"))
         {
             return Usage(context, usage);
         }
@@ -541,6 +655,11 @@ internal static class CliCommands
         var kind = args.Positionals[0];
         var source = Path.GetFullPath(args.Positionals[1]);
         var dryRun = args.Flag("dry-run");
+        if (kind == "ren4" && (args.Flag("all") || args.Flag("replace")))
+        {
+            return Usage(context, "--all y --replace solo sirven con \"ren4 import streamdock\".");
+        }
+
         var exists = kind == "streamdock" ? Directory.Exists(source) : File.Exists(source);
         if (!exists)
         {
@@ -550,25 +669,104 @@ internal static class CliCommands
             return CliApp.ProblemsFound;
         }
 
-        var (data, exit) = OpenData(args, context);
-        if (data is null)
+        if (kind == "json" && args.Flag("all")) return Usage(context, "--all solo sirve con StreamDock.");
+        JsonImportRequest? request = null;
+        Data? local = null;
+        string profilesDirectory;
+        var importPaths = DataPaths.Resolve(context.GetEnvironmentVariable);
+        if (kind == "json")
         {
-            return exit;
+            try
+            {
+                if (new FileInfo(source).Length > HostOptions.DefaultMaxProfileBytes)
+                {
+                    context.Error.WriteLine("La respuesta supera el máximo de 2 MiB.");
+                    return CliApp.ProblemsFound;
+                }
+                request = new(await File.ReadAllTextAsync(source, context.Shutdown).ConfigureAwait(false), args.Flag("replace"), dryRun);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                context.Error.WriteLine("No se pudo leer el archivo de la respuesta.");
+                return CliApp.ProblemsFound;
+            }
+            if (await TryRemoteJsonAsync(importPaths, args, context, request).ConfigureAwait(false) is { } remote) return remote;
+        }
+        if (dryRun && !File.Exists(importPaths.DatabaseFile))
+        {
+            // A simulation must leave REN4_HOME as it found it: with no database yet there is nothing to open, and a
+            // missing profiles folder counts as empty.
+            var userId = args.Value("user") ?? UserId.Owner;
+            if (!UserId.IsValid(userId))
+            {
+                context.Error.WriteLine($"El id de usuario \"{userId}\" no es válido.");
+                return CliApp.UsageError;
+            }
+
+            if (userId != UserId.Owner)
+            {
+                // Without a database only the owner could exist, which is what the real import would say too.
+                context.Error.WriteLine($"No existe el usuario \"{userId}\".");
+                return CliApp.UsageError;
+            }
+
+            profilesDirectory = importPaths.ProfilesDirectory(userId);
+        }
+        else
+        {
+            var (data, exit) = OpenData(args, context);
+            if (data is null)
+            {
+                return exit;
+            }
+
+            local = data;
+            profilesDirectory = data.User.ProfilesDirectory;
         }
 
         // A dry run reads the real folder (so ids that would collide are reported) but keeps what it "writes" in memory.
-        IProfileFileStore real = new DiskProfileFileStore(data.User.ProfilesDirectory);
+        IProfileFileStore real = new DiskProfileFileStore(profilesDirectory);
         IProfileFileStore store = dryRun ? new DryRunFileStore(real) : real;
+
+        if (request is not null)
+        {
+            var response = await JsonImports.RunAsync(request, store, dryRun ? null : local?.Db,
+                local?.User.UserId ?? UserId.Owner, context.Clock.GetUtcNow(), context.Shutdown).ConfigureAwait(false);
+            return ReportJson(response, dryRun, context);
+        }
 
         bool success;
         int sensitive;
         int unsupported = 0;
+        string? backup = null;
         IReadOnlyList<ImportedProfile> profiles;
         IReadOnlyList<ReportMessage> messages;
         string text;
         if (kind == "streamdock")
         {
-            var result = await StreamDockImporter.ImportAsync(source, store, cancellationToken: context.Shutdown).ConfigureAwait(false);
+            var replace = args.Flag("replace");
+            var options = new StreamDockImportOptions
+            {
+                IncludeOtherDevices = args.Flag("all"),
+                Replace = replace,
+                AppResourcesPath = context.StreamDockAppResources ?? StreamDockImportOptions.DefaultAppResourcesPath,
+                // A simulation writes nothing, not even the backup: it only reports what would be replaced.
+                BeforeReplace = !replace || dryRun
+                    ? null
+                    : async (ids, cancellationToken) =>
+                    {
+                        var saved = await ImportBackup.WriteAsync(
+                            store, ids, importPaths.BackupsDirectory, Api.AuthEndpoints.Version, context.Clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+                        backup = saved.Path;
+                        return saved.Error;
+                    },
+            };
+            if (dryRun)
+            {
+                await PrintCandidatesAsync(source, options, context).ConfigureAwait(false);
+            }
+
+            var result = await StreamDockImporter.ImportAsync(source, store, options, context.Shutdown).ConfigureAwait(false);
             (success, sensitive, profiles, messages, text) = (result.Success, result.SensitiveActionCount, result.Profiles, result.Messages, result.ToSummaryText());
             unsupported = result.Count(ActionStatus.Unsupported);
         }
@@ -582,6 +780,9 @@ internal static class CliCommands
         if (dryRun)
         {
             context.Out.WriteLine("Simulacro: no se escribió nada en la carpeta de perfiles.");
+            // The report speaks in the past tense; nothing was replaced, so say what would be.
+            text = text.Replace("Perfiles reemplazados:", "Perfiles que se reemplazarían:", StringComparison.Ordinal)
+                .Replace("Se reemplazaron ", "Se reemplazarían ", StringComparison.Ordinal);
         }
 
         if (kind == "ren4")
@@ -591,11 +792,18 @@ internal static class CliCommands
         }
 
         context.Out.Write(text);
+        if (backup is not null)
+        {
+            context.Out.WriteLine($"Respaldo de los perfiles reemplazados: {Path.Combine(importPaths.Root, backup)}");
+        }
+
         foreach (var profile in profiles)
         {
             context.Out.WriteLine(profile.Renamed
                 ? $"  {profile.Id}  {profile.Name}  (renombrado: el id \"{profile.SourceId}\" ya estaba en uso)"
-                : $"  {profile.Id}  {profile.Name}");
+                : profile.Replaced
+                    ? $"  {profile.Id}  {profile.Name}  ({(dryRun ? "se reemplazaría el perfil que ya existe" : "reemplaza al perfil que ya existía")})"
+                    : $"  {profile.Id}  {profile.Name}");
         }
 
         if (!dryRun && sensitive > 0)
@@ -605,6 +813,28 @@ internal static class CliCommands
 
         var failed = !success || messages.Any(m => m.Severity == MessageSeverity.Error) || unsupported > 0;
         return failed ? CliApp.ProblemsFound : CliApp.Ok;
+    }
+
+    /// <summary>What <c>--dry-run</c> shows first: every profile in the folder, its device and whether it would be imported.</summary>
+    private static async Task PrintCandidatesAsync(string source, StreamDockImportOptions options, CliContext context)
+    {
+        var analysis = await StreamDockImporter.AnalyzeAsync(source, options, context.Shutdown).ConfigureAwait(false);
+        if (analysis.Candidates.Count == 0)
+        {
+            return;
+        }
+
+        context.Out.WriteLine("Perfiles de StreamDock encontrados ([x] se importaría, [ ] se omitiría):");
+        foreach (var c in analysis.Candidates)
+        {
+            var imported = c.Connected || options.IncludeOtherDevices;
+            var assigned = c.AssignedToN4E ? "  [asignado al N4E en StreamDock]" : "";
+            var compatible = c.IsN4Family && !c.Connected ? "  [compatible: misma rejilla]" : "";
+            context.Out.WriteLine(
+                $"  [{(imported ? "x" : " ")}] {c.Name}  ({c.DeviceName}; {c.Pages} página(s), {c.Keys} tecla(s), {c.Knobs} perilla(s)){assigned}{compatible}");
+        }
+
+        context.Out.WriteLine();
     }
 
     /// <summary>Reads from the real store, remembers writes in memory and never touches the disk.</summary>

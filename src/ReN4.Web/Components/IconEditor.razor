@@ -1,10 +1,12 @@
+@implements IDisposable
 @* Picks, previews and adjusts the image of a key or knob. *@
 @{
-    var url = Icon?.File is { Length: > 0 } file && ProfileValidator.IsSafeRelativePath(file) ? Ctx.AssetUrl(file) : null;
+    var url = (Icon ?? InheritedIcon)?.File is { Length: > 0 } file && ProfileValidator.IsSafeRelativePath(file) ? Ctx.AssetUrl(file) : null;
+    var remote = (Icon ?? InheritedIcon)?.GiphyId;
     var issues = Ctx.IssuesAt(Path + "/file");
 }
 
-<fieldset class="field icon-editor">
+<fieldset class="field icon-editor" disabled="@_busy">
     <legend>Imagen</legend>
     <div class="icon-row">
         <div class="icon-thumb" aria-hidden="true">
@@ -12,26 +14,45 @@
             {
                 <img src="@url" alt="" />
             }
+            else if (remote is null && Symbol is not null)
+            {
+                <svg viewBox="0 0 112 112">
+                    <path d="@Symbol.Path" fill="none" stroke="@Symbol.Color" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+            }
             else
             {
-                <span class="muted">Sin imagen</span>
+                <span class="muted">@(remote is null ? "Sin imagen" : "GIPHY")</span>
             }
         </div>
         <div class="icon-actions">
-            <label class="btn small file-btn">
-                Elegir imagen…
-                <InputFile OnChange="Upload" accept="@IconNaming.Accept" aria-label="@($"Elegir una imagen para {Name ?? "el control"}")" />
-            </label>
-            @if (Icon?.File is not null)
+            @if (Symbol is not null && url is null && remote is null)
             {
-                <button type="button" class="btn small" @onclick="Clear">Quitar</button>
-                <code class="muted file-name">@Icon.File</code>
+                <small class="help">Icono automático de @Symbol.Name.ToLowerInvariant()</small>
+            }
+            <label class="btn small file-btn">
+                Subir imagen
+                <InputFile OnChange="Upload" accept="@IconNaming.Accept" aria-label="@($"Subir imagen para {Name ?? "el control"}")" />
+            </label>
+            <button type="button" class="btn small" @onclick="() => _picker = true">Mis packs</button>
+            <button type="button" class="btn small" @onclick="() => _gifs = true">Buscar GIF</button>
+            @if (Icon is null && InheritedIcon is not null)
+            {
+                <small class="help">Se muestra la imagen base.</small>
+            }
+            @if (Icon is { File: not null } or { GiphyId: not null })
+            {
+                <button type="button" class="btn small" @onclick="Clear">Quitar imagen</button>
             }
         </div>
     </div>
+    @if (remote is not null && IconSpec.ValidGiphyId(remote))
+    {
+        <a href="@($"https://giphy.com/gifs/{remote}")" target="_blank" rel="noreferrer">Ver el GIF y su autor en GIPHY</a>
+    }
     @if (_busy)
     {
-        <small class="help" role="status">Subiendo…</small>
+        <small class="help" role="status">@(_progress ?? "Subiendo…")</small>
     }
     @if (_error is not null)
     {
@@ -41,27 +62,99 @@
     {
         <small class="issue @(issue.Severity == IssueSeverity.Error ? "error" : "warning")" role="alert">@issue.Message</small>
     }
-    <small class="help">PNG, JPG, GIF, WebP o BMP, hasta 32 MB. El equipo recibe un JPEG de máximo 10 KB por tecla; las imágenes grandes se reducen solas.</small>
+    <small class="help">PNG, JPG, GIF, WebP o BMP de hasta 32 MB.</small>
 
-    @if (Icon?.File is not null)
+    <OnlineIconSearch @key="Path" OnPicked="PickedFromPack" />
+
+    @if (Icon is { File: not null } or { GiphyId: not null })
     {
-        <SelectField Label="Ajuste" Value="@(Icon.Fit ?? "contain")" Path="@(Path + "/fit")"
-                     Options="@(new List<(string, string)> { ("contain", "Mostrar completa"), ("cover", "Llenar la tecla (recorta)") })"
+        <SelectField Label="Cómo se ve la imagen" Value="@(Icon.Fit ?? "contain")" Path="@(Path + "/fit")"
+                     Options="@(new List<(string, string)> { ("contain", "Mostrar completa"), ("cover", "Llenar y recortar") })"
                      ValueChanged="@(v => Change(Icon with { Fit = v == "contain" ? null : v }, "fit"))" />
-        @if (IconNaming.IsAnimatable(Icon.File))
+        @if (Icon.GiphyId is not null || IconNaming.IsAnimatable(Icon.File!))
         {
-            <NumberField Label="Cuadros por segundo (máximo)" Value="@Icon.MaxFps" Path="@(Path + "/maxFps")" Min="1" Max="30"
-                         Placeholder="15" Help="Una imagen animada se reproduce en el equipo. Menos cuadros por segundo es más fluido para el USB."
+            @if (Icon.GiphyId is not null)
+            {
+                <p class="help">Este GIF todavía necesita conexión. La guía de GIPHY prohíbe guardar copias.</p>
+                <button type="button" class="btn small" @onclick="() => SaveRemote(Icon.GiphyId)">Guardar GIF en el perfil</button>
+            }
+            <NumberField Label="Velocidad máxima (cuadros por segundo)" Value="@Icon.MaxFps" Path="@(Path + "/maxFps")" Min="1" Max="30"
+                         Placeholder="15" Help="Elegí entre 1 y 30. Si lo dejás vacío, se usan 15."
                          ValueChanged="@(v => Change(Icon with { MaxFps = v }, "maxFps"))" />
         }
     }
 </fieldset>
 
+@if (_gifs)
+{
+    <GifPicker @key="Path" OnClose="() => _gifs = false" OnReuse="Reuse" OnPicked="PickedFromPack" />
+}
+
+@if (_picker)
+{
+    <IconPackPicker OnClose="() => _picker = false" OnPicked="PickedFromPack" />
+}
+
 @code {
+    private bool _disposed;
+    private GifTransfer? _remoteTransfer;
+    private string? _transferPath;
+    private string? _progress;
+
+    protected override void OnParametersSet()
+    {
+        if (_transferPath != Path)
+        {
+            _remoteTransfer?.Cancel();
+            _gifs = false;
+            _transferPath = Path;
+        }
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _remoteTransfer?.Dispose();
+    }
+
     private bool _busy;
+    private bool _picker;
+    private bool _gifs;
+
+    [Inject] private AppState App { get; set; } = null!;
+
+    private async Task SaveRemote(string id)
+    {
+        _busy = true;
+        _error = null;
+        _progress = "Descargando el GIF…";
+        _remoteTransfer ??= new GifTransfer(Ctx.Session, App.Api);
+        try
+        {
+            await _remoteTransfer.RunAsync(id, () =>
+            {
+                _progress = "Copiando el GIF al perfil…";
+                StateHasChanged();
+            }, Reuse, error => _error = error);
+        }
+        finally
+        {
+            _busy = false;
+            _progress = null;
+        }
+    }
+
+    private async Task Reuse(string file)
+    {
+        _gifs = false;
+        _error = null;
+        await IconChanged.InvokeAsync((Icon ?? new IconSpec()) with { GiphyId = null, File = file });
+    }
     private string? _error;
 
     [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
+    [Parameter] public IconSpec? InheritedIcon { get; set; }
+    [Parameter] public ZoneSymbol? Symbol { get; set; }
     [Parameter] public IconSpec? Icon { get; set; }
 
     /// <summary>JSON pointer of the icon, for example <c>/pages/0/keys/1,1/icon</c>.</summary>
@@ -72,6 +165,35 @@
     private Task Change(IconSpec icon, string field) => IconChanged.InvokeAsync(ProfileOps.TidyIcon(icon));
 
     private Task Clear() => IconChanged.InvokeAsync(null);
+
+    // The chosen icon goes into the profile's assets with the same upload as any image, so the profile stays self-contained.
+    private async Task PickedFromPack((string FileName, byte[] Data) picked)
+    {
+        if (_disposed || _busy) return;
+        _error = null;
+        _busy = true;
+        try
+        {
+            await Store(picked.FileName, picked.Data);
+        }
+        finally
+        {
+            _busy = false;
+            // Closed even on failure: the error shows in the editor, where the dialog would hide it.
+            _picker = false;
+            _gifs = false;
+        }
+    }
+
+    private async Task Store(string fileName, byte[] data)
+    {
+        if (_disposed) return;
+        var target = Path;
+        var (path, error) = await Ctx.Session.UploadIconAsync(fileName, data);
+        if (_disposed || Path != target) return;
+        if (path is null) _error = error;
+        else await IconChanged.InvokeAsync(ProfileOps.TidyIcon((Icon ?? new IconSpec()) with { GiphyId = null, File = path }));
+    }
 
     private async Task Upload(InputFileChangeEventArgs e)
     {
@@ -84,9 +206,7 @@
             using var stream = file.OpenReadStream(maxAllowedSize: 32L * 1024 * 1024);
             using var buffer = new MemoryStream();
             await stream.CopyToAsync(buffer);
-            var (path, error) = await Ctx.Session.UploadIconAsync(file.Name, buffer.ToArray());
-            if (path is null) _error = error;
-            else await IconChanged.InvokeAsync(ProfileOps.TidyIcon((Icon ?? new IconSpec()) with { File = path }));
+            await Store(file.Name, buffer.ToArray());
         }
         catch (IOException)
         {

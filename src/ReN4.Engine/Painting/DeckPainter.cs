@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using ReN4.Device;
+using ReN4.Core.Model;
 using ReN4.Engine.Actions;
 using ReN4.Engine.Device;
 using ReN4.Rendering;
@@ -39,25 +42,48 @@ internal sealed class DeckPainter
     public ArtBuilder Art => _art;
 
     /// <summary>Draws the page. Unchanged surfaces are skipped unless <paramref name="force"/> is set.</summary>
-    public async Task PaintAsync(ActiveView? view, bool force, CancellationToken ct)
+    public async Task PaintAsync(ActiveView? view, bool force, CancellationToken ct, Surface? only = null)
     {
+        var start = _art.TraceGif ? Stopwatch.GetTimestamp() : 0;
         var geometry = _device.Geometry;
         var plan = new List<(Surface Surface, SurfaceArt Art)>(geometry.KeyCount + geometry.Zones);
         for (var i = 0; i < geometry.KeyCount; i++)
         {
+            if (only is { } target && target != new Surface(DeckSurfaceKind.Key, i)) continue;
             var spec = view?.Page.Keys?.GetValueOrDefault(geometry.KeyCoordinate(i));
-            plan.Add((new Surface(DeckSurfaceKind.Key, i), await _art.BuildKeyAsync(view, spec, ct).ConfigureAwait(false)));
+            if (spec?.States is { } states) spec = view!.Cycles.Current(states, spec.StateSource).Apply(spec);
+            plan.Add((new Surface(DeckSurfaceKind.Key, i), await _art.BuildKeyAsync(view, spec, ct, i).ConfigureAwait(false)));
         }
 
         for (var i = 0; i < geometry.Zones; i++)
         {
-            var knob = view?.Page.Knobs?.GetValueOrDefault((i + 1).ToString());
-            plan.Add((new Surface(DeckSurfaceKind.Zone, i), await _art.BuildZoneAsync(view, knob, ct).ConfigureAwait(false)));
+            if (only is { } target && target != new Surface(DeckSurfaceKind.Zone, i)) continue;
+            var knob = view is null ? null : ProfileControls.Knob(view.Profile, view.Page, (i + 1).ToString())?.Value;
+            var state = view?.Cycles.Current(knob?.States, knob?.StateSource) ?? default;
+            if (knob?.States is not null) knob = state.Apply(knob);
+            plan.Add((new Surface(DeckSurfaceKind.Zone, i), await _art.BuildZoneAsync(view, knob, state.Style, ct, i).ConfigureAwait(false)));
         }
 
         var batch = new List<DeckImage>();
         foreach (var (surface, art) in plan)
         {
+            // A system reading can change while a level or feedback frame is still visible.
+            // Update its backing image without shortening the overlay's lifetime.
+            if (only is not null && _overlays.ContainsKey(surface))
+            {
+                _shown[surface] = art;
+                if (art is AnimatedArt next)
+                {
+                    _gifs.Set(surface, next);
+                    _gifs.Pause(surface);
+                }
+                else
+                {
+                    _gifs.Remove(surface);
+                }
+                continue;
+            }
+
             var hadOverlay = ClearOverlay(surface);
             var current = _shown.GetValueOrDefault(surface);
             if (!force && !hadOverlay && current?.Key == art.Key)
@@ -73,14 +99,44 @@ internal sealed class DeckPainter
                     batch.Add(new DeckImage(surface.Kind, surface.Index, still.Jpeg));
                     break;
                 case AnimatedArt animated:
-                    batch.Add(new DeckImage(surface.Kind, surface.Index, animated.Frames[0].Jpeg));
-                    _gifs.Set(surface, animated);
+                    var frame = new DeckImage(surface.Kind, surface.Index, _gifs.Set(surface, animated));
+                    if (_art.TraceGif && current?.Key != animated.Key)
+                    {
+                        var probe = _device is N4DeckDevice ? new ImageWriteProbe() : null;
+                        _ = TraceFirstFrameAsync(surface, animated, start, probe);
+                        frame = frame with { Probe = probe };
+                    }
+                    batch.Add(frame);
                     break;
             }
         }
 
         Send(batch);
-        _art.Trim(plan.Select(p => p.Art));
+        _art.Trim(_shown.Values);
+    }
+
+    private async Task TraceFirstFrameAsync(Surface surface, AnimatedArt art, long paintStart, ImageWriteProbe? probe)
+    {
+        var prepared = art.Preparation;
+        art.Preparation = null;
+        var source = art.Key.StartsWith("giphy:", StringComparison.Ordinal) ? "giphy" : "local";
+        var load = prepared is null ? "cache=hit" : FormattableString.Invariant(
+            $"prepare_ms={Stopwatch.GetElapsedTime(prepared.Started, prepared.Ready).TotalMilliseconds:F1} decode_ms={prepared.Decode.TotalMilliseconds:F1} compose_ms={prepared.Compose.TotalMilliseconds:F1} repaint_ms={Stopwatch.GetElapsedTime(prepared.Ready).TotalMilliseconds:F1}");
+        var prefix = $"gif surface={surface.Kind}-{surface.Index + 1} source={source} frames={art.Frames.Count} {load}";
+        if (probe is null)
+        {
+            _log($"{prefix} transport=simulated");
+            return;
+        }
+
+        if (await probe.Completion.ConfigureAwait(false) is not { } result)
+        {
+            _log($"{prefix} status=dropped");
+            return;
+        }
+
+        var total = Stopwatch.GetElapsedTime(prepared?.Started ?? paintStart, result.QueuedAt) + result.Queue + result.WriteThroughFlush;
+        _log(FormattableString.Invariant($"{prefix} queue_ms={result.Queue.TotalMilliseconds:F1} write_flush_ms={result.WriteThroughFlush.TotalMilliseconds:F1} total_ms={total.TotalMilliseconds:F1}"));
     }
 
     /// <summary>Forgets what was on screen, for a new or returning deck. The next paint draws everything.</summary>
@@ -92,6 +148,7 @@ internal sealed class DeckPainter
         }
 
         _overlays.Clear();
+        _art.StopStreams();
         _shown.Clear();
         _gifs.Clear();
     }
@@ -140,10 +197,22 @@ internal sealed class DeckPainter
             return;
         }
 
+        ShowOverlay(surface, framed, duration);
+    }
+
+    /// <summary>Shows <paramref name="jpeg"/> on a surface for a while, then restores what it showed. Showing another
+    /// overlay before that restarts the wait, so a turning knob keeps its level on screen.</summary>
+    public void ShowOverlay(Surface surface, byte[] jpeg, TimeSpan duration)
+    {
+        if (!_shown.ContainsKey(surface))
+        {
+            return;
+        }
+
         ClearOverlay(surface);
         _gifs.Pause(surface);
         _overlays[surface] = _time.CreateTimer(_ => _onOverlayElapsed(surface), null, duration, Timeout.InfiniteTimeSpan);
-        Send([new DeckImage(surface.Kind, surface.Index, framed)]);
+        Send([new DeckImage(surface.Kind, surface.Index, jpeg)]);
     }
 
     /// <summary>Removes the frame and draws the surface as it was.</summary>

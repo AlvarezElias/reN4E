@@ -1,0 +1,114 @@
+@inject AppState App
+
+<div class="app-picker">
+    @if (Title is not null)
+    {
+        <strong>@Title</strong>
+    }
+    <button type="button" class="btn small" @onclick="Open">@(Title is null ? Label : "Cambiar app…")</button>
+</div>
+
+@if (_open)
+{
+    <Modal Title="Elegir una app" OnClose="Close">
+        <ChildContent>
+            @if (_error is not null)
+            {
+                <p class="banner error" role="alert">@_error</p>
+            }
+            @if (_busy)
+            {
+                <p role="status">Cargando apps…</p>
+            }
+            else if (App.Installed is { Enabled: true } catalog)
+            {
+                <TextField Label="Buscar por nombre" Placeholder="Por ejemplo, Safari" Value="@_query" ValueChanged="v => _query = v" />
+                var matches = catalog.Apps.Where(a => a.Name.Contains(_query.Trim(), StringComparison.CurrentCultureIgnoreCase)).ToList();
+                @if (matches.Count == 0)
+                {
+                    <p role="status">No se encontraron apps. Prueba con otro nombre o actualiza la lista.</p>
+                }
+                <div class="app-results">
+                    @foreach (var item in matches)
+                    {
+                        <button type="button" class="btn" @key="item.BundleId" title="@item.BundleId" @onclick="() => Pick(item)"
+                                disabled="@(Excluded?.Contains(item.BundleId, StringComparer.OrdinalIgnoreCase) == true)">
+                            @item.Name
+                            @if (item.BundleId == BundleId) { <span class="badge ok">Actual</span> }
+                            @if (Excluded?.Contains(item.BundleId, StringComparer.OrdinalIgnoreCase) == true) { <span class="badge">Agregada</span> }
+                        </button>
+                    }
+                </div>
+            }
+            else if (App.Installed is { Enabled: false })
+            {
+                <p>reN4 va a leer la lista de apps instaladas para elegirlas en las teclas y traer al frente la que ya está abierta, sin abrir otra.</p>
+                <p class="help">La lista se queda en tu Mac. Puedes desactivar el acceso aquí cuando quieras.</p>
+            }
+        </ChildContent>
+        <Footer>
+            @if (!_busy && App.Installed is { Enabled: true })
+            {
+                <button type="button" class="link" @onclick="() => Enable(false)">Desactivar acceso</button>
+                <button type="button" class="btn" @onclick="Refresh">Actualizar lista</button>
+            }
+            <button type="button" class="btn" @onclick="Close">Cancelar</button>
+            @if (!_busy && App.Installed is { Enabled: false })
+            {
+                <button type="button" class="btn primary" @onclick="() => Enable(true)">Aceptar</button>
+            }
+            else if (!_busy && App.Installed is null)
+            {
+                <button type="button" class="btn primary" @onclick="Refresh">Reintentar</button>
+            }
+        </Footer>
+    </Modal>
+}
+
+@code {
+    [Parameter] public string Label { get; set; } = "Elegir una app…";
+    [Parameter] public string? BundleId { get; set; }
+    [Parameter] public string? AppPath { get; set; }
+    [Parameter] public IReadOnlyList<string>? Excluded { get; set; }
+    [Parameter, EditorRequired] public EventCallback<InstalledApp> OnPick { get; set; }
+
+    private bool _open, _busy;
+    private string? _error;
+    private string _query = "";
+    private string? Title => !string.IsNullOrWhiteSpace(BundleId)
+        ? App.AppName(BundleId)
+        : string.IsNullOrWhiteSpace(AppPath) ? null : Path.GetFileNameWithoutExtension(AppPath.TrimEnd('/'));
+
+    protected override async Task OnInitializedAsync() => await App.LoadAppsAsync();
+
+    private async Task Open()
+    {
+        _query = "";
+        _open = true;
+        await Refresh();
+    }
+
+    private void Close() => _open = false;
+
+    private async Task Pick(InstalledApp app)
+    {
+        Close();
+        await OnPick.InvokeAsync(app);
+    }
+
+    private async Task Refresh()
+    {
+        _busy = true;
+        _error = await App.LoadAppsAsync(refresh: true);
+        _busy = false;
+    }
+
+    private async Task Enable(bool enabled)
+    {
+        _busy = true;
+        var result = await App.Api.SetAppListAsync(enabled);
+        if (result.IsOk) await Refresh();
+        else _error = result.Message ?? "No se pudo cambiar el acceso a las apps.";
+        _busy = false;
+    }
+}

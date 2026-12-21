@@ -32,6 +32,27 @@ public sealed class AppState
 
     public string? StartupError { get; private set; }
 
+    public AppListResponse? Installed { get; private set; }
+    private Task<string?>? _loadingApps;
+
+    public string AppName(string id) =>
+        Installed?.Apps.FirstOrDefault(a => string.Equals(a.BundleId, id, StringComparison.OrdinalIgnoreCase))?.Name ?? id;
+
+    public Task<string?> LoadAppsAsync(bool refresh = false)
+    {
+        if (!refresh && Installed is not null) return Task.FromResult<string?>(null);
+        if (_loadingApps is { IsCompleted: false }) return _loadingApps;
+        return _loadingApps = ReadAppsAsync();
+    }
+
+    private async Task<string?> ReadAppsAsync()
+    {
+        var result = await Api.AppsAsync();
+        Installed = result.Value;
+        Changed?.Invoke();
+        return result.IsOk ? null : result.Message ?? "No se pudo leer la lista de apps.";
+    }
+
     public bool Ready { get; private set; }
 
     public IReadOnlyList<ProfileSummary> Profiles { get; private set; } = [];
