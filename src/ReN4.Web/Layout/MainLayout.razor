@@ -20,6 +20,7 @@
     {
         <nav class="topnav" aria-label="Principal">
             <NavLink href="/" Match="NavLinkMatch.All">Perfiles</NavLink>
+            <NavLink href="/plantillas">Plantillas</NavLink>
             @if (App.TotalPendingApprovals > 0)
             {
                 <span class="badge warn" title="Acciones sensibles que esperan tu aprobación">@App.TotalPendingApprovals por aprobar</span>
