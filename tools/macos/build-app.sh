@@ -53,23 +53,4 @@ echo "Armada: $app"
 
 $install || exit 0
 
-target="$HOME/Applications/ren4.app"
-restart=false
-if [ -e "$target" ]; then
-  found="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$target/Contents/Info.plist" 2>/dev/null || true)"
-  if [ "$found" != "$bundle_id" ]; then
-    echo "Ya existe $target y no es reN4. No se toca." >&2
-    exit 2
-  fi
-  if "$target/Contents/MacOS/ren4" service status | grep -q 'en ejecución'; then
-    restart=true
-    "$target/Contents/MacOS/ren4" service stop
-  fi
-  rm -rf "$target"
-fi
-mkdir -p "$HOME/Applications"
-ditto "$app" "$target"
-if $restart; then
-  "$target/Contents/MacOS/ren4" service start
-fi
-echo "Instalada: $target. Ábrela desde Spotlight con \"reN4\"."
+exec /bin/bash "$root/tools/macos/install-app.sh" "$app" "$bundle_id"

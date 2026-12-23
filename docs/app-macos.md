@@ -14,6 +14,8 @@ La primera vez, abre **reN4** desde Spotlight o desde `~/Applications`. Eso inst
 
 Antes, cierra StreamDock y cualquier `ren4 run` que tengas en una terminal: el equipo lo usa un solo programa a la vez.
 
+Al actualizar, el instalador copia la nueva versión en una carpeta temporal de `~/Applications` y comprueba su firma antes de detener reN4. Si falla el reemplazo o el comando de arranque, restaura la versión anterior e intenta reiniciarla. Si el servicio estaba detenido, lo deja detenido.
+
 ## Permisos
 
 macOS se los pide a la app, no a la terminal, así que hay que darlos otra vez:
