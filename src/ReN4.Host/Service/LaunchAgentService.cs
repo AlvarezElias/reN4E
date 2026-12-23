@@ -13,6 +13,9 @@ public sealed class LaunchAgentService(IServiceEnvironment environment, DataPath
 {
     public const string Label = "io.github.alvarezelias.ren4";
 
+    /// <summary>Lets Login Items show "reN4" and its icon instead of the certificate holder's name.</summary>
+    public const string BundleId = "io.github.alvarezelias.ren4";
+
     private const int BootstrapAttempts = 10;
 
     public string PlistPath => Path.Combine(environment.LaunchAgentsDirectory, Label + ".plist");
@@ -135,6 +138,7 @@ public sealed class LaunchAgentService(IServiceEnvironment environment, DataPath
             <plist version="1.0">
             <dict>
               <key>Label</key><string>{Label}</string>
+              <key>AssociatedBundleIdentifiers</key><array><string>{BundleId}</string></array>
               <key>ProgramArguments</key>
               <array>
                 <string>{Text(executable)}</string>

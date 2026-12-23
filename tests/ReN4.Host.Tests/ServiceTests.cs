@@ -84,6 +84,7 @@ public sealed class ServiceTests : IDisposable
         var plist = await File.ReadAllTextAsync(Service(environment).PlistPath);
         Assert.Contains("<string>/Apps &amp; más/ren4.app/Contents/MacOS/ren4</string>", plist);
         Assert.Contains("<string>--no-browser</string>", plist);
+        Assert.Contains("<key>AssociatedBundleIdentifiers</key><array><string>io.github.alvarezelias.ren4</string></array>", plist);
         Assert.Contains("<key>SuccessfulExit</key><false/>", plist);
         Assert.Contains($"bootstrap gui/501 {Service(environment).PlistPath}", environment.Calls);
         Assert.True(Service(environment).IsCurrent());
