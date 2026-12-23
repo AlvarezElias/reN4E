@@ -261,6 +261,7 @@ public sealed class RunningHost : IAsyncDisposable
         ProfileEndpoints.Map(app, services);
         InterchangeEndpoints.Map(app, services);
         IconPackEndpoints.Map(app, services);
+        TemplateEndpoints.Map(app, services);
         AppEndpoints.Map(app, services);
         GiphyEndpoints.Map(app, services);
         OnlineIconEndpoints.Map(app, services);
