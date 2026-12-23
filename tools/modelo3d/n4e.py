@@ -69,6 +69,8 @@ KNOB = material("Knob", (0.02, 0.02, 0.022), 0.3, 0.85)
 KNOB_TOP = material("KnobTop", (1, 1, 1), 0.34, 0.9)
 PORT = material("Port", (0.05, 0.05, 0.055), 0.4, 0.6)
 MARK = material("Mark", (0.32, 0.32, 0.34), 0.6)
+USB3 = material("Usb3", (0.01, 0.09, 0.32), 0.45)
+CABLE = material("Cable", (0.03, 0.03, 0.034), 0.5)
 
 
 def brushed_metal():
@@ -332,19 +334,80 @@ def port(x, z, w, h, r, depth, grow=0.0):
     return verts, faces
 
 
-usb_c, usb_a = ((2.86, 0.84), (-3.0, 0.84)), ((0.89, 0.86), (-1.05, 0.86))
-cuts = [port(x, z, 0.92, 0.34, 0.165, 0.55) for x, z in usb_c] + [port(x, z, 1.32, 0.58, 0.03, 0.9) for x, z in usb_a]
-cuts += [port(x, z - 0.03, 1.45, 0.72, 0.3, 0.1) for x, z in usb_c]
+# Seen from behind, PD is the port on the right: it links the device to the computer. The other three are a USB 3.0 hub.
+PD, HUB_C, HUB_A1, HUB_A2 = -3.0, 2.86, 0.89, -1.05
+usb_c, usb_a = {"Port_PD": PD, "Port_USB3_C": HUB_C}, {"Port_USB3_A1": HUB_A1, "Port_USB3_A2": HUB_A2}
+cuts = [port(x, 0.84, 0.92, 0.34, 0.165, 0.55) for x in usb_c.values()] + [port(x, 0.86, 1.32, 0.58, 0.03, 0.9) for x in usb_a.values()]
+cuts += [port(x, 0.81, 1.45, 0.72, 0.3, 0.1) for x in usb_c.values()]
 smooth(boolean(stand, [add("cut", make_mesh("cut", *c, WELL), base) for c in cuts]), 30)
-for i, (x, z) in enumerate(usb_c, 1):
-    add(f"UsbC_{i}", make_mesh(f"UsbC_{i}", *loft([(rounded(x - 0.33, z - 0.05, x + 0.33, z + 0.05, 0.03, 2), 0), (rounded(x - 0.33, z - 0.05, x + 0.33, z + 0.05, 0.03, 2), 0.4)]), PORT), base).matrix_local = (
-        Matrix.Translation((0, BASE_BACK - 0.15, 0)) @ Matrix.Rotation(math.pi / 2, 4, "X"))
-for i, (x, z) in enumerate(usb_a, 1):
-    add(f"UsbA_{i}", make_mesh(f"UsbA_{i}", *loft([(rounded(x - 0.58, z + 0.02, x + 0.58, z + 0.2, 0.02, 2), 0), (rounded(x - 0.58, z + 0.02, x + 0.58, z + 0.2, 0.02, 2), 0.7)]), PORT), base).matrix_local = (
-        Matrix.Translation((0, BASE_BACK - 0.12, 0)) @ Matrix.Rotation(math.pi / 2, 4, "X"))
-# Lines on the base that lead to each port.
-for i, (x, _) in enumerate((*usb_c, *usb_a), 1):
-    quad(f"PortMark_{i}", (x - 0.012, BASE_BACK - 0.75, x + 0.012, BASE_BACK - 0.3), BASE_TOP + 0.003, MARK, base)
+
+
+def rear(name, parent, x0, z0, x1, z1, r, y0, y1, mat, steps=2):
+    """Rounded bar along Y, the axis of the ports. Coordinates are relative to the parent."""
+    ring = rounded(x0, z0, x1, z1, r, steps)
+    verts, faces = loft([(ring, -y1), (ring, -y0)])
+    return add(name, make_mesh(name, [(x, -w, z) for x, z, w in verts], faces, mat), parent)
+
+
+for name, x in usb_c.items():
+    node = empty(name, base, (x, BASE_BACK, 0.84))
+    rear(f"{name}_Tongue", node, -0.33, -0.05, 0.33, 0.05, 0.03, -0.55, -0.15, PORT)
+for name, x in usb_a.items():
+    node = empty(name, base, (x, BASE_BACK, 0.86))
+    rear(f"{name}_Tongue", node, -0.58, 0.02, 0.58, 0.2, 0.02, -0.82, -0.12, USB3)
+
+
+def label(name, text, x, y, size):
+    """Flat text on the base, turned to be read from behind."""
+    curve = bpy.data.curves.new(name, "FONT")
+    curve.body, curve.size, curve.align_x, curve.align_y, curve.resolution_u = text, size, "CENTER", "CENTER", 3
+    obj = add(name, curve, base, (x, y, BASE_TOP + 0.003))
+    obj.rotation_euler.z = math.pi
+    bpy.context.view_layer.update()
+    mesh = bpy.data.meshes.new_from_object(obj)
+    bpy.data.objects.remove(obj)
+    mesh.materials.clear()
+    mesh.materials.append(MARK)
+    obj = add(name, mesh, base, (x, y, BASE_TOP + 0.003))
+    obj.rotation_euler.z = math.pi
+
+
+def marks(name, segments):
+    """Thin printed lines, one mesh per group so each can be highlighted on its own."""
+    t, verts, faces = 0.013, [], []
+    for x0, y0, x1, y1 in segments:
+        n = len(verts)
+        verts += [(x, y, BASE_TOP + 0.003) for x, y in ((x0 - t, y0 - t), (x1 + t, y0 - t), (x1 + t, y1 + t), (x0 - t, y1 + t))]
+        faces.append([n, n + 1, n + 2, n + 3])
+    add(name, make_mesh(name, verts, faces, MARK), base)
+
+
+edge, line, text = BASE_BACK - 0.28, BASE_BACK - 0.68, BASE_BACK - 0.88
+label("Label_PD", "PD", PD, text, 0.3)
+marks("Mark_PD", [(PD, line, PD, edge)])
+label("Label_USB3", "USB3.0", HUB_A1, text, 0.3)
+marks("Mark_USB3", [(HUB_A1, line, HUB_A1, edge), (HUB_A2, text, HUB_A2, edge), (HUB_C, text, HUB_C, edge),
+                    (HUB_A2, text, HUB_A1 - 0.68, text), (HUB_A1 + 0.68, text, HUB_C, text)])
+
+# The cable to the computer is a separate node so the editor can show whether the device is connected.
+cable = empty("Cable_PD", base, (PD, BASE_BACK, 0.84))
+rear("Cable_PD_Tip", cable, -0.42, -0.13, 0.42, 0.13, 0.125, -0.5, 0.12, PORT, 6)
+smooth(bevel(rear("Cable_PD_Plug", cable, -0.6, -0.33, 0.6, 0.33, 0.3, 0.1, 1.95, CABLE, 8), 0.09, 3, angle=50))
+for name, points, radius in (("Relief", ((0, 1.9, 0), (0, 2.2, 0), (0, 2.5, -0.01), (0, 2.8, -0.04)), 0.27),
+                             ("Cord", ((0, 2.7, -0.03), (0, 4.2, -0.2), (-0.2, 5.4, -0.62), (-1.4, 8.6, -0.62)), 0.19)):
+    curve = bpy.data.curves.new(name, "CURVE")
+    curve.dimensions, curve.bevel_depth, curve.bevel_resolution, curve.resolution_u, curve.use_fill_caps = "3D", radius, 4, 14, True
+    spline = curve.splines.new("BEZIER")
+    spline.bezier_points.add(1)
+    (p0, p1, p2, p3), (first, last) = points, spline.bezier_points
+    first.co, first.handle_left, first.handle_right = p0, p0, p1
+    last.co, last.handle_left, last.handle_right = p3, p2, p3
+    source = add(name, curve)
+    mesh = bpy.data.meshes.new_from_object(source)
+    bpy.data.objects.remove(source)
+    mesh.materials.clear()
+    mesh.materials.append(CABLE)
+    smooth(add(f"Cable_PD_{name}", mesh, cable), 50)
 for i, (x, y) in enumerate(((-5.2, 2.6), (5.2, 2.6), (-5.2, 9.6), (5.2, 9.6)), 1):
     spot = rounded(x - 0.6, y - 0.4, x + 0.6, y + 0.4, 0.38, 6)
     solid(f"Foot_{i}", [(spot, 0), (spot, foot + 0.05)], WELL, base)
@@ -434,6 +497,7 @@ if args.render:
             "hero": ((-17, -33, 23), (0.2, 4.0, 4.9), 75),
             "front": ((0, -36, 31), (0, 4.0, 5.2), 80),
             "back": ((22, 40, 23), (0, 4.9, 4.2), 68),
+            "ports": ((-7, 34, 17), (-0.4, 9.5, 1.6), 130),
             "side": ((44, 2, 11), (0, 5, 5.0), 85),
         }[args.view]
         cam.location = eye
