@@ -111,12 +111,14 @@ public sealed class SystemDoctorEnvironment : IDoctorEnvironment
 /// <summary>Everything the commands touch from outside, so tests can substitute it.</summary>
 public sealed class CliContext
 {
+    internal Service.MenuBar? Menu { get; init; }
     public required TextWriter Out { get; init; }
     public required TextWriter Error { get; init; }
     public Func<string, string?> GetEnvironmentVariable { get; init; } = Environment.GetEnvironmentVariable;
     public IBrowserLauncher Browser { get; init; } = new SystemBrowserLauncher();
     public IDoctorEnvironment Doctor { get; init; } = new SystemDoctorEnvironment();
     public TimeProvider Clock { get; init; } = TimeProvider.System;
+    public Service.IServiceEnvironment Service { get; init; } = new Service.SystemServiceEnvironment();
 
     /// <summary>
     /// <c>StreamDock.app/Contents/Resources</c> for importing StreamDock profiles. Null uses the default location;

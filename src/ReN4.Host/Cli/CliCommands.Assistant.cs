@@ -48,7 +48,7 @@ internal static partial class CliCommands
 
     private static async Task<int?> TryRemoteJsonAsync(DataPaths paths, ParsedArgs args, CliContext context, JsonImportRequest request)
     {
-        if (RunFile.Read(paths) is not { } info || !RunFile.IsProcessAlive(info.Pid)) return null;
+        if (RunFile.Read(paths) is not { } info || !RunFile.IsAlive(info)) return null;
         var (connected, error) = await HostClient.ConnectAsync(info, RunFile.FilePath(paths), context.Shutdown).ConfigureAwait(false);
         if (connected is null)
         {

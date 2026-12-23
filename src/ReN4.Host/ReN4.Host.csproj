@@ -3,6 +3,8 @@
   <PropertyGroup>
     <AssemblyName>ren4</AssemblyName>
     <RootNamespace>ReN4.Host</RootNamespace>
+    <!-- Set by tools/macos/build-app.sh. Passing PublishSingleFile itself would also reach the Blazor project, which rejects it. -->
+    <PublishSingleFile Condition="'$(Ren4Bundle)' == 'true'">true</PublishSingleFile>
   </PropertyGroup>
 
   <ItemGroup>

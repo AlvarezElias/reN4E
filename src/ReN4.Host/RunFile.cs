@@ -86,14 +86,18 @@ public static class RunFile
         }
     }
 
-    public static bool IsProcessAlive(int pid)
+    /// <summary>
+    /// Whether the host that wrote the file is still there. A process that started after the file was written only
+    /// reuses the PID (after a crash or a power cut), and must not keep the service from starting.
+    /// </summary>
+    public static bool IsAlive(RunInfo info)
     {
         try
         {
-            using var process = Process.GetProcessById(pid);
-            return !process.HasExited;
+            using var process = Process.GetProcessById(info.Pid);
+            return !process.HasExited && process.StartTime.ToUniversalTime() <= info.StartedAt.UtcDateTime.AddMinutes(1);
         }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
             return false;
         }

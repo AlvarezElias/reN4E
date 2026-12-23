@@ -32,7 +32,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T07 | Importar y exportar: `.ren4` y StreamDock | Sonnet · medium | T01 | integrada |
 | T07b | Importador de StreamDock: atajos y rejillas de otros equipos | Sonnet · medium | T07 | integrada |
 | T08 | `ReN4.Web`: editor Blazor | Sonnet · medium | T01, T06 | integrada |
-| T09 | App de macOS, inicio con sesión y documentación de uso | Sonnet · low | T05, T06, T08 | en curso |
+| T09 | App de macOS, inicio con sesión y documentación de uso | Coordinador (T09a y T09b) | T05, T06, T08 | en revisión |
 | T10 | Verificar con el usuario: deslizamiento, suspensión, regreso a StreamDock, cambio de app activa, permisos de macOS e importación de StreamDock | Coordinador + usuario | T00 | integrada |
 | T11 | Pendientes antes de verificar: aprobar vía API, JSON legible, eventos sin equipo, registros, importar desde la CLI y captura en tests | ren4-dev (Sonnet · medium) | T05–T08 | integrada |
 | T12 | Errores de la prueba con el equipo: motivo en el registro, registro del motor, cierre con SIGHUP, permisos en `doctor`, `import --dry-run` y lista de perfiles sin equipo | ren4-dev (Sonnet · medium) | T11 | integrada |
@@ -166,6 +166,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 | 2026-12-21 | Etapas 2 a 4 de la revisión del editor integradas (`16eb093`): confirmar la página activa, mostrar los giros y vista previa y cancelación de GIF. 2.159 pruebas pasan y 12 manuales se omiten. |
 | 2026-12-21 | `develop` pasa a `main` con el [PR 1](https://github.com/AlvarezElias/reN4E/pull/1) (`3172a2d`). |
 | 2026-12-21 | **Prueba del usuario en el N4E:** GIF (unos 3 s en el equipo y 4 s en la app, a ojo; no se midió con `REN4_TRACE_GIF`), brillo, volumen con indicador, brillo de la pantalla del Mac, cambio de página, perillas comunes, orden de filas, traer al frente una app y recorrer sus ventanas. Ocultar no se probó ni es un objetivo. No se probó la suspensión: queda como última prueba del proyecto. Pide seguir con T09. |
+| 2026-12-21 | T09a y T09b construidas en la rama `feature/t09-app`, sin fusionar. La app armada y firmada sirve el editor sin el .NET del sistema (probado con `--offline` y datos temporales). Se corrige de paso que un PID reutilizado impidiera arrancar (pendiente de T12). Falta: revisión con Opus, instalarla, dar los permisos y confirmar el arranque al iniciar sesión. |
 
 ---
 
@@ -173,7 +174,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 
 **Pedido del usuario (2026-12-21):** usar reN4 sin una terminal abierta; que arranque solo y que se pueda buscar y abrir como una app instalada. Preguntó por Docker: **no sirve aquí**, porque en macOS los contenedores corren en una máquina virtual Linux sin acceso al USB HID ni a las APIs de macOS que usan las acciones.
 
-**Alcance:** `src/ReN4.Host/` (`Service/`, `Cli/`, `Program.cs`), `tools/macos/`, `tests/ReN4.Host.Tests/`, `README.md` y `docs/escritorio-app.md`.
+**Alcance:** `src/ReN4.Host/` (`Service/`, `Cli/`, `Program.cs`), `tools/macos/`, `tests/ReN4.Host.Tests/`, `README.md` y `docs/app-macos.md`.
 
 1. `ren4.app` autocontenida para Apple Silicon, instalada en `~/Applications`, con `LSUIElement` y el texto de permiso de Automatización.
 2. `ren4 service install | uninstall | start | stop | status`, con un LaunchAgent de la sesión que arranca al iniciar sesión y reinicia tras un cierre inesperado.
