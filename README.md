@@ -17,6 +17,7 @@ reN4 es software libre para controlar macOS desde una botonera **MiraBox N4E** s
 ## Funciones
 
 - Perfiles JSON validados, con importación desde StreamDock y exportación en paquetes `.ren4`.
+- [Plantillas](docs/editor.md#plantillas-plantillas) con vista previa, incluidas y propias.
 - Apps, comandos con parámetros, atajos y controles multimedia.
 - GIF en las teclas y las cuatro zonas de la franja. [Buscar GIF](docs/editor.md#gif-en-teclas-y-zonas) reúne los del perfil y los packs instalados. El motor los adapta a cada pantalla. [GIPHY](docs/editor.md#gif-de-giphy) permite buscar y reproducir GIF en línea con tu clave.
 - [Estados al tocar o según el sistema](docs/estados.md) para teclas y perillas.
@@ -26,7 +27,7 @@ reN4 es software libre para controlar macOS desde una botonera **MiraBox N4E** s
 
 ## Plantilla de escritorio
 
-[Importa Escritorio](examples/escritorio.ren4) para empezar con tres páginas, nueve teclas y controles comunes de volumen, brillo y navegación. La [guía de la plantilla](docs/escritorio.md) explica los permisos y cómo adaptar las aplicaciones.
+En **Plantillas**, elige **Escritorio** para empezar con tres páginas, nueve teclas y controles comunes de volumen, brillo y navegación. La [guía de la plantilla](docs/escritorio.md) explica los permisos y cómo adaptar las aplicaciones.
 
 ## Cómo funciona
 

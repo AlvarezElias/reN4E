@@ -50,6 +50,7 @@ Por ahora:
         desarrollo/
           profile.json
           assets/tests.gif
+      templates/                  plantillas propias, con la misma forma que profiles/
   backups/                        copias, como la de los perfiles de StreamDock
   logs/
 ```

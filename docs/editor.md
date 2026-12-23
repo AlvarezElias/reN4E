@@ -26,11 +26,23 @@ Una tarjeta por perfil, con insignias: **Activo en el equipo**, errores, avisos 
 - **Exportar**: descarga `<id>.ren4`. **Exportar todo** descarga un solo `.ren4`.
 - **Eliminar**: pide confirmación. No borra: mueve la carpeta a `backups/profiles-eliminados`, dentro de la carpeta de datos de reN4.
 - **Nuevo perfil**: pide un nombre y crea un perfil con una página vacía.
+- **Usar una plantilla** y **Guardar como plantilla**: ver [Plantillas](#plantillas-plantillas).
 - **Importar**: ver abajo.
+
+### Plantillas (`/plantillas`)
+
+Una plantilla es un perfil listo para copiar. Hay dos grupos: las **incluidas en reN4**, que no se pueden cambiar, y las **tuyas**. Por ahora viene incluida [Escritorio](escritorio.md).
+
+- **Ver antes de elegir**: la vista previa usa la réplica 3D o la plana, con todas sus páginas. Al elegir un control se lee qué hace. No ejecuta nada ni envía nada al N4E.
+- **Crear perfil y editar**: pide un nombre, crea una copia y abre el editor. Nunca reemplaza un perfil. La copia es independiente: cambiarla no cambia la plantilla.
+- **Para aprobar después**: las acciones sensibles que tendrás que aprobar en el editor. Usar una plantilla no aprueba nada.
+- **Apps que usa**: avisa si falta alguna. Solo las busca si permitiste que reN4 lea la lista de apps instaladas; si no, ofrece activarlo.
+- **Guardar como plantilla** (en la lista de perfiles): copia las páginas y las imágenes que usa el perfil. No copia las aprobaciones, el historial ni las apps que lo activan. Los valores de las variables y del entorno de los comandos quedan vacíos, salvo que marques la casilla. Lo que esté escrito dentro de un comando, un texto o una dirección sí se copia.
+- **Eliminar plantilla**: solo las tuyas. La carpeta se mueve a `backups/plantillas-eliminadas`.
 
 ### Importar
 
-Puedes empezar con la [plantilla Escritorio](escritorio.md). Al abrir una app, activa **Recorrer ventanas** para ir pasando de una a otra cuando la app ya está al frente. Esta opción requiere Accesibilidad y es excluyente con **Alternar visibilidad**.
+Al abrir una app, activa **Recorrer ventanas** para ir pasando de una a otra cuando la app ya está al frente. Esta opción requiere Accesibilidad y es excluyente con **Alternar visibilidad**.
 
 Un diálogo con dos pestañas.
 

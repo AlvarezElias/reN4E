@@ -146,6 +146,18 @@ Los perfiles son los del usuario activo (`users/<id>/profiles/<perfil>/profile.j
 
 Cada guardado agrega una entrada con `source: "editor"`. Antes de reemplazar un archivo, si su versión anterior no estaba en el historial (por ejemplo, la editaste a mano), también se guarda, con `source: "file"`.
 
+### Plantillas
+
+`source` es `builtin` (incluidas en el programa, de solo lectura) o `user` (las del usuario activo, en `users/<id>/templates/`).
+
+| Método y ruta | Descripción |
+|---|---|
+| `GET /api/templates` | `{ appsChecked, templates: [{ source, id, name, description, profile, sensitive, apps, error }] }`. `sensitive` tiene la forma de las [aprobaciones](#aprobaciones). `apps` es `[{ path, app, installed }]`: `installed` solo viene si el usuario permitió leer las apps instaladas (`appsChecked`). Una plantilla ilegible viene con `error` y sin `profile`. |
+| `GET /api/templates/{source}/{id}/assets/{ruta}` | Una imagen que la plantilla usa. **404** para cualquier otro archivo y para los enlaces simbólicos. |
+| `POST /api/templates/{source}/{id}/use` | Crea un perfil. Cuerpo `{ id, name }`, los dos obligatorios. **201** con `Location`; **409** si el id existe: nunca reemplaza. No aprueba nada. |
+| `POST /api/templates` | Guarda un perfil como plantilla. Cuerpo `{ profileId, id, name, includeValues? }`. Sin `includeValues: true`, los valores de las variables y del entorno de los comandos se guardan vacíos. Nunca copia `activateWhen`, aprobaciones ni historial. **201**; **409** si el id existe. |
+| `DELETE /api/templates/user/{id}` | **Mueve** la carpeta a `<REN4_HOME>/backups/plantillas-eliminadas/<usuario>-<id>-<fecha>-<azar>/`. Devuelve `{ backup }`. |
+
 ### Importar y exportar
 
 | Método y ruta | Descripción |
