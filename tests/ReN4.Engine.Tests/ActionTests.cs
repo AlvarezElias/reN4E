@@ -235,6 +235,7 @@ public class ActionTests
         await EngineHarness.EventuallyAsync(() => h.Calls.Count == 1, "el primer paso corrió");
         Assert.Equal(["app:com.docker.docker"], h.Calls.Lines);
 
+        await h.ArmedAsync(2_000);
         await h.StepAsync(1999);
         Assert.Single(h.Calls.Lines);
 
@@ -280,7 +281,7 @@ public class ActionTests
         await using var h = await StartAsync(J.Sequence(J.Delay(60_000) + ", " + J.Media("next")));
 
         h.Deck.Press(0);
-        await Task.Delay(100);
+        await h.ArmedAsync(60_000);
         await h.Engine.DisposeAsync();
 
         Assert.Empty(h.Calls.Lines);
