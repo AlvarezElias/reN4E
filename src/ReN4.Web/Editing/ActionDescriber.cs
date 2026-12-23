@@ -27,8 +27,20 @@ public static class ActionDescriber
         PageGotoAction g => "Ir a la página " + (g.Page ?? "?"),
         ProfileSwitchAction s => "Cambiar al perfil " + (s.Profile ?? "?"),
         SequenceAction s => $"Secuencia de {s.Steps?.Count ?? 0} paso(s)",
+        AudioVolumeAction v => Level(v, v.Step, null),
+        DeviceBrightnessAction b => Level(b, b.Step, b.Value),
+        ScreenBrightnessAction b => Level(b, b.Step, b.Value),
         DelayAction d => $"Esperar {d.Milliseconds ?? 0} ms",
         _ => ActionKinds.LabelOf(action),
+    };
+
+    /// <summary>Says which way it goes, or both directions of a knob would read the same.</summary>
+    private static string Level(ProfileAction action, int? step, int? set) => ActionKinds.LabelOf(action) + (step, set) switch
+    {
+        (_, { } value) => $": {value} %",
+        ( > 0, _) => $": subir {step} %",
+        ( < 0, _) => $": bajar {-step} %",
+        _ => "",
     };
 
     private static string Short(string? text)

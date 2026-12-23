@@ -6,14 +6,16 @@ Objetivo de esta etapa: **una app funcional con lo básico de la app oficial**. 
 
 Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloqueada`. «Probada» significa que el usuario la confirmó en el N4E real.
 
-## Estado actual · 2026-12-21
+## Estado actual · 2026-12-23
 
 **Léelo antes de empezar.** Manda sobre el orden que mencionen secciones más antiguas.
 
 - **Ramas:** `main` recibió `develop` el 2026-12-21 ([PR 1](https://github.com/AlvarezElias/reN4E/pull/1)). El trabajo sigue en `develop`.
 - **Funciona y está probado en el equipo:** teclas, perillas, franja, páginas, controles comunes, orden de las dos filas, volumen con indicador de macOS, brillo del N4E y de la pantalla del Mac, traer al frente una app o recorrer sus ventanas, y GIF (unos 3 s en el equipo y 4 s en la app, estimados por el usuario).
-- **En curso:** T09, para usar reN4 sin una terminal abierta.
-- **Después:** T30 (plantillas), etapas 5 a 7 de la [revisión del editor](docs/revision-n4e/plan.md) y T25b a T25d.
+- **App instalada:** T09a a T09c fusionadas en `develop` e instaladas el 2026-12-23. Falta que el usuario confirme el arranque al iniciar sesión.
+- **Vista 3D del editor (T33):** fusionada. Falta que el usuario la pruebe con el N4E conectado.
+- **Plantillas (T30):** fusionada. Falta que el usuario la pruebe con el N4E conectado.
+- **Después:** etapas 5 a 7 de la [revisión del editor](docs/revision-n4e/plan.md) y T25b a T25d.
 - **Sin confirmar en el equipo:** estados al tocar y según el sistema (T27a y T27b), silencio del micrófono de la plantilla Escritorio (T31) e iconos animados de Iconify (T28b).
 - **Última prueba del proyecto, por decisión del usuario:** suspender y despertar el Mac.
 - **Sin prioridad:** las importaciones de StreamDock. El usuario ya migró; no se persiguen las acciones que quedaron sin convertir.
@@ -32,7 +34,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T07 | Importar y exportar: `.ren4` y StreamDock | Sonnet · medium | T01 | integrada |
 | T07b | Importador de StreamDock: atajos y rejillas de otros equipos | Sonnet · medium | T07 | integrada |
 | T08 | `ReN4.Web`: editor Blazor | Sonnet · medium | T01, T06 | integrada |
-| T09 | App de macOS, inicio con sesión y documentación de uso | Sonnet · low | T05, T06, T08 | en curso |
+| T09 | App de macOS, inicio con sesión y documentación de uso | Coordinador (T09a y T09b) | T05, T06, T08 | integrada, falta confirmar el inicio con la sesión |
 | T10 | Verificar con el usuario: deslizamiento, suspensión, regreso a StreamDock, cambio de app activa, permisos de macOS e importación de StreamDock | Coordinador + usuario | T00 | integrada |
 | T11 | Pendientes antes de verificar: aprobar vía API, JSON legible, eventos sin equipo, registros, importar desde la CLI y captura en tests | ren4-dev (Sonnet · medium) | T05–T08 | integrada |
 | T12 | Errores de la prueba con el equipo: motivo en el registro, registro del motor, cierre con SIGHUP, permisos en `doctor`, `import --dry-run` y lista de perfiles sin equipo | ren4-dev (Sonnet · medium) | T11 | integrada |
@@ -52,9 +54,10 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T27c | [Estados importados desde StreamDock](docs/formato-streamdock.md#estados-de-teclas-y-perillas) | Codex | T27b, T23 | integrada, sin prioridad contrastar variantes |
 | T28a | [Buscar GIF locales y adaptarlos al panel](docs/editor.md#gif-en-teclas-y-zonas) | Codex | T18, T26 | integrada, probada |
 | T28b | [Iconos animados de Iconify](docs/editor.md) | Codex | T26, T28a | integrada, sin confirmar en el N4E |
-| T30 | Biblioteca de plantillas en el editor | — | T07, T31 | pendiente |
+| T30 | [Biblioteca de plantillas](#t30--biblioteca-de-plantillas) en el editor | Coordinador · medium | T07, T31 | integrada, sin confirmar en el N4E |
 | T31 | [Escritorio, ventanas y micrófono](docs/escritorio.md) | Codex | T14, T17, T27b | integrada, falta confirmar el micrófono |
 | T32a | [Proteger el borrador durante el guardado](docs/revision-n4e/plan.md) | ren4-dev · high | T08, T13 | integrada |
+| T33 | [Vista 3D del N4E](docs/editor.md#vista-3d) y estado de sus puertos | Coordinador | T08 | integrada, sin confirmar en el N4E |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -166,6 +169,9 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 | 2026-12-21 | Etapas 2 a 4 de la revisión del editor integradas (`16eb093`): confirmar la página activa, mostrar los giros y vista previa y cancelación de GIF. 2.159 pruebas pasan y 12 manuales se omiten. |
 | 2026-12-21 | `develop` pasa a `main` con el [PR 1](https://github.com/AlvarezElias/reN4E/pull/1) (`3172a2d`). |
 | 2026-12-21 | **Prueba del usuario en el N4E:** GIF (unos 3 s en el equipo y 4 s en la app, a ojo; no se midió con `REN4_TRACE_GIF`), brillo, volumen con indicador, brillo de la pantalla del Mac, cambio de página, perillas comunes, orden de filas, traer al frente una app y recorrer sus ventanas. Ocultar no se probó ni es un objetivo. No se probó la suspensión: queda como última prueba del proyecto. Pide seguir con T09. |
+| 2026-12-21 | T09a y T09b construidas en la rama `feature/t09-app`, sin fusionar. La app armada y firmada sirve el editor sin el .NET del sistema (probado con `--offline` y datos temporales). Se corrige de paso que un PID reutilizado impidiera arrancar (pendiente de T12). Falta: revisión con Opus, instalarla, dar los permisos y confirmar el arranque al iniciar sesión. |
+| 2026-12-23 | T09 y T33 fusionadas en `develop` (`54d05cf`, `061e8fa`): 2.182 tests, app instalada con la misma firma. Corregido el test intermitente del motor (`affa31f`): los tests adelantaban el reloj falso antes de que la acción armara su temporizador. T30 especificada. |
+| 2026-12-23 | T30 fusionada en `develop` (`06499b2`): 2.203 tests, 12 manuales omitidos. Galería con vista 3D o plana, copia editable, plantillas propias y avisos de apps y aprobaciones. Al copiar se rechazan los enlaces que salen de la carpeta de la plantilla. Pendiente para T10: usar una plantilla con el N4E conectado. Más plantillas incluidas: T19. |
 
 ---
 
@@ -173,7 +179,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 
 **Pedido del usuario (2026-12-21):** usar reN4 sin una terminal abierta; que arranque solo y que se pueda buscar y abrir como una app instalada. Preguntó por Docker: **no sirve aquí**, porque en macOS los contenedores corren en una máquina virtual Linux sin acceso al USB HID ni a las APIs de macOS que usan las acciones.
 
-**Alcance:** `src/ReN4.Host/` (`Service/`, `Cli/`, `Program.cs`), `tools/macos/`, `tests/ReN4.Host.Tests/`, `README.md` y `docs/escritorio-app.md`.
+**Alcance:** `src/ReN4.Host/` (`Service/`, `Cli/`, `Program.cs`), `tools/macos/`, `tests/ReN4.Host.Tests/`, `README.md` y `docs/app-macos.md`.
 
 1. `ren4.app` autocontenida para Apple Silicon, instalada en `~/Applications`, con `LSUIElement` y el texto de permiso de Automatización.
 2. `ren4 service install | uninstall | start | stop | status`, con un LaunchAgent de la sesión que arranca al iniciar sesión y reinicia tras un cierre inesperado.
@@ -185,6 +191,22 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 T09c (icono en la barra de menús) y T09d (guía de uso) quedan aparte.
 
 ---
+
+## T30 · Biblioteca de plantillas
+
+**Pedido:** empezar un perfil desde una plantilla que se ve antes de usarla, y guardar perfiles propios como plantilla.
+
+**Alcance:** `src/ReN4.Interchange/`, `src/ReN4.Host/` (`Api/`, `Profiles/`), `src/ReN4.Storage/DataPaths.cs`, `src/ReN4.Web/`, sus tests y `docs/`.
+
+1. **Plantillas incluidas.** Empieza con [Escritorio](examples/escritorio.ren4), embebida en `ren4` para que viaje igual en `dotnet` y en la app firmada. Son de solo lectura.
+2. **Plantillas propias.** Una carpeta por plantilla en `users/<id>/templates/`. «Guardar como plantilla» copia el perfil y solo las imágenes que usa. Nunca lleva aprobaciones, historial ni apps que lo activan. Los valores de las variables y del entorno de los comandos se guardan vacíos, porque pueden ser claves, salvo que el usuario marque que quiere incluirlos. Eliminar mueve la carpeta a `backups/`.
+3. **Galería en `/plantillas`.** Muestra la plantilla en la vista 3D o plana, cambia de página y explica qué hace cada control al elegirlo. No envía nada al equipo.
+4. **Copia editable.** Pide un nombre, deriva el id sin reemplazar nada y abre el editor. Las referencias de la plantilla a sí misma apuntan a la copia. Nada queda aprobado por crearla.
+5. **Avisos antes de crear.** Lista las acciones sensibles con su estado y las apps que no se encontraron. Las apps se comprueban solo si el usuario ya aceptó que reN4 lea la lista de instaladas (T25); si no, se ofrece activarlo.
+
+**Aceptación:** build sin warnings y tests en verde. Los tests cubren: la plantilla incluida es válida y trae sus imágenes, crear no aprueba ni reemplaza, las rutas de imágenes no salen de la plantilla, las propias no contienen valores privados y no se leen apps sin permiso. Prueba en el navegador con carpeta temporal: elegir, crear, guardar una propia y eliminarla, con teclado, en tema claro y oscuro y en ancho de teléfono.
+
+Quedan aparte más plantillas incluidas (T19) y cambiar una app desde la galería.
 
 ## T32a · Proteger el borrador durante el guardado
 
@@ -991,7 +1013,7 @@ Salen de la prueba con el equipo. La idea es ir sumándolas de a una; cada una s
     - **Tenor (Google):** [sin acceso para clientes nuevos desde enero de 2026](https://developers.google.com/tenor/guides/quickstart?hl=es).
     - **Wikimedia Commons:** abierta y sin clave, pero pocos GIF útiles.
   - Encaja con T25: "ponele un GIF de fuego a la tecla de deploy".
-- **T30 · Biblioteca de plantillas (próxima tarea).** Incorporar al editor una galería local con vista previa de las páginas, las teclas y las perillas. Empezar con [Escritorio](examples/escritorio.ren4). Ofrecer una copia editable con nombre propio, detectar apps que necesiten ajustes y mostrar las acciones pendientes de aprobación. Permitir guardar y reutilizar una plantilla propia sin incluir aprobaciones, claves ni historial.
+- **T30 · Biblioteca de plantillas (integrada el 2026-12-23).** Incorporar al editor una galería local con vista previa de las páginas, las teclas y las perillas. Empezar con [Escritorio](examples/escritorio.ren4). Ofrecer una copia editable con nombre propio, detectar apps que necesiten ajustes y mostrar las acciones pendientes de aprobación. Permitir guardar y reutilizar una plantilla propia sin incluir aprobaciones, claves ni historial.
 - **T29 · Lo que suena ahora, en una tecla o en la franja (para analizar).** Un tipo de tecla o de zona que muestra el título, el artista, la carátula y el avance de lo que se reproduce, y un uso como estado de T27. Música y Spotify salen por AppleScript (público). Para cualquier otra app, como YouTube en el navegador, solo hay una vía no pública (ver [docs/macos-integracion.md](docs/macos-integracion.md) §3.10): queda desactivada hasta que el usuario lea un aviso y lo acepte, y si no acepta, no se instala ni se ejecuta nada. Abre la puerta a otras teclas de información, como hora, CPU o temperatura.
 
 Orden propuesto: T23 y T24 (paridad con StreamDock, pedido del 2026-12-14) → cerrar T10 (hecho el 2026-12-16) → T13 y T14 (arreglos chicos que se notan en el uso diario) → T15 y T16 → T17 → T20 → T18 → T19 → T22. T18 → T27 → T28 (estados y GIF, pedido del 2026-12-16), T29 para analizar. T25: el usuario decide dónde entra; el diseño de T25 puede hacerse en paralelo. T21 cuando haya tiempo para investigar. T09 (empaquetado) puede ir antes o después: lo decide el usuario.

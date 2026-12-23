@@ -22,10 +22,10 @@ public class ConcurrencyTests
         await using var h = await StartAsync(J.Key("1,1", J.OnPress(Slow())));
 
         h.Deck.Press(0);
-        await h.StepAsync(0);
+        await h.ArmedAsync(1_000);
         h.Deck.Release(0);
         h.Deck.Press(0);
-        await h.StepAsync(0);
+        await EngineHarness.EventuallyAsync(() => h.Runs.Any(), "la segunda pulsación debía informarse");
 
         var ignored = Assert.Single(h.Runs);
         Assert.Equal(ActionOutcome.Cancelled, ignored.Outcome);
@@ -40,12 +40,12 @@ public class ConcurrencyTests
     {
         await using var h = await StartAsync(J.Key("1,1", J.OnPress(Slow())));
         h.Deck.Press(0);
-        await h.StepAsync(0);
+        await h.ArmedAsync(1_000);
         await h.AdvanceAsync(1_000);
 
         h.Deck.Release(0);
         h.Deck.Press(0);
-        await h.StepAsync(0);
+        await h.ArmedAsync(1_000);
         await h.AdvanceAsync(1_000);
 
         Assert.Equal(["media:Next", "media:Next"], h.Calls.Lines);
@@ -60,7 +60,7 @@ public class ConcurrencyTests
 
         h.Deck.Press(0);
         h.Deck.Press(1);
-        await h.StepAsync(0);
+        await h.ArmedAsync(1_000, count: 2);
         Assert.Empty(h.Calls.Lines);
 
         await h.AdvanceAsync(1_000);
@@ -79,8 +79,10 @@ public class ConcurrencyTests
             h.Deck.Press(key);
         }
 
-        await h.StepAsync(0);
+        await h.ArmedAsync(1_000, count: 4);
         await h.StepAsync(1_000);
+        await EngineHarness.EventuallyAsync(() => h.Runs.Count() == 4, "las cuatro primeras debían terminar");
+        await h.ArmedAsync(1_000);
         Assert.Equal(4, h.Calls.Count);
 
         await h.AdvanceAsync(1_000);
@@ -98,7 +100,7 @@ public class ConcurrencyTests
         h.Processes.Handler = (_, token) => FakeProcessRunner.Hang(token);
 
         h.Deck.Press(0);
-        await h.StepAsync(0);
+        await h.ArmedAsync(30_000);
         h.Deck.Press(1);
         await EngineHarness.EventuallyAsync(() => h.Calls.Lines.Contains("media:Next"), "la otra tecla debía ejecutarse");
 
@@ -114,11 +116,14 @@ public class ConcurrencyTests
 
         h.Deck.RotateRight(0);
         await h.StepAsync(60);
+        await h.ArmedAsync(1_000);
         h.Deck.RotateRight(0);
         await h.StepAsync(60);
         Assert.Empty(h.Calls.Lines);
 
-        await h.StepAsync(1_000);
+        // 60 of the first turn's 1,000 ms already passed.
+        await h.StepAsync(940);
+        await h.ArmedAsync(1_000);
         await h.AdvanceAsync(1_000);
 
         Assert.Equal(2, h.Calls.Count);
@@ -134,7 +139,7 @@ public class ConcurrencyTests
 
         await press.WaitAsync(TimeSpan.FromSeconds(2));
         Assert.Empty(h.Calls.Lines);
-        await h.StepAsync(0);
+        await h.ArmedAsync(1_000);
         await h.AdvanceAsync(1_000);
     }
 
@@ -191,7 +196,7 @@ public class ConcurrencyTests
     {
         var h = await StartAsync(J.Key("1,1", J.OnPress(Slow())));
         h.Deck.Press(0);
-        await h.StepAsync(0);
+        await h.ArmedAsync(1_000);
 
         await h.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
 

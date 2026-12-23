@@ -64,6 +64,9 @@ public class ConnectionTests
         Assert.True(TestImages.IsNear(TestImages.Pixel(h.Deck.KeyImage(0)!, 56, 56), 255, 0, 0));
     }
 
+    private static Task ConnectingAsync(EngineHarness h) => EngineHarness.EventuallyAsync(
+        () => h.Engine.GetStatus().Device.Connection == DeviceConnection.Connecting, "debía empezar el saludo");
+
     [Fact]
     public async Task Status_shows_connecting_during_the_handshake_and_then_connected()
     {
@@ -73,7 +76,7 @@ public class ConnectionTests
         h.Connector.Available = true;
 
         await h.StepAsync(2_000);
-        Assert.Equal(DeviceConnection.Connecting, h.Engine.GetStatus().Device.Connection);
+        await ConnectingAsync(h);
 
         handshake.SetResult();
         await h.IdleAsync();
@@ -96,6 +99,7 @@ public class ConnectionTests
         };
         h.Connector.Available = true;
         await h.StepAsync(2_000);
+        await ConnectingAsync(h);
 
         handshake.SetResult();
         await h.IdleAsync();

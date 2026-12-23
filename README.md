@@ -1,18 +1,33 @@
 # reN4
 
-reN4 es software libre para el **MiraBox N4E** en macOS. Permite configurar la botonera desde un navegador local y usarla con StreamDock cerrado.
+reN4 es software libre para controlar macOS desde una botonera **MiraBox N4E** sin depender de StreamDock. Desde el navegador se configura qué hace cada tecla, perilla o zona táctil. Por ejemplo, una tecla puede recorrer las ventanas de una app y una perilla puede ajustar el volumen con el indicador de macOS en pantalla.
+
+![Editor de reN4 con el perfil Escritorio, sus diez teclas, cuatro zonas táctiles y cuatro perillas](docs/editor-escritorio.png)
+
+## Cómo se desarrolló
+
+**Del dispositivo al Mac.** Una sonda registró los eventos USB del N4E para [verificar el protocolo](docs/protocolo-n4e.md). El motor en C# y .NET 11 los recibe mediante IOKit, consulta el perfil JSON y ejecuta la acción en macOS. SkiaSharp prepara imágenes y GIF para las pantallas. El editor usa Blazor WebAssembly y se comunica con una API local en ASP.NET Core. SQLite guarda usuarios y preferencias.
+
+**Desarrollo con IA.** El trabajo se dividió en [tareas por módulo](TAREAS.md), cada una con criterios de aceptación. Agentes de IA implementaron funciones y escribieron pruebas. Las pruebas con el equipo físico permitieron detectar errores y ajustar el comportamiento.
+
+**Un problema de integración.** Al importar un perfil de StreamDock, reN4 interpretaba la cuadrícula de 5 × 3 como quince teclas y creaba una página extra. La primera fila correspondía a las perillas. Al separar esa fila, las diez teclas conservaron su posición en una sola página.
+
+**Pruebas.** La suite de xUnit simula el dispositivo para comprobar eventos, cambios de página y reconexiones. En el N4E real se verificaron el orden de las teclas, el volumen, el brillo, la navegación y la reproducción de GIF.
+
+## Funciones
 
 - Perfiles JSON validados, con importación desde StreamDock y exportación en paquetes `.ren4`.
+- [Plantillas](docs/editor.md#plantillas-plantillas) con vista previa, incluidas y propias.
 - Apps, comandos con parámetros, atajos y controles multimedia.
 - GIF en las teclas y las cuatro zonas de la franja. [Buscar GIF](docs/editor.md#gif-en-teclas-y-zonas) reúne los del perfil y los packs instalados. El motor los adapta a cada pantalla. [GIPHY](docs/editor.md#gif-de-giphy) permite buscar y reproducir GIF en línea con tu clave.
 - [Estados al tocar o según el sistema](docs/estados.md) para teclas y perillas.
 - Selector de apps instaladas, búsqueda de iconos estáticos y animados de Iconify y configuración desde un chat de IA.
 
-> Estado: **en construcción, pero ya se usa**. Con `ren4 run` el equipo funciona y el editor web permite crear, importar y probar perfiles. Falta el empaquetado como app instalable (ver [Instalación](#instalación)) (T09). El uso diario está probado en el equipo; queda la suspensión del Mac. Ver el estado actual en [TAREAS.md](TAREAS.md).
+> Estado: **en construcción, pero ya se usa**. Con `ren4 run` el equipo funciona y el editor web permite crear, importar y probar perfiles. Ya se puede [instalar como app](#instalación) (T09). El uso diario está probado en el equipo; queda la suspensión del Mac. Ver el estado actual en [TAREAS.md](TAREAS.md).
 
 ## Plantilla de escritorio
 
-[Importa Escritorio](examples/escritorio.ren4) para empezar con tres páginas, nueve teclas y controles comunes de volumen, brillo y navegación. La [guía de la plantilla](docs/escritorio.md) explica los permisos y cómo adaptar las aplicaciones.
+En **Plantillas**, elige **Escritorio** para empezar con tres páginas, nueve teclas y controles comunes de volumen, brillo y navegación. La [guía de la plantilla](docs/escritorio.md) explica los permisos y cómo adaptar las aplicaciones.
 
 ## Cómo funciona
 
@@ -173,6 +188,8 @@ El editor no envía el perfil a ningún chat. Tú eliges qué copiar. La importa
 | `ren4 import streamdock <carpeta>` | Importa perfiles de StreamDock. |
 | `ren4 import ren4 <archivo.ren4>` | Importa un paquete exportado por reN4. |
 | `ren4 users` | Lista o crea usuarios locales. |
+| `ren4 service <acción>` | Arranque automático de `ren4.app`: `install`, `uninstall`, `start`, `stop`, `status`. |
+| `ren4 app` | Lo que hace abrir `ren4.app`: pone reN4 en marcha y abre el editor. |
 
 `ren4 --help` y `ren4 <comando> --help` muestran todas las opciones.
 
@@ -195,28 +212,11 @@ Más detalles en [docs/datos-y-usuarios.md](docs/datos-y-usuarios.md).
 
 ## Instalación
 
-**Pendiente.** Todavía no hay instalador: es la tarea **T09** de [TAREAS.md](TAREAS.md). La idea es instalar reN4 como una app independiente, sin .NET aparte, que arranca sola con la sesión y se configura desde el navegador:
-
-| Parte | Qué agrega | Estado |
-|---|---|---|
-| T09a | `ren4.app` autocontenida para Apple Silicon, con su propio .NET y las bibliotecas nativas, y un script de armado. | pendiente |
-| T09b | Inicio con la sesión (LaunchAgent) con `ren4 service install`, `uninstall` y `status`, y firma local para que los permisos de macOS no se pierdan al actualizar. | pendiente |
-| T09c | Icono en la barra de menús: abrir el editor, perfil activo y salir. | pendiente |
-| T09d | Guía de uso. | pendiente |
-
-### Mientras tanto: instalación manual
-
-Una copia compilada en Release, fuera de la carpeta del código. Sigue necesitando .NET SDK 11 y no arranca sola.
-
 ```bash
-dotnet publish src/ReN4.Host/ReN4.Host.csproj -c Release -o ~/Applications/reN4
+tools/macos/build-app.sh --install
 ```
 
-```bash
-alias ren4='dotnet ~/Applications/reN4/ren4.dll'
-```
-
-Guarda el `alias` en `~/.zshrc` y arranca con `ren4 run`. Para actualizar, trae los cambios con `git pull` y repite el `publish`. Tus perfiles no se tocan: viven en `~/Library/Application Support/reN4`.
+Deja `ren4.app` en `~/Applications`, con su propio .NET. Al abrirla desde Spotlight arranca sola con la sesión y abre el editor. Los permisos, el servicio y la firma están en [docs/app-macos.md](docs/app-macos.md). Desde el icono de la barra de menús puedes consultar el perfil activo, abrir el editor y salir de reN4.
 
 ## Sonda de hardware
 
@@ -232,6 +232,7 @@ dotnet tools/ReN4.Probe/bin/Debug/net11.0/ren4-probe.dll list
 |---|---|
 | [docs/plan.md](docs/plan.md) | Objetivo, decisiones, arquitectura, formato, acciones, seguridad y fases |
 | [docs/editor.md](docs/editor.md) | El editor web, pantalla por pantalla |
+| [docs/app-macos.md](docs/app-macos.md) | Instalar reN4 como app, permisos, servicio y firma |
 | [docs/api-local.md](docs/api-local.md) | API local, sesión, seguridad y CLI |
 | [docs/macos-integracion.md](docs/macos-integracion.md) | Cómo se ejecuta cada acción y qué permiso de macOS necesita |
 | [docs/datos-y-usuarios.md](docs/datos-y-usuarios.md) | SQLite, carpetas y usuarios locales |

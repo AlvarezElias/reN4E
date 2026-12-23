@@ -26,11 +26,23 @@ Una tarjeta por perfil, con insignias: **Activo en el equipo**, errores, avisos 
 - **Exportar**: descarga `<id>.ren4`. **Exportar todo** descarga un solo `.ren4`.
 - **Eliminar**: pide confirmación. No borra: mueve la carpeta a `backups/profiles-eliminados`, dentro de la carpeta de datos de reN4.
 - **Nuevo perfil**: pide un nombre y crea un perfil con una página vacía.
+- **Usar una plantilla** y **Guardar como plantilla**: ver [Plantillas](#plantillas-plantillas).
 - **Importar**: ver abajo.
+
+### Plantillas (`/plantillas`)
+
+Una plantilla es un perfil listo para copiar. Hay dos grupos: las **incluidas en reN4**, que no se pueden cambiar, y las **tuyas**. Por ahora viene incluida [Escritorio](escritorio.md).
+
+- **Ver antes de elegir**: la vista previa usa la réplica 3D o la plana, con todas sus páginas. Al elegir un control se lee qué hace. No ejecuta nada ni envía nada al N4E.
+- **Crear perfil y editar**: pide un nombre, crea una copia y abre el editor. Nunca reemplaza un perfil. La copia es independiente: cambiarla no cambia la plantilla.
+- **Para aprobar después**: las acciones sensibles que tendrás que aprobar en el editor. Usar una plantilla no aprueba nada.
+- **Apps que usa**: avisa si falta alguna. Solo las busca si permitiste que reN4 lea la lista de apps instaladas; si no, ofrece activarlo.
+- **Guardar como plantilla** (en la lista de perfiles): copia las páginas y las imágenes que usa el perfil. No copia las aprobaciones, el historial ni las apps que lo activan. Los valores de las variables y del entorno de los comandos quedan vacíos, salvo que marques la casilla. Lo que esté escrito dentro de un comando, un texto o una dirección sí se copia.
+- **Eliminar plantilla**: solo las tuyas. La carpeta se mueve a `backups/plantillas-eliminadas`.
 
 ### Importar
 
-Puedes empezar con la [plantilla Escritorio](escritorio.md). Al abrir una app, activa **Recorrer ventanas** para ir pasando de una a otra cuando la app ya está al frente. Esta opción requiere Accesibilidad y es excluyente con **Alternar visibilidad**.
+Al abrir una app, activa **Recorrer ventanas** para ir pasando de una a otra cuando la app ya está al frente. Esta opción requiere Accesibilidad y es excluyente con **Alternar visibilidad**.
 
 Un diálogo con dos pestañas.
 
@@ -61,7 +73,9 @@ La lista es local y el permiso se guarda por usuario de reN4. Para revocarlo, ab
 
 **Páginas.** Pestañas con las páginas del perfil y `+` para agregar. La página activa se puede renombrar, mover a la izquierda o a la derecha, duplicar y borrar (con confirmación).
 
-**Réplica del N4E.** Dos filas de cinco teclas, la franja con cuatro zonas y cuatro perillas, y un botón para los deslizamientos de la franja. Cada tecla y zona se dibuja como en el equipo: fondo (color o degradado), imagen y título. Se elige con clic o con el teclado (Tab y Enter). Arrastrar una tecla sobre otra las intercambia.
+**Réplica del N4E.** Se puede ver en 3D o plana, con los botones que están debajo. El navegador recuerda la elección. La [vista 3D](#vista-3d) se abre por defecto.
+
+La vista plana tiene dos filas de cinco teclas, la franja con cuatro zonas y cuatro perillas, y un botón para los deslizamientos de la franja. Cada tecla y zona se dibuja como en el equipo: fondo (color o degradado), imagen y título. Se elige con clic o con el teclado (Tab y Enter). Arrastrar una tecla sobre otra las intercambia.
 
 - Una **insignia roja** marca errores, una **amarilla** avisos y un **candado** una acción sensible que espera aprobación.
 - En la página activa, un borde interior ámbar indica la actividad física y el borde exterior conserva la selección. Las teclas se iluminan mientras las mantienes presionadas. Las perillas, las zonas y los deslizamientos generan un pulso breve. Al girar una perilla, la flecha y el número muestran los pasos netos de la ráfaga. Tres pasos a la derecha y dos a la izquierda dejan un paso a la derecha.
@@ -99,6 +113,21 @@ Si el archivo tiene errores en disco, el editor muestra su última versión vál
 Salir con cambios sin guardar pide confirmación, y el navegador avisa si cierras la pestaña.
 
 **Deshacer y rehacer.** Hasta 100 pasos. Escribir seguido en el mismo campo cuenta como un solo paso (se agrupa si pasan menos de 1,5 s entre una tecla y otra). Ctrl/Cmd+Z deshace y Ctrl/Cmd+Mayús+Z o Ctrl/Cmd+Y rehace; dentro de un campo de texto esos atajos los maneja el navegador.
+
+### Vista 3D
+
+![Vista 3D del editor: teclas y perilla en uso, y los puertos con el cable conectado](editor-3d.jpg)
+
+- **Elegir**: clic en una tecla, zona o perilla. También con Tab y Enter.
+- **Girar**: arrastrar. **Acercar**: pellizcar en el trackpad, o Ctrl/Cmd y la rueda. La rueda sola desplaza la página.
+- **Ver frente** y **Ver puertos** llevan la cámara a cada lado.
+- Las pantallas muestran lo que estás editando, incluso los iconos animados si el navegador puede leer sus cuadros.
+- Al usar el N4E, las teclas se hunden y las perillas giran en el modelo. El aro ámbar aparece solo si la página que editas es la activa.
+- Para intercambiar teclas arrastrando, usa la vista plana.
+
+**Puertos.** Debajo de la réplica, en las dos vistas, se ve el estado de **PD**, el puerto que va a la computadora. En 3D, el cable aparece enchufado si el N4E responde, desenchufado si no, y no aparece cuando el editor no tiene señal de reN4. reN4 solo sabe si el equipo responde, no si el cable está puesto. De los tres puertos **USB 3.0** se muestra la ubicación, no si tienen algo conectado.
+
+La vista usa [three.js](../THIRD_PARTY_NOTICES.md), incluido en reN4. Se carga al abrir la vista 3D y no consulta internet. Dibuja solo cuando algo cambia y respeta la preferencia de movimiento reducido. Si el navegador no puede mostrarla, el editor pasa a la vista plana.
 
 ### Cambiar al tocar
 

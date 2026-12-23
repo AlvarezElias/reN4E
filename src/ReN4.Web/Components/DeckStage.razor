@@ -1,0 +1,99 @@
+@* Picks between the 3D model and the flat view, and shows the ports under either of them. *@
+@inject IJSRuntime Js
+
+@if (_mode == Mode.Solid)
+{
+    <Deck3D @ref="_solid" Preview="Preview" OnPick="OnPick" OnFailed="FallBack" />
+}
+else if (_mode == Mode.Flat)
+{
+    <DeckView Preview="Preview" OnPick="OnPick" />
+}
+
+@if (_failed)
+{
+    <p class="muted" role="status">Este navegador no pudo mostrar la vista 3D. Podés seguir en la vista plana.</p>
+}
+
+<div class="deck-foot">
+    @if (Preview is null)
+    {
+        <dl class="ports">
+            <div>
+                <dt><span class="dot @PortText.Css(Ctx.Live.Link)" aria-hidden="true"></span>PD</dt>
+                <dd>@PortText.Long(Ctx.Live.Link)</dd>
+            </div>
+            <div>
+                <dt>USB 3.0</dt>
+                <dd>1 USB-C y 2 USB-A para otros dispositivos.</dd>
+            </div>
+        </dl>
+    }
+    <div class="deck-views">
+        @if (_mode == Mode.Solid)
+        {
+            <button type="button" class="btn small" @onclick="@(() => Look("front"))">Ver frente</button>
+            @if (Preview is null)
+            {
+                <button type="button" class="btn small" @onclick="@(() => Look("ports"))">Ver puertos</button>
+            }
+        }
+        <div class="btn-group" role="group" aria-label="Vista del equipo">
+            <button type="button" class="btn small" aria-pressed="@(_mode == Mode.Solid ? "true" : "false")" disabled="@_failed"
+                    @onclick="() => Show(Mode.Solid)">3D</button>
+            <button type="button" class="btn small" aria-pressed="@(_mode == Mode.Flat ? "true" : "false")"
+                    @onclick="() => Show(Mode.Flat)">Plana</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    private const string StorageKey = "ren4.deckView";
+
+    private enum Mode { Unknown, Solid, Flat }
+
+    private Mode _mode;
+    private bool _failed;
+    private Deck3D? _solid;
+
+    [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
+
+    [Parameter] public DeckPreview? Preview { get; set; }
+
+    [Parameter] public EventCallback OnPick { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        string? saved = null;
+        try
+        {
+            saved = await Js.InvokeAsync<string?>("localStorage.getItem", StorageKey);
+        }
+        catch (JSException)
+        {
+            // Storage can be blocked. The view still works; it just is not remembered.
+        }
+
+        _mode = saved == nameof(Mode.Flat) ? Mode.Flat : Mode.Solid;
+    }
+
+    private async Task Show(Mode mode)
+    {
+        _mode = mode;
+        try
+        {
+            await Js.InvokeVoidAsync("localStorage.setItem", StorageKey, mode.ToString());
+        }
+        catch (JSException)
+        {
+        }
+    }
+
+    private Task Look(string side) => _solid?.LookAsync(side) ?? Task.CompletedTask;
+
+    private void FallBack()
+    {
+        _failed = true;
+        _mode = Mode.Flat;
+    }
+}

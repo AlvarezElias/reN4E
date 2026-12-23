@@ -10,6 +10,22 @@ public enum NoticeKind
     Error,
 }
 
+/// <summary>Whether the device answers through its PD port, the one that goes to the computer.</summary>
+public enum DeviceLink
+{
+    /// <summary>The editor has no signal from reN4, so it cannot tell.</summary>
+    Unknown,
+    Disconnected,
+    Connecting,
+    Connected,
+}
+
+/// <summary>
+/// Totals since the editor opened: clicks turned (positive clockwise) and presses or taps. Being totals, the
+/// 3D view can miss updates and still end in the right position.
+/// </summary>
+public readonly record struct ControlMotion(long Turned, long Presses);
+
 public sealed record Notice(long Id, NoticeKind Kind, string Text, DateTimeOffset At);
 
 /// <summary>
@@ -26,6 +42,7 @@ public sealed class LiveState(TimeProvider? clock = null)
     private readonly HashSet<ControlRef> _pressed = [];
     private readonly record struct Pulse(DateTimeOffset Until, long? Steps);
     private readonly Dictionary<ControlRef, Pulse> _pulses = [];
+    private readonly Dictionary<ControlRef, ControlMotion> _motion = [];
     private readonly Dictionary<string, string?> _reloaded = [];
     private readonly List<Notice> _notices = [];
     private long _nextNotice;
@@ -38,6 +55,14 @@ public sealed class LiveState(TimeProvider? clock = null)
     public RuntimeStatus? Status { get; private set; }
 
     public bool DeviceConnected => Status?.Device.Connection == DeviceConnection.Connected;
+
+    public DeviceLink Link => (Connected, Status?.Device.Connection) switch
+    {
+        (true, DeviceConnection.Connected) => DeviceLink.Connected,
+        (true, DeviceConnection.Connecting) => DeviceLink.Connecting,
+        (true, DeviceConnection.Disconnected) => DeviceLink.Disconnected,
+        _ => DeviceLink.Unknown,
+    };
 
     public IReadOnlyList<Notice> Notices => _notices;
 
@@ -114,6 +139,11 @@ public sealed class LiveState(TimeProvider? clock = null)
     /// <summary>True while the control is held down or was just touched, turned or swiped.</summary>
     public bool IsLit(ControlRef control) => _pressed.Contains(control) || _pulses.ContainsKey(control);
 
+    /// <summary>True only while a key is down. Knobs and zones do not report their release.</summary>
+    public bool IsHeld(ControlRef control) => _pressed.Contains(control);
+
+    public ControlMotion MotionOf(ControlRef control) => _motion.GetValueOrDefault(control);
+
     /// <summary>Net clicks in the current burst, positive clockwise. Zero indicates a reversal to the starting point.</summary>
     public long? RotationSteps(ControlRef control) =>
         _pulses.TryGetValue(control, out var pulse) && pulse.Until > _clock.GetUtcNow() ? pulse.Steps : null;
@@ -158,7 +188,7 @@ public sealed class LiveState(TimeProvider? clock = null)
             if (input.Input == ControlInput.Down)
             {
                 _pulses.Remove(control);
-                _pressed.Add(control);
+                if (_pressed.Add(control)) Move(control, presses: 1);
                 return;
             }
 
@@ -170,10 +200,22 @@ public sealed class LiveState(TimeProvider? clock = null)
         if (control.Kind == ControlKind.Knob && input.Input is ControlInput.RotateLeft or ControlInput.RotateRight)
         {
             if (input.Count <= 0) return;
-            steps = (RotationSteps(control) ?? 0) + (input.Input == ControlInput.RotateRight ? input.Count : -input.Count);
+            var turned = input.Input == ControlInput.RotateRight ? input.Count : -input.Count;
+            steps = (RotationSteps(control) ?? 0) + turned;
+            Move(control, turned: turned);
+        }
+        else if (input.Input is ControlInput.Down or ControlInput.Tap)
+        {
+            Move(control, presses: 1);
         }
 
         _pulses[control] = new Pulse(_clock.GetUtcNow() + PulseLength, steps);
+    }
+
+    private void Move(ControlRef control, long turned = 0, long presses = 0)
+    {
+        var total = MotionOf(control);
+        _motion[control] = new ControlMotion(total.Turned + turned, total.Presses + presses);
     }
 
     private void ApplyRun(ActionRunEvent run)

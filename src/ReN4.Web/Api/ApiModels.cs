@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using ReN4.Core.Runtime;
 using ReN4.Core.Validation;
+using ReN4.Web.Editing;
 
 namespace ReN4.Web.Api;
 
@@ -91,6 +92,20 @@ public sealed record TestActionRequest(string Pointer);
 
 public sealed record DuplicateRequest(string Id, string Name);
 
+public sealed record TemplateSaveRequest(string ProfileId, string Id, string Name, bool IncludeValues);
+
+/// <param name="Installed">Null when the user has not agreed to let reN4 read the installed apps.</param>
+public sealed record TemplateApp(string Path, string App, bool? Installed);
+
+public sealed record TemplateItem(
+    string Source, string Id, string Name, string? Description, JsonElement? Profile,
+    IReadOnlyList<ApprovalItem> Sensitive, IReadOnlyList<TemplateApp> Apps, string? Error = null)
+{
+    public const string Own = "user";
+}
+
+public sealed record TemplateList(bool AppsChecked, IReadOnlyList<TemplateItem> Templates);
+
 public sealed record StreamDockImportRequest(string Path, bool Reflow, IReadOnlyList<string>? Profiles = null, bool Replace = false);
 
 public sealed record StreamDockAnalyzeRequest(string Path);
@@ -122,6 +137,8 @@ public sealed record StreamDockAnalyzeRequest(string Path);
 [JsonSerializable(typeof(BrightnessRequest))]
 [JsonSerializable(typeof(TestActionRequest))]
 [JsonSerializable(typeof(DuplicateRequest))]
+[JsonSerializable(typeof(TemplateSaveRequest))]
+[JsonSerializable(typeof(TemplateList))]
 [JsonSerializable(typeof(StreamDockImportRequest))]
 [JsonSerializable(typeof(RuntimeStatus))]
 [JsonSerializable(typeof(RuntimeCommandResult))]
@@ -129,4 +146,5 @@ public sealed record StreamDockAnalyzeRequest(string Path);
 [JsonSerializable(typeof(JsonImportRequest))]
 [JsonSerializable(typeof(JsonImportResponse))]
 [JsonSerializable(typeof(ValidationIssue))]
+[JsonSerializable(typeof(DeckScene))]
 public sealed partial class WebJsonContext : JsonSerializerContext;

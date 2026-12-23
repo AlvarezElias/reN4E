@@ -42,6 +42,18 @@ internal sealed class FakeTimeProvider : TimeProvider
         }
     }
 
+    /// <summary>
+    /// One-shot timers that will fire exactly <paramref name="delay"/> from now. Periodic ones are left out: they
+    /// belong to the engine itself (the device scan), not to the work a test started.
+    /// </summary>
+    public int OneShotsDueIn(TimeSpan delay)
+    {
+        lock (_lock)
+        {
+            return _timers.Count(t => t.PeriodTicks == 0 && t.Due == _ticks + delay.Ticks);
+        }
+    }
+
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {
         var timer = new FakeTimer(this, callback, state);

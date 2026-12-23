@@ -101,12 +101,17 @@ internal static partial class CliCommands
             Say(context, "No se pudo abrir el navegador. Ejecuta \"ren4 open\".");
         }
 
+        context.Menu?.Attach(host, context.Browser);
         try
         {
             await host.WaitForShutdownAsync(context.Shutdown).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
+        }
+        finally
+        {
+            context.Menu?.Detach();
         }
 
         Say(context, "ren4 se detuvo.");
@@ -292,7 +297,7 @@ internal static partial class CliCommands
 
         // Port
         var running = RunFile.Read(paths);
-        if (running is not null && RunFile.IsProcessAlive(running.Pid))
+        if (running is not null && RunFile.IsAlive(running))
         {
             Report("OK", "Puerto", $"ren4 ya está en ejecución (PID {running.Pid}, puerto {running.Port}).");
         }
@@ -411,7 +416,7 @@ internal static partial class CliCommands
         // With ren4 running, the change goes through its API so the engine reloads the profile right away.
         // Anything else (no host, or another user than the one it serves) writes to the database directly.
         HostClient? client = null;
-        if (RunFile.Read(paths) is { } info && RunFile.IsProcessAlive(info.Pid))
+        if (RunFile.Read(paths) is { } info && RunFile.IsAlive(info))
         {
             var (connected, connectError) = await HostClient.ConnectAsync(info, RunFile.FilePath(paths), context.Shutdown).ConfigureAwait(false);
             if (connected is null)
@@ -605,7 +610,7 @@ internal static partial class CliCommands
         }
 
         var paths = DataPaths.Resolve(context.GetEnvironmentVariable);
-        if (RunFile.Read(paths) is not { } info || !RunFile.IsProcessAlive(info.Pid))
+        if (RunFile.Read(paths) is not { } info || !RunFile.IsAlive(info))
         {
             context.Error.WriteLine("ren4 no está en ejecución. Inicia el servidor con \"ren4 run\".");
             return CliApp.ProblemsFound;
@@ -969,6 +974,6 @@ internal static partial class CliCommands
     private static string FormatIssue(ValidationIssue issue) =>
         $"{(issue.Severity == IssueSeverity.Error ? "error" : "aviso")} {(issue.Path.Length == 0 ? "(perfil)" : issue.Path)}: {issue.Message}";
 
-    private static string LoginUrl(int port, string code) =>
+    internal static string LoginUrl(int port, string code) =>
         $"http://127.0.0.1:{port}/auth?code={Uri.EscapeDataString(code)}";
 }

@@ -3,12 +3,19 @@
   <PropertyGroup>
     <AssemblyName>ren4</AssemblyName>
     <RootNamespace>ReN4.Host</RootNamespace>
+    <!-- Set by tools/macos/build-app.sh. Passing PublishSingleFile itself would also reach the Blazor project, which rejects it. -->
+    <PublishSingleFile Condition="'$(Ren4Bundle)' == 'true'">true</PublishSingleFile>
   </PropertyGroup>
 
   <ItemGroup>
     <!-- `dotnet ren4.dll` serves wwwroot from next to the dll, so it has to be copied on build.
          The editor's own files (_framework, css) come from ReN4.Web as static web assets. -->
     <Content Update="wwwroot/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Embedded so the library works the same from `dotnet` and from the signed app. -->
+    <EmbeddedResource Include="../../examples/escritorio.ren4" LogicalName="templates/escritorio.ren4" />
   </ItemGroup>
 
   <ItemGroup>

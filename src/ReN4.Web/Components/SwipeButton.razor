@@ -1,0 +1,15 @@
+<button disabled="@Disabled" type="button" class="strip-swipe @(Selected ? "selected" : "") @(Lit ? "lit" : "")"
+        aria-pressed="@(Selected ? "true" : "false")" @onclick="OnPick">
+    ↔ @(Label ?? Item.Label)
+    <TileBadges Errors="Item.Errors" Warnings="false" Pending="Item.Pending" />
+</button>
+
+@code {
+    [Parameter, EditorRequired] public DeckItem Item { get; set; } = null!;
+    /// <summary>Replaces the control's own label.</summary>
+    [Parameter] public string? Label { get; set; }
+    [Parameter] public bool Selected { get; set; }
+    [Parameter] public bool Lit { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback OnPick { get; set; }
+}

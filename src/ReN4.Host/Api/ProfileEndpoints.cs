@@ -235,10 +235,10 @@ internal static class ProfileEndpoints
         _ => StatusCodes.Status400BadRequest,
     };
 
-    private static Task Fail<T>(HttpContext context, ServiceResult<T> result) =>
+    internal static Task Fail<T>(HttpContext context, ServiceResult<T> result) =>
         ApiHelpers.ErrorAsync(context, StatusFor(result.Status), result.Message!, result.Issues);
 
-    private static Task Respond<T>(
+    internal static Task Respond<T>(
         HttpContext context, ServiceResult<T> result, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> typeInfo, int okStatus = StatusCodes.Status200OK) =>
         result.IsOk
             ? ApiHelpers.WriteJsonAsync(context, okStatus, result.Value!, typeInfo)

@@ -19,6 +19,12 @@
   --focus: #1d5fd1;
   --tile-bg: #11141a;
   --lit: #ffb000;
+  /* The 3D model is always dark, so its marks do not follow the page's colours. */
+  --deck-selected: #3d8bff;
+  --deck-ok: #35d07f;
+  --deck-off: #ff6b62;
+  --stage-from: #f3f5f9;
+  --stage-to: #c3cad8;
   --radius: 8px;
   --shadow: 0 2px 10px rgb(0 0 0 / 18%);
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
@@ -42,6 +48,8 @@
     --error-bg: #401c1a;
     --focus: #8ab6ff;
     --tile-bg: #000000;
+    --stage-from: #667085;
+    --stage-to: #262a34;
     --shadow: 0 2px 14px rgb(0 0 0 / 55%);
   }
 }
@@ -165,6 +173,42 @@ pre.raw { background: var(--surface-2); padding: .75rem; border-radius: var(--ra
 .profile-card p { margin: 0 0 .3rem; }
 .profile-actions { display: flex; gap: .4rem; flex-wrap: wrap; }
 
+/* Template library */
+.templates { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.template-list { display: grid; gap: .5rem; }
+.template-list h2 { margin: .5rem 0 0; font-size: .9rem; color: var(--muted); }
+.template-list h2:first-child { margin-top: 0; }
+.template-card {
+  display: grid; gap: .1rem; text-align: left; font: inherit; color: var(--text); cursor: pointer; overflow-wrap: anywhere;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: .6rem .8rem;
+}
+.template-card:hover { background: var(--surface-2); }
+.template-card[aria-pressed=true] { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
+.template-view > .page-head h2, .template-view > .page-head p { margin: 0; }
+.template-body { display: grid; grid-template-columns: minmax(0, 1fr) 18rem; gap: 1.25rem; align-items: start; }
+.template-pages { margin-bottom: .75rem; }
+.template-body .deck3d { max-height: 56vh; }
+.template-pages [aria-pressed=true] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+/* Tall enough for a knob, so choosing controls does not move the deck. */
+.template-control {
+  margin-bottom: .75rem; min-height: 7.2rem; padding: .6rem .8rem; border-radius: 10px; background: var(--surface-2);
+}
+.template-control dl { margin: .3rem 0 0; display: grid; gap: .2rem; }
+.template-control dl > div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: .5rem; }
+.template-control dt { color: var(--muted); }
+.template-control dd { margin: 0; overflow-wrap: anywhere; }
+.template-use h3 { margin: 1.25rem 0 .3rem; }
+.template-use form h3 { margin-top: 0; }
+.template-use form p { margin-top: 0; }
+.template-notes { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.template-notes li { display: grid; justify-items: start; gap: .1rem; overflow-wrap: anywhere; font-size: .9rem; }
+.template-notes .link { text-align: left; }
+@media (max-width: 1100px) { .template-body { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .templates { grid-template-columns: minmax(0, 1fr); }
+  .template-control dl > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+
 /* Forms */
 .field { display: flex; flex-direction: column; gap: .2rem; margin-bottom: .75rem; min-width: 0; }
 .field > label { font-weight: 600; font-size: .9rem; }
@@ -183,6 +227,9 @@ pre.raw { background: var(--surface-2); padding: .75rem; border-radius: var(--ra
 .issue.warning { color: var(--warn); }
 .check { display: flex; flex-direction: row; align-items: center; gap: .5rem; }
 .check > label { font-weight: 500; }
+.check:has(> .help) { flex-wrap: wrap; }
+.check:has(> .help) > label { flex: 1; }
+.check > .help { flex-basis: 100%; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 .color-row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
 .list-editor { list-style: none; margin: 0 0 .4rem; padding: 0; display: grid; gap: .4rem; }
@@ -268,6 +315,35 @@ pre.raw { background: var(--surface-2); padding: .75rem; border-radius: var(--ra
 }
 .strip-swipe.selected { border-color: var(--focus); box-shadow: 0 0 0 2px var(--focus); }
 
+.deck3d {
+  position: relative; overflow: hidden; aspect-ratio: 6 / 5; max-height: 72vh; width: 100%; margin-bottom: .6rem; border-radius: 14px;
+  background: radial-gradient(circle at 50% 38%, var(--stage-from), var(--stage-to));
+}
+.deck3d-canvas, .deck3d-controls { position: absolute; inset: 0; }
+.deck3d-canvas canvas { display: block; cursor: grab; }
+.deck3d-canvas canvas:active { cursor: grabbing; }
+.deck3d-loading { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; }
+/* The buttons carry names, focus and badges. The pointer goes through to the model, which finds what is under it. */
+.deck3d-controls, .port-tag { pointer-events: none; }
+.hit { position: absolute; left: 0; top: 0; padding: 0; border: 0; background: none; border-radius: 10px; }
+.away .hit { opacity: 0; }
+.hit .tile-badges { transform: scale(.8); transform-origin: top right; }
+.port-tag {
+  position: absolute; left: 0; top: 0; padding: .2rem .6rem; border-radius: 999px; white-space: nowrap; opacity: 0;
+  background: #11141a; color: #fff; border: 1px solid #6a7287; font-size: .82rem; font-weight: 600;
+}
+.port-tag.shown { opacity: 1; }
+.port-tag.ok { border-color: var(--deck-ok); }
+.port-tag.off { border-color: var(--deck-off); }
+.deck3d + .strip-swipe { display: block; width: 100%; }
+.deck-foot { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; justify-content: space-between; margin-top: .8rem; }
+.deck-views { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.deck-views [aria-pressed=true] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.ports { margin: 0; font-size: .88rem; display: grid; gap: .15rem; }
+.ports > div { display: flex; gap: .5rem; align-items: baseline; }
+.ports dt { font-weight: 700; min-width: 4.2rem; display: inline-flex; gap: .35rem; align-items: center; }
+.ports dd { margin: 0; color: var(--muted); }
+
 /* Inspector */
 .inspector { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; }
 .inspector-body { padding: 1rem; max-height: calc(100vh - 110px); overflow: auto; }
@@ -349,6 +425,7 @@ details > summary { cursor: pointer; margin: .5rem 0; }
 
 @media (prefers-reduced-motion: no-preference) {
   .tile, .knob, .btn { transition: border-color .12s, box-shadow .12s, background-color .12s; }
+  .port-tag { transition: opacity .16s; }
 }
 
 .candidate-list { list-style: none; margin: 0 0 .75rem; padding: 0; display: grid; gap: .25rem; }

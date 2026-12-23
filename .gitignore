@@ -9,3 +9,4 @@ TestResults/
 
 # Local API credentials
 *.key
+artifacts/

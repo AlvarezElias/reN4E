@@ -326,7 +326,7 @@ public sealed class ProfileService(HostServices services)
         return ServiceResult<string>.Ok(full);
     }
 
-    private static bool PassesThroughLink(string root, string full)
+    internal static bool PassesThroughLink(string root, string full)
     {
         var current = root;
         foreach (var segment in Path.GetRelativePath(root, full).Split(Path.DirectorySeparatorChar))

@@ -162,8 +162,17 @@ internal sealed class EngineHarness : IAsyncDisposable
     }
 
     /// <summary>
-    /// Moves the clock and gives woken tasks a moment, without waiting for idleness. For actions that are still
-    /// running on purpose (a delay or a hung process), where "idle" would never come.
+    /// Waits until <paramref name="count"/> actions are waiting on the fake clock, due exactly in
+    /// <paramref name="milliseconds"/>. Call it before moving the clock past a delay or a time limit: an action starts
+    /// on the thread pool, and one that starts after the clock moved arms its timer too late and never wakes up.
+    /// </summary>
+    public Task ArmedAsync(int milliseconds, int count = 1) => EventuallyAsync(
+        () => Time.OneShotsDueIn(TimeSpan.FromMilliseconds(milliseconds)) == count,
+        $"{count} en espera de {milliseconds} ms");
+
+    /// <summary>
+    /// Moves the clock and gives woken tasks a moment, without waiting for idleness. Only to check that something did
+    /// not happen: a busy machine can take longer than that moment, so never rely on it for something to have happened.
     /// </summary>
     public async Task StepAsync(int milliseconds)
     {
