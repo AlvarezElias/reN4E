@@ -107,7 +107,7 @@ else
                         <button class="btn" disabled="@(!state.CanUndo)" @onclick="Undo" title="Deshacer (Ctrl/Cmd+Z)">Deshacer</button>
                         <button class="btn" disabled="@(!state.CanRedo)" @onclick="Redo" title="Rehacer (Ctrl/Cmd+Mayús+Z)">Rehacer</button>
                     </div>
-                    <DeckView OnPick="OpenControl" />
+                    <DeckStage OnPick="OpenControl" />
                     <div class="profile-tools" role="group" aria-label="Herramientas del perfil">
                         @TabButton(Tab.Control, state.Selected?.Label ?? "Editar controles")
                         @TabButton(Tab.Profile, "Ajustes del perfil")
@@ -129,7 +129,7 @@ else
                                     <h2>¿Qué querés configurar?</h2>
                                     <p>Elegí un control en la vista previa. Presionarlo en el N4E puede ejecutar su acción.</p>
                                     <h3>Teclas</h3>
-                                    <p>Elegí una de las diez teclas para asignar una acción, un atajo o una imagen. Arrastrala sobre otra para intercambiarlas.</p>
+                                    <p>Elegí una de las diez teclas para asignar una acción, un atajo o una imagen. En la vista plana, arrastrala sobre otra para intercambiarlas.</p>
                                     <h3>Pantalla táctil</h3>
                                     <p>Cambiá la imagen o la acción al tocar cada zona.</p>
                                     <div class="row">

@@ -1,28 +1,20 @@
-@* The N4E: 2x5 keys, the touch strip with 4 zones and 4 knobs below, in the device's proportions. *@
+@* The N4E seen flat: 2x5 keys, the touch strip with 4 zones and 4 knobs below, in the device's proportions. *@
 @inject AppState App
 
 @{
-    var page = State.CurrentPage;
-    var pageIndex = State.PageIndex;
-    var profile = State.Profile;
+    var items = DeckItems.For(State, IsPending);
 }
 
 <div class="deck" role="group" aria-label="@(Preview is null ? "Réplica del N4E. Elige una tecla, zona o perilla para editarla." : "Vista previa del N4E")">
     <div class="deck-keys">
-        @foreach (var control in ControlRef.AllKeys())
+        @foreach (var item in items.Where(i => i.Control.Kind == ControlKind.Key))
         {
-            var spec = page?.Keys?.GetValueOrDefault(control.Id);
-            if (spec?.States is { } states) spec = State.Preview(control, states).Apply(spec);
-            var preview = KeyPreview.ForKey(spec);
-            var path = IssueIndex.ControlPointer(pageIndex, control);
-            var errors = State.Issues.HasErrorsWithin(path);
-            var warnings = !errors && State.Issues.HasWarningsWithin(path);
-            var pending = IsPending(control);
+            var control = item.Control;
             var selected = State.Selected == control;
             <button disabled="@(Preview is not null)" type="button"
                     class="tile key @(selected ? "selected" : "") @(IsLit(control) ? "lit" : "") @(dragOver == control.Id ? "drop" : "")"
                     aria-pressed="@(selected ? "true" : "false")"
-                    aria-label="@KeyLabel(control, spec, errors, pending)"
+                    aria-label="@item.Label"
                     draggable="@(Preview is null ? "true" : "false")"
                     @onclick="() => Pick(control)"
                     @ondragstart="() => dragging = control.Id"
@@ -32,79 +24,63 @@
                     @ondragleave="() => { if (dragOver == control.Id) dragOver = null; }"
                     @ondrop="() => Drop(control.Id)"
                     @key="control.Id">
-                <TileSvg Preview="preview" IconUrl="@IconOf(spec?.Icon)" />
-                @if (spec is null && Preview is null)
+                <TileSvg Preview="item.Screen!" IconUrl="@IconOf(item)" />
+                @if (item.IsEmpty && Preview is null)
                 {
                     <span class="add-key" aria-hidden="true">+</span>
                 }
                 <span class="tile-id">@control.Id</span>
-                <TileBadges Errors="errors" Warnings="warnings" Pending="pending" />
+                <TileBadges Errors="item.Errors" Warnings="item.Warnings" Pending="item.Pending" />
             </button>
         }
     </div>
 
     <div class="deck-strip">
-        @for (var n = 1; n <= 4; n++)
+        @foreach (var item in items.Where(i => i.Control.Kind == ControlKind.Zone))
         {
-            var control = ControlRef.Zone(n);
-            var knob = EffectiveControls.Knob(profile, pageIndex, n.ToString());
-            var state = State.Preview(ControlRef.Knob(n), knob?.States);
-            if (knob?.States is not null) knob = state.Apply(knob);
-            var preview = KeyPreview.ForZone(knob, state.Style);
-            var errors = HasErrors(control);
-            var pending = IsPending(control);
-            var common = EffectiveControls.IsCommon(profile, pageIndex, control) || EffectiveControls.IsCommon(profile, pageIndex, ControlRef.Knob(n));
+            var control = item.Control;
             var selected = State.Selected == control;
             <button disabled="@(Preview is not null)" type="button" class="tile zone @(selected ? "selected" : "") @(IsLit(control) ? "lit" : "")"
                     aria-pressed="@(selected ? "true" : "false")"
-                    aria-label="@($"Zona {n} de la franja táctil{((knob?.Title ?? preview.Symbol?.Name) is { } t ? $", muestra {t}" : "")}{(common ? ". Común a todas las páginas" : "")}{(errors ? ". Tiene errores" : "")}")"
+                    aria-label="@item.Label"
                     @onclick="() => Pick(control)" @key="control.Id">
-                <TileSvg Preview="preview" IconUrl="@IconOf(knob?.Icon)" />
-                <span class="tile-id">@n</span>
-                @if (common)
+                <TileSvg Preview="item.Screen!" IconUrl="@IconOf(item)" />
+                <span class="tile-id">@control.Id</span>
+                @if (item.IsCommon)
                 {
                     <span class="tile-common" aria-hidden="true" title="Común a todas las páginas">común</span>
                 }
-                <TileBadges Errors="errors" Warnings="false" Pending="pending" />
+                <TileBadges Errors="item.Errors" Warnings="false" Pending="item.Pending" />
             </button>
         }
     </div>
 
     <div class="deck-knobs">
-        @for (var n = 1; n <= 4; n++)
+        @foreach (var item in items.Where(i => i.Control.Kind == ControlKind.Knob))
         {
-            var control = ControlRef.Knob(n);
-            var knob = EffectiveControls.Knob(profile, pageIndex, n.ToString());
-            var errors = HasErrors(control);
-            var pending = IsPending(control);
-            var common = EffectiveControls.IsCommon(profile, pageIndex, control);
+            var control = item.Control;
             var selected = State.Selected == control;
             var steps = IsLit(control) ? Ctx.Live.RotationSteps(control) : null;
-            var configured = knob is not null && !ProfileOps.KnobIsEmpty(knob);
-            <button disabled="@(Preview is not null)" type="button" class="knob @(selected ? "selected" : "") @(IsLit(control) ? "lit" : "") @(configured ? "configured" : "")"
+            <button disabled="@(Preview is not null)" type="button" class="knob @(selected ? "selected" : "") @(IsLit(control) ? "lit" : "") @(item.IsEmpty ? "" : "configured")"
                     aria-pressed="@(selected ? "true" : "false")"
-                    aria-label="@($"Perilla {n}{(knob?.Title is { } t ? $", {t}" : "")}{(common ? ". Común a todas las páginas" : "")}{(errors ? ". Tiene errores" : "")}{(pending ? ". Requiere aprobación" : "")}")"
+                    aria-label="@item.Label"
                     @onclick="() => Pick(control)" @key="control.Id">
-                <span class="knob-cap" aria-hidden="true">@n</span>
+                <span class="knob-cap" aria-hidden="true">@control.Id</span>
                 @if (steps is { } count)
                 {
                     <span class="knob-steps" aria-hidden="true">@(count > 0 ? "↷" : count < 0 ? "↶" : "↔") @Math.Abs(count)</span>
                 }
-                @if (common)
+                @if (item.IsCommon)
                 {
                     <span class="tile-common" aria-hidden="true" title="Común a todas las páginas">común</span>
                 }
-                <TileBadges Errors="errors" Warnings="false" Pending="pending" />
+                <TileBadges Errors="item.Errors" Warnings="false" Pending="item.Pending" />
             </button>
         }
     </div>
 
-    <button disabled="@(Preview is not null)" type="button" class="strip-swipe @(State.Selected == ControlRef.Strip ? "selected" : "") @(IsLit(ControlRef.Strip) ? "lit" : "")"
-            aria-pressed="@(State.Selected == ControlRef.Strip ? "true" : "false")"
-            @onclick="() => Pick(ControlRef.Strip)">
-        ↔ Configurar deslizamientos@(EffectiveControls.IsCommon(profile, pageIndex, ControlRef.Strip) ? " (común)" : "")
-        <TileBadges Errors="HasErrors(ControlRef.Strip)" Warnings="false" Pending="IsPending(ControlRef.Strip)" />
-    </button>
+    <SwipeButton Item="items[^1]" Selected="State.Selected == ControlRef.Strip" Lit="IsLit(ControlRef.Strip)"
+                 Disabled="Preview is not null" OnPick="() => Pick(ControlRef.Strip)" />
 </div>
 
 @code {
@@ -126,31 +102,17 @@
 
     [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
 
-    // A control the page does not define comes from the profile, and so do its issues and approvals.
-    private bool HasErrors(ControlRef control)
-    {
-        var index = State.PageIndex;
-        var profile = State.Profile;
-        return State.Issues.HasErrorsWithin(IssueIndex.ControlPointer(index, control))
-            || EffectiveControls.IsCommon(profile, index, control) && State.Issues.HasErrorsWithin(IssueIndex.ControlPointer(ActionPointer.CommonIndex, control));
-    }
-
     private bool IsPending(ControlRef control)
     {
-        var page = State.CurrentPage;
+        if (Preview is null) return Ctx.IsPending(control);
         var common = EffectiveControls.IsCommon(State.Profile, State.PageIndex, control);
-        if (Preview is not null)
-        {
-            var prefix = IssueIndex.ControlPointer(common ? ActionPointer.CommonIndex : State.PageIndex, control) + "/";
-            return Pending.Any(action => action.Path.StartsWith(prefix, StringComparison.Ordinal));
-        }
-
-        return Ctx.Session.Approvals.Any(a => !a.Approved && a.Approvable && a.Control == control.Path
-            && (a.PageId == page?.Id || common && a.PageId == ""));
+        var prefix = IssueIndex.ControlPointer(common ? ActionPointer.CommonIndex : State.PageIndex, control) + "/";
+        return Pending.Any(action => action.Path.StartsWith(prefix, StringComparison.Ordinal));
     }
 
-    private string? IconOf(IconSpec? icon) => icon?.File is { Length: > 0 } file && ProfileValidator.IsSafeRelativePath(file) && ProfileValidator.IsValidId(State.Profile.Id)
-        ? Preview is null ? Ctx.AssetUrl(file) : ApiClient.AssetUrl(State.Profile.Id, file)
+    private string? IconOf(DeckItem item) =>
+        Preview is null ? Ctx.ScreenImageUrl(item.Screen)
+        : DeckItems.SafeIcon(State.Profile, item.Screen) is { } file ? ApiClient.AssetUrl(State.Profile.Id, file)
         : null;
 
     private void Drop(string target)
@@ -161,15 +123,5 @@
         if (Preview is not null || source is null || source == target) return;
         Ctx.Edit(p => ProfileOps.SwapKeys(p, State.PageIndex, source, target));
         State.Select(new ControlRef(ControlKind.Key, target));
-    }
-
-    private static string KeyLabel(ControlRef control, KeySpec? spec, bool errors, bool pending)
-    {
-        var text = $"Tecla {control.Id}";
-        text += spec?.Title is { Length: > 0 } title ? $", {title}" : spec is null ? ", vacía" : "";
-        if (spec?.OnPress is { } press) text += $". Al presionar: {ActionKinds.LabelOf(press)}";
-        if (errors) text += ". Tiene errores";
-        if (pending) text += ". Requiere aprobación";
-        return text;
     }
 }

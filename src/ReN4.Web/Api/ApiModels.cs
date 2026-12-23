@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using ReN4.Core.Runtime;
 using ReN4.Core.Validation;
+using ReN4.Web.Editing;
 
 namespace ReN4.Web.Api;
 
@@ -129,4 +130,5 @@ public sealed record StreamDockAnalyzeRequest(string Path);
 [JsonSerializable(typeof(JsonImportRequest))]
 [JsonSerializable(typeof(JsonImportResponse))]
 [JsonSerializable(typeof(ValidationIssue))]
+[JsonSerializable(typeof(DeckScene))]
 public sealed partial class WebJsonContext : JsonSerializerContext;

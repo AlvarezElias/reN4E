@@ -1,6 +1,7 @@
 using System.Net;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.Logging;
 using ReN4.Core.Runtime;
 using ReN4.Host.Api;
@@ -243,7 +244,10 @@ public sealed class RunningHost : IAsyncDisposable
         app.UseWebSockets();
         app.UseBlazorFrameworkFiles();
         app.UseDefaultFiles();
-        app.UseStaticFiles();
+        // Files of an unknown type are not served, and the 3D model of the editor is one of them.
+        var contentTypes = new FileExtensionContentTypeProvider();
+        contentTypes.Mappings[".glb"] = "model/gltf-binary";
+        app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = contentTypes });
 
         AuthEndpoints.Map(app, services);
         ProfileEndpoints.Map(app, services);

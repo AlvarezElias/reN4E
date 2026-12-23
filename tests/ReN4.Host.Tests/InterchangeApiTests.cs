@@ -439,6 +439,23 @@ public class InterchangeApiTests
     }
 
     [Fact]
+    public async Task El_modelo_3D_y_su_biblioteca_se_sirven_desde_reN4()
+    {
+        await using var host = await TestHost.StartAsync();
+        using var model = await host.Http.GetAsync("/models/n4e.glb");
+        Assert.Equal(HttpStatusCode.OK, model.StatusCode);
+        Assert.Equal("model/gltf-binary", model.Content.Headers.ContentType?.MediaType);
+
+        foreach (var path in (string[])["/js/deck3d.js", "/lib/three/three.module.js", "/lib/three/three.core.js", "/lib/three/GLTFLoader.js"])
+        {
+            using var script = await host.Http.GetAsync(path);
+            Assert.Equal("text/javascript", script.Content.Headers.ContentType?.MediaType);
+            // A bare import needs an import map, which the CSP does not allow.
+            Assert.DoesNotMatch(@"(?m)^(\} |import .*)from '[^./]", await script.Content.ReadAsStringAsync());
+        }
+    }
+
+    [Fact]
     public async Task Una_ruta_del_editor_sin_archivo_devuelve_el_index_para_que_el_router_la_resuelva()
     {
         await using var host = await TestHost.StartAsync();
