@@ -228,14 +228,15 @@ public class ActionTests
     [Fact]
     public async Task Sequence_runs_steps_in_order_and_waits_for_delays_on_the_clock()
     {
+        // Not 2 s: the periodic device scan has a timer at that same instant.
         await using var h = await StartAsync(J.Sequence(
-            J.Act("app.open", "\"bundleId\": \"com.docker.docker\"") + ", " + J.Delay(2000) + ", " + J.Media("next")));
+            J.Act("app.open", "\"bundleId\": \"com.docker.docker\"") + ", " + J.Delay(1500) + ", " + J.Media("next")));
 
         h.Deck.Press(0);
-        await EngineHarness.EventuallyAsync(() => h.Calls.Count == 1, "el primer paso corrió");
+        await h.TimerArmedAsync(1_500);
         Assert.Equal(["app:com.docker.docker"], h.Calls.Lines);
 
-        await h.StepAsync(1999);
+        await h.StepAsync(1_499);
         Assert.Single(h.Calls.Lines);
 
         h.Time.Advance(TimeSpan.FromMilliseconds(1));

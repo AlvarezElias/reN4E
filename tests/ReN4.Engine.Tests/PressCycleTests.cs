@@ -64,7 +64,7 @@ public class PressCycleTests
         await using var h = await StartAsync(Looks + ", " + J.OnPress(slow));
         var first = h.Deck.KeyImage(0);
         h.Deck.Press(0);
-        await h.StepAsync(0);
+        await h.TimerArmedAsync(1_000);
         h.Deck.Press(0);
         await h.AdvanceAsync(1000);
         Assert.NotEqual(first, h.Deck.KeyImage(0));
