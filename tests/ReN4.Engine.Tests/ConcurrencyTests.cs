@@ -10,7 +10,8 @@ public class ConcurrencyTests
 
     private static async Task<EngineHarness> StartAsync(string keys, string? knobs = null)
     {
-        var h = new EngineHarness();
+        // Without the periodic device scan, the only one-second timers are the ones of the slow actions.
+        var h = new EngineHarness(options: new DeckEngineOptions { ScanInterval = TimeSpan.FromHours(1) });
         h.WriteProfile("dev", J.Simple("dev", keys, knobs));
         await h.StartAsync();
         return h;
@@ -22,10 +23,10 @@ public class ConcurrencyTests
         await using var h = await StartAsync(J.Key("1,1", J.OnPress(Slow())));
 
         h.Deck.Press(0);
-        await h.StepAsync(0);
+        await h.TimerArmedAsync(1_000);
         h.Deck.Release(0);
         h.Deck.Press(0);
-        await h.StepAsync(0);
+        await EngineHarness.EventuallyAsync(() => h.Runs.Any(), "la segunda pulsación debía informarse");
 
         var ignored = Assert.Single(h.Runs);
         Assert.Equal(ActionOutcome.Cancelled, ignored.Outcome);
@@ -40,12 +41,12 @@ public class ConcurrencyTests
     {
         await using var h = await StartAsync(J.Key("1,1", J.OnPress(Slow())));
         h.Deck.Press(0);
-        await h.StepAsync(0);
+        await h.TimerArmedAsync(1_000);
         await h.AdvanceAsync(1_000);
 
         h.Deck.Release(0);
         h.Deck.Press(0);
-        await h.StepAsync(0);
+        await h.TimerArmedAsync(1_000);
         await h.AdvanceAsync(1_000);
 
         Assert.Equal(["media:Next", "media:Next"], h.Calls.Lines);
@@ -60,7 +61,7 @@ public class ConcurrencyTests
 
         h.Deck.Press(0);
         h.Deck.Press(1);
-        await h.StepAsync(0);
+        await h.TimerArmedAsync(1_000, count: 2);
         Assert.Empty(h.Calls.Lines);
 
         await h.AdvanceAsync(1_000);
@@ -79,8 +80,12 @@ public class ConcurrencyTests
             h.Deck.Press(key);
         }
 
-        await h.StepAsync(0);
-        await h.StepAsync(1_000);
+        await h.TimerArmedAsync(1_000, count: 4);
+        h.Time.Advance(TimeSpan.FromSeconds(1));
+        await EngineHarness.EventuallyAsync(() => h.Calls.Count >= 4, "las cuatro primeras debían terminar");
+
+        // The fifth only starts its own second now that a slot is free.
+        await h.TimerArmedAsync(1_000);
         Assert.Equal(4, h.Calls.Count);
 
         await h.AdvanceAsync(1_000);
@@ -98,11 +103,12 @@ public class ConcurrencyTests
         h.Processes.Handler = (_, token) => FakeProcessRunner.Hang(token);
 
         h.Deck.Press(0);
-        await h.StepAsync(0);
+        await h.TimerArmedAsync(30_000);
         h.Deck.Press(1);
         await EngineHarness.EventuallyAsync(() => h.Calls.Lines.Contains("media:Next"), "la otra tecla debía ejecutarse");
 
         await h.AdvanceAsync(30_000);
+        Assert.Contains(h.Runs, r => r.Outcome == ActionOutcome.TimedOut);
     }
 
     [Fact]
@@ -113,12 +119,15 @@ public class ConcurrencyTests
             knobs: J.Knob(1, "\"onRotateRight\": " + Slow()));
 
         h.Deck.RotateRight(0);
-        await h.StepAsync(60);
+        h.Time.Advance(TimeSpan.FromMilliseconds(60));
+        await h.TimerArmedAsync(1_000);
         h.Deck.RotateRight(0);
-        await h.StepAsync(60);
+        h.Time.Advance(TimeSpan.FromMilliseconds(60));
         Assert.Empty(h.Calls.Lines);
 
-        await h.StepAsync(1_000);
+        // 60 of its 1000 ms already went by. Stopping exactly at its end makes the second run's delay start there.
+        h.Time.Advance(TimeSpan.FromMilliseconds(940));
+        await h.TimerArmedAsync(1_000);
         await h.AdvanceAsync(1_000);
 
         Assert.Equal(2, h.Calls.Count);
@@ -134,7 +143,7 @@ public class ConcurrencyTests
 
         await press.WaitAsync(TimeSpan.FromSeconds(2));
         Assert.Empty(h.Calls.Lines);
-        await h.StepAsync(0);
+        await h.TimerArmedAsync(1_000);
         await h.AdvanceAsync(1_000);
     }
 
@@ -191,7 +200,7 @@ public class ConcurrencyTests
     {
         var h = await StartAsync(J.Key("1,1", J.OnPress(Slow())));
         h.Deck.Press(0);
-        await h.StepAsync(0);
+        await h.TimerArmedAsync(1_000);
 
         await h.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
 

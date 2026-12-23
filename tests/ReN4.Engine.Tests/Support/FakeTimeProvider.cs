@@ -42,6 +42,15 @@ internal sealed class FakeTimeProvider : TimeProvider
         }
     }
 
+    /// <summary>Timers that will fire once the clock moves exactly <paramref name="delta"/> from now.</summary>
+    public int TimersDueIn(TimeSpan delta)
+    {
+        lock (_lock)
+        {
+            return _timers.Count(t => t.Due == _ticks + delta.Ticks);
+        }
+    }
+
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {
         var timer = new FakeTimer(this, callback, state);

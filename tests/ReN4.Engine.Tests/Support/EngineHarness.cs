@@ -164,12 +164,23 @@ internal sealed class EngineHarness : IAsyncDisposable
     /// <summary>
     /// Moves the clock and gives woken tasks a moment, without waiting for idleness. For actions that are still
     /// running on purpose (a delay or a hung process), where "idle" would never come.
+    /// The moment is real time, so on a busy machine it does not prove that an action got anywhere: before moving the
+    /// clock past an action's delay or time limit, use <see cref="TimerArmedAsync"/>.
     /// </summary>
     public async Task StepAsync(int milliseconds)
     {
         Time.Advance(TimeSpan.FromMilliseconds(milliseconds));
         await Task.Delay(50);
     }
+
+    /// <summary>
+    /// Waits until actions started in the background have armed <paramref name="count"/> timers that elapse
+    /// <paramref name="milliseconds"/> from now. A timer armed after the clock moved would count from the new time and
+    /// never fire, so the action would never end.
+    /// </summary>
+    public Task TimerArmedAsync(int milliseconds, int count = 1) => EventuallyAsync(
+        () => Time.TimersDueIn(TimeSpan.FromMilliseconds(milliseconds)) == count,
+        $"debía haber {count} temporizador(es) a {milliseconds} ms");
 
     public Task AdvanceAsync(int milliseconds) => AdvanceAsync(TimeSpan.FromMilliseconds(milliseconds));
 
