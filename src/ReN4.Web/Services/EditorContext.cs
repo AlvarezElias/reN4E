@@ -31,6 +31,18 @@ public sealed class EditorContext(ProfileSession session, AppState app)
 
     public ApprovalItem? ApprovalFor(string pointer) => Session.Approvals.FirstOrDefault(a => a.Path == pointer);
 
+    /// <summary>Whether the control has actions waiting for approval, its own or the ones it shares with every page.</summary>
+    public bool IsPending(ControlRef control)
+    {
+        var page = State.CurrentPage;
+        var common = EffectiveControls.IsCommon(State.Profile, State.PageIndex, control);
+        return Session.Approvals.Any(a => !a.Approved && a.Approvable && a.Control == control.Path
+            && (a.PageId == page?.Id || common && a.PageId == ""));
+    }
+
+    public string? ScreenImageUrl(KeyPreview? screen) =>
+        DeckItems.SafeIcon(State.Profile, screen) is { } file ? AssetUrl(file) : null;
+
     public bool Activating { get; private set; }
 
     public string? ActivationBlock
