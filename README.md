@@ -1,6 +1,20 @@
 # reN4
 
-reN4 es software libre para el **MiraBox N4E** en macOS. Permite configurar la botonera desde un navegador local y usarla con StreamDock cerrado.
+reN4 es software libre para controlar macOS desde una botonera **MiraBox N4E** sin depender de StreamDock. Desde el navegador se configura qué hace cada tecla, perilla o zona táctil. Por ejemplo, una tecla puede recorrer las ventanas de una app y una perilla puede ajustar el volumen con el indicador de macOS en pantalla.
+
+![Editor de reN4 con el perfil Escritorio, sus diez teclas, cuatro zonas táctiles y cuatro perillas](docs/editor-escritorio.png)
+
+## Cómo se desarrolló
+
+**Del dispositivo al Mac.** Una sonda registró los eventos USB del N4E para [verificar el protocolo](docs/protocolo-n4e.md). El motor en C# y .NET 11 los recibe mediante IOKit, consulta el perfil JSON y ejecuta la acción en macOS. SkiaSharp prepara imágenes y GIF para las pantallas. El editor usa Blazor WebAssembly y se comunica con una API local en ASP.NET Core. SQLite guarda usuarios y preferencias.
+
+**Desarrollo con IA.** El trabajo se dividió en [tareas por módulo](TAREAS.md), cada una con criterios de aceptación. Agentes de IA implementaron funciones y escribieron pruebas. Las pruebas con el equipo físico permitieron detectar errores y ajustar el comportamiento.
+
+**Un problema de integración.** Al importar un perfil de StreamDock, reN4 interpretaba la cuadrícula de 5 × 3 como quince teclas y creaba una página extra. La primera fila correspondía a las perillas. Al separar esa fila, las diez teclas conservaron su posición en una sola página.
+
+**Pruebas.** La suite de xUnit simula el dispositivo para comprobar eventos, cambios de página y reconexiones. En el N4E real se verificaron el orden de las teclas, el volumen, el brillo, la navegación y la reproducción de GIF.
+
+## Funciones
 
 - Perfiles JSON validados, con importación desde StreamDock y exportación en paquetes `.ren4`.
 - Apps, comandos con parámetros, atajos y controles multimedia.
@@ -201,7 +215,7 @@ Más detalles en [docs/datos-y-usuarios.md](docs/datos-y-usuarios.md).
 tools/macos/build-app.sh --install
 ```
 
-Deja `ren4.app` en `~/Applications`, con su propio .NET. Al abrirla desde Spotlight arranca sola con la sesión y abre el editor. Los permisos, el servicio y la firma están en [docs/app-macos.md](docs/app-macos.md). Faltan el icono en la barra de menús y la guía de uso (T09c y T09d).
+Deja `ren4.app` en `~/Applications`, con su propio .NET. Al abrirla desde Spotlight arranca sola con la sesión y abre el editor. Los permisos, el servicio y la firma están en [docs/app-macos.md](docs/app-macos.md). Desde el icono de la barra de menús puedes consultar el perfil activo, abrir el editor y salir de reN4.
 
 ## Sonda de hardware
 
