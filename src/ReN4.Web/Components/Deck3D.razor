@@ -4,7 +4,7 @@
 @inject IJSRuntime Js
 
 @{
-    var items = DeckItems.For(Ctx.State, Ctx.IsPending);
+    var items = Items;
 }
 
 <div class="deck3d" @ref="_root">
@@ -13,21 +13,24 @@
     {
         <p class="deck3d-loading" role="status">Preparando la vista 3D…</p>
     }
-    <div class="deck3d-controls" role="group" aria-label="Modelo 3D del N4E. Elige una tecla, zona o perilla para editarla.">
+    <div class="deck3d-controls" role="group" aria-label="@(Preview is null ? "Modelo 3D del N4E. Elige una tecla, zona o perilla para editarla." : "Vista previa en 3D. Elegí un control para ver qué hace.")">
         @foreach (var item in items.Where(i => i.Control.Kind != ControlKind.Strip))
         {
             var control = item.Control;
             <button type="button" class="hit" data-control="@control.Path"
-                    aria-pressed="@(Ctx.State.Selected == control ? "true" : "false")" aria-label="@item.Label"
+                    aria-pressed="@(State.Selected == control ? "true" : "false")" aria-label="@item.Label"
                     @onclick="() => Pick(control)" @key="control.Path">
                 <TileBadges Errors="item.Errors" Warnings="item.Warnings" Pending="item.Pending" />
             </button>
         }
     </div>
-    <span class="port-tag @PortText.Css(Ctx.Live.Link)" data-port="Port_PD" aria-hidden="true">PD · @PortText.Short(Ctx.Live.Link)</span>
-    <span class="port-tag" data-port="Port_USB3_A1" aria-hidden="true">USB 3.0 · 3 puertos</span>
+    @if (Preview is null)
+    {
+        <span class="port-tag @PortText.Css(Ctx.Live.Link)" data-port="Port_PD" aria-hidden="true">PD · @PortText.Short(Ctx.Live.Link)</span>
+        <span class="port-tag" data-port="Port_USB3_A1" aria-hidden="true">USB 3.0 · 3 puertos</span>
+    }
 </div>
-<SwipeButton Item="items[^1]" Selected="Ctx.State.Selected == ControlRef.Strip" Lit="Ctx.IsLit(ControlRef.Strip)"
+<SwipeButton Item="items[^1]" Label="@(Preview is null ? null : "Deslizar por la franja")" Selected="State.Selected == ControlRef.Strip" Lit="IsLit(ControlRef.Strip)"
              OnPick="() => Pick(ControlRef.Strip)" />
 
 @code {
@@ -38,6 +41,15 @@
     private bool _disposed;
 
     [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
+
+    /// <summary>Shows this profile instead of the one open in the editor, without following the real device.</summary>
+    [Parameter] public DeckPreview? Preview { get; set; }
+
+    private EditorState State => Preview?.State ?? Ctx.State;
+
+    private IReadOnlyList<DeckItem> Items => DeckItems.For(State, Preview is null ? Ctx.IsPending : Preview.IsPending);
+
+    private bool IsLit(ControlRef control) => Preview is null && Ctx.IsLit(control);
 
     [Parameter] public EventCallback OnPick { get; set; }
 
@@ -78,7 +90,9 @@
     private async Task SyncAsync()
     {
         if (_view is null || _disposed) return;
-        var scene = DeckScene.Build(DeckItems.For(Ctx.State, Ctx.IsPending), Ctx.State.Selected, Ctx.Live, Ctx.IsLit, Ctx.ScreenImageUrl);
+        var scene = Preview is null
+            ? DeckScene.Build(Items, State.Selected, Ctx.Live, Ctx.IsLit, Ctx.ScreenImageUrl)
+            : DeckScene.Build(Items, State.Selected, null, IsLit, Preview.ScreenImageUrl);
         var json = JsonSerializer.Serialize(scene, WebJsonContext.Default.DeckScene);
         if (json == _sent) return;
         _sent = json;
@@ -107,7 +121,7 @@
 
     private Task Pick(ControlRef control)
     {
-        Ctx.State.Select(control);
+        State.Select(control);
         return OnPick.InvokeAsync();
     }
 

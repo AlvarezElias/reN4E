@@ -1,0 +1,56 @@
+@inject AppState App
+@inject NavigationManager Nav
+
+<Modal Title="@($"Guardar «{Profile.Name}» como plantilla")" OnClose="OnClose">
+    <ChildContent>
+        <TextField Label="Nombre de la plantilla" Value="@_name" ValueChanged="v => _name = v" />
+        <p class="help">Se copian las páginas y las imágenes que usa. No se copian las aprobaciones, el historial ni las apps que activan el perfil.</p>
+        <CheckField Label="Incluir los valores de las variables" Value="_includeValues" ValueChanged="v => _includeValues = v"
+                    Help="También los del entorno de los comandos. Pueden ser claves o contraseñas: si no lo marcás, se guardan solo los nombres." />
+        @if (_error is not null)
+        {
+            <p class="banner error" role="alert">@_error</p>
+        }
+    </ChildContent>
+    <Footer>
+        <button type="button" class="btn" @onclick="OnClose">Cancelar</button>
+        <button type="button" class="btn primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_name))" @onclick="Save">Guardar plantilla</button>
+    </Footer>
+</Modal>
+
+@code {
+    private string _name = "";
+    private bool _includeValues, _busy;
+    private string? _error;
+
+    [Parameter, EditorRequired] public ProfileSummary Profile { get; set; } = null!;
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    protected override void OnInitialized() => _name = Profile.Name;
+
+    private async Task Save()
+    {
+        _busy = true;
+        _error = null;
+        var existing = await App.Api.GetTemplatesAsync();
+        if (existing.IsOk)
+        {
+            var taken = existing.Value!.Templates.Where(t => t.Source == TemplateItem.Own).Select(t => t.Id);
+            var id = IdGenerator.Unique(IdGenerator.Slug(_name, "plantilla"), taken);
+            var saved = await App.Api.SaveTemplateAsync(new(Profile.Id, id, _name.Trim(), _includeValues));
+            if (saved.IsOk)
+            {
+                Nav.NavigateTo($"/plantillas?ver={id}");
+                return;
+            }
+
+            _error = saved.Message;
+        }
+        else
+        {
+            _error = existing.Message;
+        }
+
+        _busy = false;
+    }
+}

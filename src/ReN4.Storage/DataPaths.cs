@@ -43,6 +43,9 @@ public sealed class DataPaths
     /// <summary><c>users/&lt;id&gt;/iconpacks</c>: one folder per installed icon pack.</summary>
     public string IconPacksDirectory(string userId) => Path.Combine(UserDirectory(userId), "iconpacks");
 
+    /// <summary><c>users/&lt;id&gt;/templates</c>: one folder per template the user saved.</summary>
+    public string TemplatesDirectory(string userId) => Path.Combine(UserDirectory(userId), "templates");
+
     public string SettingsFile(string userId) => Path.Combine(UserDirectory(userId), "settings.json");
 
     /// <summary>Creates the root, <c>users</c>, <c>backups</c> and <c>logs</c> folders (mode 0700).</summary>
@@ -69,6 +72,13 @@ public sealed class DataPaths
         var path = IconPacksDirectory(userId);
         EnsureDirectory(path);
         return path;
+    }
+
+    /// <summary>Creates <c>users/&lt;id&gt;/templates</c> (mode 0700).</summary>
+    public void EnsureTemplatesDirectory(string userId)
+    {
+        EnsureUserDirectories(userId);
+        EnsureDirectory(TemplatesDirectory(userId));
     }
 
     /// <summary>Creates a folder owned by the user only (mode 0700), regardless of the umask.</summary>

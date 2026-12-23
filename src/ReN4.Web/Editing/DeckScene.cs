@@ -35,23 +35,24 @@ public sealed record DeckScene
     public IReadOnlyDictionary<string, ControlMotion> Motion { get; init; } = new Dictionary<string, ControlMotion>();
     public DeviceLink Link { get; init; }
 
+    /// <param name="live">Null for a preview, which is drawn as a connected device nobody is touching.</param>
     public static DeckScene Build(
-        IReadOnlyList<DeckItem> items, ControlRef? selected, LiveState live, Func<ControlRef, bool> isLit, Func<KeyPreview, string?> imageUrl)
+        IReadOnlyList<DeckItem> items, ControlRef? selected, LiveState? live, Func<ControlRef, bool> isLit, Func<KeyPreview, string?> imageUrl)
     {
         var controls = items.Select(item => item.Control).ToList();
         return new DeckScene
         {
-            Screens = [.. items.Where(item => item.Screen is not null).Select(item => ToScreen(item, item.Screen!, imageUrl))],
+            Screens = [.. items.Where(item => item.Screen is not null).Select(item => ToScreen(item, item.Screen!, imageUrl, editable: live is not null))],
             Selected = selected?.Path,
             Lit = [.. controls.Where(isLit).Select(control => control.Path)],
-            Held = [.. controls.Where(live.IsHeld).Select(control => control.Path)],
-            Motion = controls.Where(control => live.MotionOf(control) != default)
+            Held = [.. controls.Where(control => live?.IsHeld(control) == true).Select(control => control.Path)],
+            Motion = live is null ? [] : controls.Where(control => live.MotionOf(control) != default)
                 .ToDictionary(control => control.Path, live.MotionOf),
-            Link = live.Link,
+            Link = live?.Link ?? DeviceLink.Connected,
         };
     }
 
-    private static SceneScreen ToScreen(DeckItem item, KeyPreview screen, Func<KeyPreview, string?> imageUrl) => new()
+    private static SceneScreen ToScreen(DeckItem item, KeyPreview screen, Func<KeyPreview, string?> imageUrl, bool editable) => new()
     {
         Id = item.Control.Path,
         Width = screen.Width,
@@ -65,6 +66,6 @@ public sealed record DeckScene
         Title = screen.Title,
         TitleSize = screen.TitleSize,
         TitleColor = screen.TitleColor,
-        Empty = item.IsEmpty && item.Control.Kind == ControlKind.Key,
+        Empty = editable && item.IsEmpty && item.Control.Kind == ControlKind.Key,
     };
 }

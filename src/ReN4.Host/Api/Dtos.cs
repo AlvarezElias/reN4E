@@ -51,6 +51,22 @@ public sealed record TestActionRequest(string? Pointer);
 
 public sealed record DuplicateRequest(string? Id, string? Name);
 
+/// <param name="IncludeValues">Keep the values of variables and command environments, which are emptied by default.</param>
+public sealed record TemplateSaveRequest(string? ProfileId, string? Id, string? Name, bool? IncludeValues = null);
+
+/// <param name="Path">JSON Pointer to the first action that opens it.</param>
+/// <param name="App">Bundle id or path, as the action has it.</param>
+/// <param name="Installed">Null when the user has not agreed to let reN4 read the installed apps.</param>
+public sealed record TemplateApp(string Path, string App, bool? Installed);
+
+/// <param name="Source"><c>builtin</c> or <c>user</c>.</param>
+/// <param name="Error">Why the template cannot be read; then <paramref name="Profile"/> is null.</param>
+public sealed record TemplateItem(
+    string Source, string Id, string Name, string? Description, JsonElement? Profile,
+    IReadOnlyList<ApprovalItem> Sensitive, IReadOnlyList<TemplateApp> Apps, string? Error = null);
+
+public sealed record TemplateListResponse(bool AppsChecked, IReadOnlyList<TemplateItem> Templates);
+
 /// <param name="Profiles">Source ids (from the analysis) to import; without it only the N4 family is imported.</param>
 /// <param name="Replace">Replace existing profiles with the same id (after saving a backup) instead of renaming the new ones.</param>
 public sealed record StreamDockImportRequest(string? Path, bool? Reflow, IReadOnlyList<string>? Profiles = null, bool? Replace = null);
@@ -129,6 +145,8 @@ public sealed record RunInfo(int Port, int Pid, string Secret, DateTimeOffset St
 [JsonSerializable(typeof(BrightnessRequest))]
 [JsonSerializable(typeof(TestActionRequest))]
 [JsonSerializable(typeof(DuplicateRequest))]
+[JsonSerializable(typeof(TemplateSaveRequest))]
+[JsonSerializable(typeof(TemplateListResponse))]
 [JsonSerializable(typeof(JsonImportRequest))]
 [JsonSerializable(typeof(JsonImportResponse))]
 [JsonSerializable(typeof(StreamDockImportRequest))]

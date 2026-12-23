@@ -173,6 +173,42 @@ pre.raw { background: var(--surface-2); padding: .75rem; border-radius: var(--ra
 .profile-card p { margin: 0 0 .3rem; }
 .profile-actions { display: flex; gap: .4rem; flex-wrap: wrap; }
 
+/* Template library */
+.templates { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.template-list { display: grid; gap: .5rem; }
+.template-list h2 { margin: .5rem 0 0; font-size: .9rem; color: var(--muted); }
+.template-list h2:first-child { margin-top: 0; }
+.template-card {
+  display: grid; gap: .1rem; text-align: left; font: inherit; color: var(--text); cursor: pointer; overflow-wrap: anywhere;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: .6rem .8rem;
+}
+.template-card:hover { background: var(--surface-2); }
+.template-card[aria-pressed=true] { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
+.template-view > .page-head h2, .template-view > .page-head p { margin: 0; }
+.template-body { display: grid; grid-template-columns: minmax(0, 1fr) 18rem; gap: 1.25rem; align-items: start; }
+.template-pages { margin-bottom: .75rem; }
+.template-body .deck3d { max-height: 56vh; }
+.template-pages [aria-pressed=true] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+/* Tall enough for a knob, so choosing controls does not move the deck. */
+.template-control {
+  margin-bottom: .75rem; min-height: 7.2rem; padding: .6rem .8rem; border-radius: 10px; background: var(--surface-2);
+}
+.template-control dl { margin: .3rem 0 0; display: grid; gap: .2rem; }
+.template-control dl > div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: .5rem; }
+.template-control dt { color: var(--muted); }
+.template-control dd { margin: 0; overflow-wrap: anywhere; }
+.template-use h3 { margin: 1.25rem 0 .3rem; }
+.template-use form h3 { margin-top: 0; }
+.template-use form p { margin-top: 0; }
+.template-notes { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.template-notes li { display: grid; justify-items: start; gap: .1rem; overflow-wrap: anywhere; font-size: .9rem; }
+.template-notes .link { text-align: left; }
+@media (max-width: 1100px) { .template-body { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .templates { grid-template-columns: minmax(0, 1fr); }
+  .template-control dl > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+
 /* Forms */
 .field { display: flex; flex-direction: column; gap: .2rem; margin-bottom: .75rem; min-width: 0; }
 .field > label { font-weight: 600; font-size: .9rem; }
@@ -191,6 +227,9 @@ pre.raw { background: var(--surface-2); padding: .75rem; border-radius: var(--ra
 .issue.warning { color: var(--warn); }
 .check { display: flex; flex-direction: row; align-items: center; gap: .5rem; }
 .check > label { font-weight: 500; }
+.check:has(> .help) { flex-wrap: wrap; }
+.check:has(> .help) > label { flex: 1; }
+.check > .help { flex-basis: 100%; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 .color-row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
 .list-editor { list-style: none; margin: 0 0 .4rem; padding: 0; display: grid; gap: .4rem; }

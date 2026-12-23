@@ -7,21 +7,21 @@ internal static class AppEndpoints
 {
     private const string Preference = "apps.installed";
 
+    /// <summary>The installed apps, or null without looking at them when the user has not agreed to it.</summary>
+    internal static IReadOnlyList<InstalledApp>? ReadInstalled(HostServices services, CancellationToken ct)
+    {
+        if (services.Database.Preferences.GetBoolean(services.Workspace.Current.UserId, Preference) != true) return null;
+        var scan = services.Options.AppScanner ?? InstalledApplications.List;
+        return scan(ct).Select(a => new InstalledApp(a.Name, a.BundleId)).ToList();
+    }
+
     public static void Map(IEndpointRouteBuilder app, HostServices services)
     {
         app.MapGet("/api/apps", async context =>
         {
-            var user = services.Workspace.Current.UserId;
-            var enabled = services.Database.Preferences.GetBoolean(user, Preference) == true;
-            IReadOnlyList<InstalledApp> apps = [];
-            if (enabled)
-            {
-                var scan = services.Options.AppScanner ?? InstalledApplications.List;
-                apps = scan(context.RequestAborted).Select(a => new InstalledApp(a.Name, a.BundleId)).ToList();
-            }
-
+            var apps = ReadInstalled(services, context.RequestAborted);
             context.Response.Headers.CacheControl = "no-store";
-            await ApiHelpers.WriteJsonAsync(context, 200, new AppListResponse(enabled, apps), HostJsonContext.Default.AppListResponse);
+            await ApiHelpers.WriteJsonAsync(context, 200, new AppListResponse(apps is not null, apps ?? []), HostJsonContext.Default.AppListResponse);
         });
 
         app.MapPut("/api/apps/settings", async context =>

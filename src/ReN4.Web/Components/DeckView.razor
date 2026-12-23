@@ -11,7 +11,7 @@
         {
             var control = item.Control;
             var selected = State.Selected == control;
-            <button disabled="@(Preview is not null)" type="button"
+            <button disabled="@Locked" type="button"
                     class="tile key @(selected ? "selected" : "") @(IsLit(control) ? "lit" : "") @(dragOver == control.Id ? "drop" : "")"
                     aria-pressed="@(selected ? "true" : "false")"
                     aria-label="@item.Label"
@@ -40,7 +40,7 @@
         {
             var control = item.Control;
             var selected = State.Selected == control;
-            <button disabled="@(Preview is not null)" type="button" class="tile zone @(selected ? "selected" : "") @(IsLit(control) ? "lit" : "")"
+            <button disabled="@Locked" type="button" class="tile zone @(selected ? "selected" : "") @(IsLit(control) ? "lit" : "")"
                     aria-pressed="@(selected ? "true" : "false")"
                     aria-label="@item.Label"
                     @onclick="() => Pick(control)" @key="control.Id">
@@ -61,7 +61,7 @@
             var control = item.Control;
             var selected = State.Selected == control;
             var steps = IsLit(control) ? Ctx.Live.RotationSteps(control) : null;
-            <button disabled="@(Preview is not null)" type="button" class="knob @(selected ? "selected" : "") @(IsLit(control) ? "lit" : "") @(item.IsEmpty ? "" : "configured")"
+            <button disabled="@Locked" type="button" class="knob @(selected ? "selected" : "") @(IsLit(control) ? "lit" : "") @(item.IsEmpty ? "" : "configured")"
                     aria-pressed="@(selected ? "true" : "false")"
                     aria-label="@item.Label"
                     @onclick="() => Pick(control)" @key="control.Id">
@@ -79,14 +79,15 @@
         }
     </div>
 
-    <SwipeButton Item="items[^1]" Selected="State.Selected == ControlRef.Strip" Lit="IsLit(ControlRef.Strip)"
-                 Disabled="Preview is not null" OnPick="() => Pick(ControlRef.Strip)" />
+    <SwipeButton Item="items[^1]" Label="@(Preview is null ? null : "Deslizar por la franja")" Selected="State.Selected == ControlRef.Strip" Lit="IsLit(ControlRef.Strip)"
+                 Disabled="Locked" OnPick="() => Pick(ControlRef.Strip)" />
 </div>
 
 @code {
-    [Parameter] public EditorState? Preview { get; set; }
-    [Parameter] public IReadOnlyList<ApprovedAction> Pending { get; set; } = [];
-    private EditorState State => Preview ?? Ctx.State;
+    /// <summary>Shows this profile instead of the one open in the editor. Its controls can be chosen only with <see cref="OnPick"/>.</summary>
+    [Parameter] public DeckPreview? Preview { get; set; }
+    private EditorState State => Preview?.State ?? Ctx.State;
+    private bool Locked => Preview is not null && !OnPick.HasDelegate;
     private bool IsLit(ControlRef control) => Preview is null && Ctx.IsLit(control);
 
     [Parameter] public EventCallback OnPick { get; set; }
@@ -104,16 +105,11 @@
 
     private bool IsPending(ControlRef control)
     {
-        if (Preview is null) return Ctx.IsPending(control);
-        var common = EffectiveControls.IsCommon(State.Profile, State.PageIndex, control);
-        var prefix = IssueIndex.ControlPointer(common ? ActionPointer.CommonIndex : State.PageIndex, control) + "/";
-        return Pending.Any(action => action.Path.StartsWith(prefix, StringComparison.Ordinal));
+        return Preview?.IsPending(control) ?? Ctx.IsPending(control);
     }
 
     private string? IconOf(DeckItem item) =>
-        Preview is null ? Ctx.ScreenImageUrl(item.Screen)
-        : DeckItems.SafeIcon(State.Profile, item.Screen) is { } file ? ApiClient.AssetUrl(State.Profile.Id, file)
-        : null;
+        Preview is null ? Ctx.ScreenImageUrl(item.Screen) : Preview.ScreenImageUrl(item.Screen);
 
     private void Drop(string target)
     {

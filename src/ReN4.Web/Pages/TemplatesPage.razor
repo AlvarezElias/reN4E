@@ -1,0 +1,290 @@
+@page "/plantillas"
+@using ReN4.Core.Json
+@implements IDisposable
+@inject AppState App
+@inject NavigationManager Nav
+
+<PageTitle>Plantillas · reN4</PageTitle>
+
+<div class="page-head">
+    <h1>Plantillas</h1>
+</div>
+
+@if (_error is not null)
+{
+    <p class="banner error" role="alert">@_error <button type="button" class="btn small" @onclick="() => LoadAsync()">Reintentar</button></p>
+}
+
+@if (_list is null)
+{
+    if (_error is null)
+    {
+        <p class="loading" role="status">Cargando plantillas…</p>
+    }
+}
+else
+{
+    <div class="templates">
+        <nav class="template-list" aria-label="Elegir una plantilla">
+            @foreach (var group in _list.Templates.GroupBy(t => t.Source == TemplateItem.Own))
+            {
+                <h2>@(group.Key ? "Tus plantillas" : "Incluidas en reN4")</h2>
+                @foreach (var item in group)
+                {
+                    <button type="button" class="template-card" aria-pressed="@(item == _item ? "true" : "false")" @onclick="() => Show(item)" @key="(item.Source, item.Id)">
+                        <strong>@item.Name</strong>
+                        <span class="muted">@Summary(item)</span>
+                    </button>
+                }
+            }
+            @if (_list.Templates.All(t => t.Source != TemplateItem.Own))
+            {
+                <p class="help">Para guardar una tuya, elegí <strong>Guardar como plantilla</strong> en la lista de <a href="/">perfiles</a>.</p>
+            }
+        </nav>
+
+        @if (_item is { } shown)
+        {
+            <section class="template-view" aria-label="@shown.Name">
+                <div class="page-head">
+                    <div>
+                        <h2>@shown.Name</h2>
+                        @if (shown.Description is not null)
+                        {
+                            <p class="muted">@shown.Description</p>
+                        }
+                    </div>
+                    @if (shown.Source == TemplateItem.Own)
+                    {
+                        <button type="button" class="btn small danger" @onclick="() => _confirmDelete = true">Eliminar plantilla</button>
+                    }
+                </div>
+
+                @if (_preview is not { } preview)
+                {
+                    <p class="banner error" role="alert">Esta plantilla no se puede leer. @shown.Error</p>
+                }
+                else
+                {
+                    <div class="template-body">
+                        <div class="deck-wrap">
+                            <div class="row template-pages" role="group" aria-label="Páginas de la plantilla">
+                                @for (var i = 0; i < preview.State.Profile.Pages.Count; i++)
+                                {
+                                    var index = i;
+                                    var page = preview.State.Profile.Pages[index];
+                                    <button type="button" class="btn small" aria-pressed="@(preview.State.PageIndex == index ? "true" : "false")"
+                                            @onclick="() => preview.State.SelectPage(index)">@(page.Name ?? page.Id)</button>
+                                }
+                            </div>
+                            <div class="template-control" role="status">
+                                @if (preview.State.Selected is { } control)
+                                {
+                                    var actions = preview.Describe(control);
+                                    <strong>@control.Label</strong>
+                                    @if (actions.Count == 0)
+                                    {
+                                        <span class="muted">Sin acción. La podés usar para lo que quieras.</span>
+                                    }
+                                    else
+                                    {
+                                        <dl>
+                                            @foreach (var action in actions)
+                                            {
+                                                <div><dt>@action.Label</dt><dd>@action.Value</dd></div>
+                                            }
+                                        </dl>
+                                    }
+                                }
+                                else
+                                {
+                                    <span class="muted">Elegí un control para ver qué hace. Acá no se ejecuta nada.</span>
+                                }
+                            </div>
+                            <DeckStage Preview="preview" OnPick="() => { }" @key="(shown.Source, shown.Id)" />
+                        </div>
+
+                        <aside class="template-use">
+                            <form @onsubmit="Use">
+                                <h3>Usar esta plantilla</h3>
+                                <p>Se crea una copia que podés cambiar. La plantilla queda igual.</p>
+                                <TextField Label="Nombre del perfil" Value="@_name" ValueChanged="v => _name = v" />
+                                @if (_useError is not null)
+                                {
+                                    <p class="banner error" role="alert">@_useError</p>
+                                }
+                                <button type="submit" class="btn primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_name))">Crear perfil y editar</button>
+                            </form>
+
+                            @if (preview.Pending.Count > 0)
+                            {
+                                <h3>Para aprobar después</h3>
+                                <p class="help">Estas acciones no se ejecutan hasta que las apruebes en el editor.</p>
+                                <ul class="template-notes">
+                                    @foreach (var action in shown.Sensitive.Where(a => !a.Approved))
+                                    {
+                                        <li>
+                                            <button type="button" class="link" @onclick="() => preview.State.Reveal(action.Path)">@preview.Locate(action.Path)</button>
+                                            <span>@action.Summary</span>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+
+                            @if (shown.Apps.Count > 0)
+                            {
+                                var missing = shown.Apps.Where(a => a.Installed == false).ToList();
+                                <h3>Apps que usa</h3>
+                                @if (!_list.AppsChecked)
+                                {
+                                    <p class="help">@(shown.Apps.Count == 1 ? "Usa 1 app." : $"Usa {shown.Apps.Count} apps.") Para saber si te falta alguna, reN4 tiene que leer la lista de apps instaladas. La lista se queda en tu Mac.</p>
+                                    <button type="button" class="btn small" disabled="@_busy" @onclick="CheckApps">Permitir y comprobar</button>
+                                }
+                                else if (missing.Count == 0)
+                                {
+                                    <p class="help">Están todas instaladas.</p>
+                                }
+                                else
+                                {
+                                    <p class="help">No encontramos estas en las carpetas de aplicaciones. Creá el perfil y elegí otra app en esas teclas.</p>
+                                    <ul class="template-notes">
+                                        @foreach (var app in missing)
+                                        {
+                                            <li>
+                                                <button type="button" class="link" @onclick="() => preview.State.Reveal(app.Path)">@preview.Locate(app.Path)</button>
+                                                <code>@app.App</code>
+                                            </li>
+                                        }
+                                    </ul>
+                                }
+                            }
+                        </aside>
+                    </div>
+                }
+            </section>
+        }
+    </div>
+}
+
+@if (_confirmDelete && _item is { } target)
+{
+    <ConfirmDialog Title="Eliminar la plantilla" ConfirmText="Eliminar" Danger="true" OnCancel="() => _confirmDelete = false" OnConfirm="Delete">
+        <p>Se eliminará <strong>«@target.Name»</strong> de tus plantillas. Los perfiles que creaste con ella no cambian.</p>
+        <p class="muted">La carpeta se mueve a <code>backups/plantillas-eliminadas</code>, dentro de la carpeta de datos de reN4.</p>
+    </ConfirmDialog>
+}
+
+@code {
+    private TemplateList? _list;
+    private TemplateItem? _item;
+    private DeckPreview? _preview;
+    private string _name = "";
+    private string? _error, _useError;
+    private bool _busy, _confirmDelete;
+
+    /// <summary>The user's template to show first, right after saving it.</summary>
+    [SupplyParameterFromQuery(Name = "ver")] public string? Wanted { get; set; }
+
+    protected override Task OnInitializedAsync() => LoadAsync(TemplateItem.Own, Wanted);
+
+    private async Task LoadAsync(string? source = null, string? id = null)
+    {
+        _error = null;
+        var result = await App.Api.GetTemplatesAsync();
+        if (!result.IsOk)
+        {
+            _error = result.Message;
+            return;
+        }
+
+        _list = result.Value!;
+        Show(_list.Templates.FirstOrDefault(t => t.Source == source && t.Id == id) ?? _list.Templates.FirstOrDefault());
+    }
+
+    private void Show(TemplateItem? item)
+    {
+        if (_preview is not null) _preview.State.Changed -= StateHasChanged;
+        _item = item;
+        _preview = null;
+        _useError = null;
+        _name = item?.Name ?? "";
+        if (item?.Profile is not { } json || ProfileJson.Deserialize(json.GetRawText()) is not { } profile) return;
+
+        _preview = new(new EditorState(profile, null), file => ApiClient.TemplateAssetUrl(item.Source, item.Id, file),
+            [.. item.Sensitive.Where(a => !a.Approved).Select(a => a.Path)]);
+        _preview.State.Changed += StateHasChanged;
+    }
+
+    private static string Summary(TemplateItem item)
+    {
+        if (item.Error is not null) return "No se puede leer";
+        var pages = item.Profile is { } json && json.TryGetProperty("pages", out var list) ? list.GetArrayLength() : 0;
+        return pages == 1 ? "1 página" : $"{pages} páginas";
+    }
+
+    private async Task Use()
+    {
+        if (_busy || _item is not { } item || string.IsNullOrWhiteSpace(_name)) return;
+        _busy = true;
+        _useError = null;
+        await App.RefreshProfilesAsync();
+        var id = IdGenerator.Unique(IdGenerator.Slug(_name, "perfil"), App.ProfileIds);
+        var result = await App.Api.UseTemplateAsync(item.Source, item.Id, id, _name.Trim());
+        _busy = false;
+        if (!result.IsOk)
+        {
+            _useError = result.Message;
+            return;
+        }
+
+        await App.RefreshProfilesAsync();
+        Nav.NavigateTo($"/perfil/{id}");
+    }
+
+    private async Task CheckApps()
+    {
+        if (_item is not { } item) return;
+        _busy = true;
+        var result = await App.Api.SetAppListAsync(true);
+        if (result.IsOk)
+        {
+            var list = await App.Api.GetTemplatesAsync();
+            // Only the app check changes: the typed name, the page and the chosen control stay.
+            if (list.IsOk && list.Value!.Templates.FirstOrDefault(t => t.Source == item.Source && t.Id == item.Id) is { } same && _item == item)
+            {
+                _list = list.Value;
+                _item = same;
+            }
+            else
+            {
+                await LoadAsync(item.Source, item.Id);
+            }
+        }
+        else
+        {
+            _error = result.Message;
+        }
+
+        _busy = false;
+    }
+
+    private async Task Delete()
+    {
+        _confirmDelete = false;
+        var result = await App.Api.DeleteTemplateAsync(_item!.Id);
+        if (result.IsOk)
+        {
+            App.Live.Notify(NoticeKind.Info, $"Plantilla movida a la carpeta de copias: {result.Value!.Backup}");
+            await LoadAsync();
+        }
+        else
+        {
+            _error = result.Message;
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_preview is not null) _preview.State.Changed -= StateHasChanged;
+    }
+}

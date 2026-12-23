@@ -11,12 +11,13 @@
                     @onclick="() => _state.SelectPage(index)">@(page.Name ?? page.Id)</button>
         }
     </div>
-    <DeckView Preview="_state" Pending="Item.Pending" />
+    <DeckView Preview="_preview" />
 }
 
 @code {
     [Parameter, EditorRequired] public JsonPreview Item { get; set; } = null!;
     private EditorState? _state;
+    private DeckPreview? _preview;
 
     protected override void OnInitialized()
     {
@@ -24,6 +25,7 @@
         {
             _state = new(profile, null);
             _state.SetServerIssues(Item.Issues);
+            _preview = new(_state, file => ApiClient.AssetUrl(profile.Id, file), [.. Item.Pending.Select(action => action.Path)]);
         }
     }
 }

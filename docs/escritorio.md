@@ -1,6 +1,6 @@
 # Plantilla Escritorio
 
-En **Perfiles → Importar → Archivo .ren4**, elige [escritorio.ren4](../examples/escritorio.ren4). Se crea una copia editable. Revisa en **Aprobaciones** el enlace de Claude Code y el control del micrófono antes de usarlos. Activa el perfil en la botonera.
+En **Plantillas**, elige **Escritorio** y pulsa **Crear perfil y editar**. Se crea una copia editable. También puedes importar [escritorio.ren4](../examples/escritorio.ren4). Revisa en **Aprobaciones** el enlace de Claude Code y el control del micrófono antes de usarlos. Activa el perfil en la botonera.
 
 ![Vista del editor con las nueve teclas y las perillas](../examples/escritorio.png)
 
