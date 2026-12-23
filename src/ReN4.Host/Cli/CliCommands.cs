@@ -101,12 +101,17 @@ internal static partial class CliCommands
             Say(context, "No se pudo abrir el navegador. Ejecuta \"ren4 open\".");
         }
 
+        context.Menu?.Attach(host, context.Browser);
         try
         {
             await host.WaitForShutdownAsync(context.Shutdown).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
+        }
+        finally
+        {
+            context.Menu?.Detach();
         }
 
         Say(context, "ren4 se detuvo.");
@@ -969,6 +974,6 @@ internal static partial class CliCommands
     private static string FormatIssue(ValidationIssue issue) =>
         $"{(issue.Severity == IssueSeverity.Error ? "error" : "aviso")} {(issue.Path.Length == 0 ? "(perfil)" : issue.Path)}: {issue.Message}";
 
-    private static string LoginUrl(int port, string code) =>
+    internal static string LoginUrl(int port, string code) =>
         $"http://127.0.0.1:{port}/auth?code={Uri.EscapeDataString(code)}";
 }

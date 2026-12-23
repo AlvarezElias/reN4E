@@ -111,6 +111,7 @@ public sealed class SystemDoctorEnvironment : IDoctorEnvironment
 /// <summary>Everything the commands touch from outside, so tests can substitute it.</summary>
 public sealed class CliContext
 {
+    internal Service.MenuBar? Menu { get; init; }
     public required TextWriter Out { get; init; }
     public required TextWriter Error { get; init; }
     public Func<string, string?> GetEnvironmentVariable { get; init; } = Environment.GetEnvironmentVariable;

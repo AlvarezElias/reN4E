@@ -35,6 +35,10 @@ cp "$root/tools/macos/ren4.icns" "$app/Contents/Resources/ren4.icns"
 cp "$artifacts/publish/ren4" "$artifacts/publish/"*.dylib "$app/Contents/MacOS/"
 cp -R "$artifacts/publish/wwwroot" "$app/Contents/Resources/wwwroot"
 
+xcrun clang -arch arm64 -mmacosx-version-min=14.0 -fobjc-arc -Wall -Werror -dynamiclib \
+  -framework AppKit "$root/tools/macos/MenuBar.m" -o "$app/Contents/MacOS/libren4menu.dylib" \
+  -install_name @loader_path/libren4menu.dylib
+
 identity="${REN4_SIGN_IDENTITY:-$(git -C "$root" config --get ren4.signingIdentity || true)}"
 if [ -z "$identity" ]; then
   identity="-"

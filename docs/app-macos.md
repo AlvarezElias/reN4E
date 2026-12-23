@@ -4,7 +4,7 @@
 
 ## Instalar o actualizar
 
-Desde la carpeta del repositorio:
+Para compilar la app necesitas el SDK de .NET 11 y las herramientas de línea de comandos de Xcode (`xcrun clang`). Ejecuta este comando desde la carpeta del repositorio.
 
 ```bash
 tools/macos/build-app.sh --install
@@ -21,6 +21,13 @@ macOS se los pide a la app, no a la terminal, así que hay que darlos otra vez:
 1. **Ajustes del Sistema → Privacidad y seguridad → Device Control and Data Access**: agrega `~/Applications/ren4.app` y actívala.
 2. Reinicia reN4: `service stop` y `service start` (abajo).
 3. **Automatización** (Terminal, System Events, Música, Spotify): macOS pregunta la primera vez que una tecla lo necesita.
+
+## Usar la barra de menús
+
+Haz clic en el icono de cuadrícula de reN4. La primera línea muestra el nombre del perfil activo en ese momento o «Sin perfil activo».
+
+- **Abrir editor** abre el navegador con un enlace de acceso de un solo uso. Puedes cerrar la pestaña y seguir usando el N4E.
+- **Salir de reN4** detiene el servicio y libera el N4E. El inicio automático se conserva. Para volver a usarlo antes de la próxima sesión, abre reN4 desde Spotlight o Finder.
 
 ## Manejar el servicio
 
