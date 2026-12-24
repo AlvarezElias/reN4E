@@ -199,7 +199,16 @@ public sealed partial class DeckEngine
             }
         }
 
-        await SelectAsync(profileId, index).ConfigureAwait(false);
+        // Another page of the profile already in use is only a page change: a profile an app brought up still leaves with it.
+        if (pageId is not null && Volatile.Read(ref _view)?.ProfileId == profileId)
+        {
+            await SetPageAsync(index).ConfigureAwait(false);
+        }
+        else
+        {
+            await SelectAsync(profileId, index).ConfigureAwait(false);
+        }
+
         return RuntimeCommandResult.Success;
     }
 

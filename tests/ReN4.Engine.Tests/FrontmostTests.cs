@@ -141,6 +141,25 @@ public class FrontmostTests
     }
 
     [Fact]
+    public async Task Changing_the_page_of_an_automatic_profile_does_not_make_it_manual()
+    {
+        await using var h = new EngineHarness(withFrontmost: true);
+        h.WriteProfile("a-main", Colored("a-main", "#FF0000"));
+        h.WriteProfile("z-editor", J.Profile("z-editor", J.Page("uno") + ", " + J.Page("dos"), $", \"activateWhen\": {{ \"apps\": [\"{Editor}\"] }}"));
+        await h.StartAsync();
+        await h.Engine.ActivateProfileAsync("a-main");
+        h.Frontmost!.Switch(Editor);
+        await h.IdleAsync();
+
+        await h.Engine.ActivateProfileAsync("z-editor", "dos");
+        Assert.Equal("dos", h.Engine.GetStatus().ActivePageId);
+        h.Frontmost.Switch("com.test.other");
+        await h.IdleAsync();
+
+        Assert.Equal("a-main", h.Engine.GetStatus().ActiveProfileId);
+    }
+
+    [Fact]
     public async Task Moving_between_two_apps_of_the_same_profile_does_not_redraw()
     {
         await using var h = new EngineHarness(withFrontmost: true);
