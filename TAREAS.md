@@ -10,16 +10,17 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 
 **Léelo antes de empezar.** Manda sobre el orden que mencionen secciones más antiguas.
 
-- **Ramas:** `main` recibió `develop` el 2026-12-21 ([PR 1](https://github.com/AlvarezElias/reN4E/pull/1)) y el 2026-12-23 ([PR 2](https://github.com/AlvarezElias/reN4E/pull/2)). El trabajo sigue en `develop`.
+- **Ramas:** `main` recibió `develop` el 2026-12-21 ([PR 1](https://github.com/AlvarezElias/reN4E/pull/1)) y el 2026-12-23 ([PR 2](https://github.com/AlvarezElias/reN4E/pull/2)). El 2026-12-24 sumó el [PR 3](https://github.com/AlvarezElias/reN4E/pull/3), el [PR 4](https://github.com/AlvarezElias/reN4E/pull/4) (actualización automática) y el [PR 5](https://github.com/AlvarezElias/reN4E/pull/5) (rediseño). **Lo que llega a `main` se instala solo en el Mac del usuario** ([detalle](docs/app-macos.md)). El trabajo sigue en `develop`.
 - **Funciona y está probado en el equipo:** teclas, perillas, franja, páginas, controles comunes, orden de las dos filas, volumen con indicador de macOS, brillo del N4E y de la pantalla del Mac, traer al frente una app o recorrer sus ventanas, y GIF (unos 3 s en el equipo y 4 s en la app, estimados por el usuario).
 - **App instalada:** T09a a T09c fusionadas en `develop` e instaladas el 2026-12-23. Falta que el usuario confirme el arranque al iniciar sesión.
 - **Vista 3D del editor (T33):** fusionada. El usuario la probó el 2026-12-23, en una prueba general.
 - **Plantillas (T30):** fusionada. El usuario la probó el 2026-12-23, en una prueba general.
-- **Después:** etapas 5 a 7 de la [revisión del editor](docs/revision-n4e/plan.md) y T25b a T25d.
+- **Después:** etapas 4 a 7 del [rediseño](docs/rediseno.md), lo que este no absorbe de la [revisión del editor](docs/revision-n4e/plan.md) (parte de su etapa 5) y T25b a T25d.
 - **Sin confirmar en el equipo:** estados al tocar y según el sistema (T27a y T27b), silencio del micrófono de la plantilla Escritorio (T31) e iconos animados de Iconify (T28b).
 - **Última prueba del proyecto, por decisión del usuario:** suspender y despertar el Mac.
 - **Sin prioridad:** las importaciones de StreamDock. El usuario ya migró; no se persiguen las acciones que quedaron sin convertir.
-- **Por planear:** [rediseño del sitio](#t34--rediseño-del-sitio) con los agentes de diseño. Ahí se juntan las observaciones del usuario.
+- **Rediseño del editor (T34):** etapas 1 a 3 integradas en `main`. Falta probar la etapa 1 con el N4E. La búsqueda de imágenes unificada, que pidió el usuario, está en las etapas 4 y 5 y **no está hecha**.
+- **En curso:** [paleta de colores](#t35--paleta-de-colores-del-editor) (T35).
 
 ## Resumen
 
@@ -59,7 +60,8 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T31 | [Escritorio, ventanas y micrófono](docs/escritorio.md) | Codex | T14, T17, T27b | integrada, falta confirmar el micrófono |
 | T32a | [Proteger el borrador durante el guardado](docs/revision-n4e/plan.md) | ren4-dev · high | T08, T13 | integrada |
 | T33 | [Vista 3D del N4E](docs/editor.md#vista-3d) y estado de sus puertos | Coordinador | T08 | integrada, probada en general |
-| T34 | [Rediseño del sitio](#t34--rediseño-del-sitio) | ren4-ux y ren4-motion (planean) | — | pendiente |
+| T34 | [Rediseño del editor](docs/rediseno.md) | ren4-ux y ren4-motion (planean) | — | en curso: etapas 1 a 3 integradas |
+| T35 | [Paleta de colores del editor](#t35--paleta-de-colores-del-editor) | ren4-ux (Opus · medium) | T34 | en curso: propuestas |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -176,6 +178,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 | 2026-12-23 | T30 fusionada en `develop` (`06499b2`): 2.203 tests, 12 manuales omitidos. Galería con vista 3D o plana, copia editable, plantillas propias y avisos de apps y aprobaciones. Al copiar se rechazan los enlaces que salen de la carpeta de la plantilla. Pendiente para T10: usar una plantilla con el N4E conectado. Más plantillas incluidas: T19. |
 | 2026-12-23 | **Prueba del usuario:** la app instalada, la vista 3D y las plantillas funcionan «bastante bien», sin detalle por control. `develop` pasa a `main` con el [PR 2](https://github.com/AlvarezElias/reN4E/pull/2) (`d0b7388`). Siguen sin confirmar el arranque al iniciar sesión y el silencio del micrófono (T31). |
 | 2026-12-24 | T34 anotada. Fusionada `feature/dreamy-edison-23dbd8`: repetía el arreglo de `0c569a3` y solo sumó una comprobación. Pasaron 2.203 tests y se omitieron 12 manuales. |
+| 2026-12-24 | Etapas 1 a 3 de T34 fusionadas en `main` con la actualización automática (PR 3 a 5) e instaladas, según su sesión; los permisos se conservaron. Abierta T35 (paleta) en una sesión aparte. |
 
 ---
 
@@ -1022,12 +1025,16 @@ Salen de la prueba con el equipo. La idea es ir sumándolas de a una; cada una s
 
 ### T34 · Rediseño del sitio
 
-Antes de programar, planearlo con los agentes de diseño (`ren4-ux` y `ren4-motion`). Aquí se anotan las observaciones del usuario para esa revisión; no se corrigen sueltas.
+Plan aprobado el 2026-12-24, con sus etapas y criterios: [docs/rediseno.md](docs/rediseno.md). Estas fueron las observaciones de partida.
 
 **Elegir la imagen de una tecla (2026-12-24)**
 
 - **No se entiende qué pestaña está elegida** en «Buscar GIF» («Perfil y packs» y «GIPHY»). Causa: `GifPicker.razor` marca la elegida con `disabled`, así que se ve atenuada, como si no estuviera disponible (`.btn:disabled` en `app.css`). El diálogo de importar ya usa pestañas con `role="tab"` y la clase `active`.
 - **El usuario termina buscando los GIF de GIPHY en otro buscador.** Hipótesis del coordinador: «Buscar iconos en internet» (Iconify) queda a la vista en el panel, y GIPHY está escondido detrás de «Buscar GIF» y de su segunda pestaña. Hoy hay cuatro entradas («Subir imagen», «Mis packs», «Buscar GIF» y el buscador de Iconify).
 - **Pedido:** unificar la búsqueda de imágenes. Continúa lo que dejó pendiente T20d.
+
+### T35 · Paleta de colores del editor
+
+Pedido del usuario (2026-12-24): los colores son genéricos, sin contrastes notorios, todo parece lo mismo y no resalta lo que tiene que resaltar. El modo oscuro es la prioridad. No sabe qué paleta quiere: primero se le muestran propuestas para comparar y después se aplica la que elija. El plan queda en `docs/paleta.md`.
 
 Orden propuesto: T23 y T24 (paridad con StreamDock, pedido del 2026-12-14) → cerrar T10 (hecho el 2026-12-16) → T13 y T14 (arreglos chicos que se notan en el uso diario) → T15 y T16 → T17 → T20 → T18 → T19 → T22. T18 → T27 → T28 (estados y GIF, pedido del 2026-12-16), T29 para analizar. T25: el usuario decide dónde entra; el diseño de T25 puede hacerse en paralelo. T21 cuando haya tiempo para investigar. T09 (empaquetado) puede ir antes o después: lo decide el usuario.
