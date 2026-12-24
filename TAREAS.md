@@ -6,7 +6,7 @@ Objetivo de esta etapa: **una app funcional con lo básico de la app oficial**. 
 
 Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloqueada`. «Probada» significa que el usuario la confirmó en el N4E real.
 
-## Estado actual · 2026-12-23
+## Estado actual · 2026-12-24
 
 **Léelo antes de empezar.** Manda sobre el orden que mencionen secciones más antiguas.
 
@@ -19,6 +19,8 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 - **Sin confirmar en el equipo:** estados al tocar y según el sistema (T27a y T27b), silencio del micrófono de la plantilla Escritorio (T31) e iconos animados de Iconify (T28b).
 - **Última prueba del proyecto, por decisión del usuario:** suspender y despertar el Mac.
 - **Sin prioridad:** las importaciones de StreamDock. El usuario ya migró; no se persiguen las acciones que quedaron sin convertir.
+- **Por planear:** [rediseño del sitio](#t34--rediseño-del-sitio) con los agentes de diseño. Ahí se juntan las observaciones del usuario.
+- **Sin fusionar:** la rama `feature/dreamy-edison-23dbd8` (`183e7b6`, `dde6590`) corrige tests intermitentes del motor.
 
 ## Resumen
 
@@ -58,6 +60,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T31 | [Escritorio, ventanas y micrófono](docs/escritorio.md) | Codex | T14, T17, T27b | integrada, falta confirmar el micrófono |
 | T32a | [Proteger el borrador durante el guardado](docs/revision-n4e/plan.md) | ren4-dev · high | T08, T13 | integrada |
 | T33 | [Vista 3D del N4E](docs/editor.md#vista-3d) y estado de sus puertos | Coordinador | T08 | integrada, probada en general |
+| T34 | [Rediseño del sitio](#t34--rediseño-del-sitio) | ren4-ux y ren4-motion (planean) | — | pendiente |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -1016,5 +1019,15 @@ Salen de la prueba con el equipo. La idea es ir sumándolas de a una; cada una s
   - Encaja con T25: "ponele un GIF de fuego a la tecla de deploy".
 - **T30 · Biblioteca de plantillas (integrada el 2026-12-23).** Incorporar al editor una galería local con vista previa de las páginas, las teclas y las perillas. Empezar con [Escritorio](examples/escritorio.ren4). Ofrecer una copia editable con nombre propio, detectar apps que necesiten ajustes y mostrar las acciones pendientes de aprobación. Permitir guardar y reutilizar una plantilla propia sin incluir aprobaciones, claves ni historial.
 - **T29 · Lo que suena ahora, en una tecla o en la franja (para analizar).** Un tipo de tecla o de zona que muestra el título, el artista, la carátula y el avance de lo que se reproduce, y un uso como estado de T27. Música y Spotify salen por AppleScript (público). Para cualquier otra app, como YouTube en el navegador, solo hay una vía no pública (ver [docs/macos-integracion.md](docs/macos-integracion.md) §3.10): queda desactivada hasta que el usuario lea un aviso y lo acepte, y si no acepta, no se instala ni se ejecuta nada. Abre la puerta a otras teclas de información, como hora, CPU o temperatura.
+
+### T34 · Rediseño del sitio
+
+Antes de programar, planearlo con los agentes de diseño (`ren4-ux` y `ren4-motion`). Aquí se anotan las observaciones del usuario para esa revisión; no se corrigen sueltas.
+
+**Elegir la imagen de una tecla (2026-12-24)**
+
+- **No se entiende qué pestaña está elegida** en «Buscar GIF» («Perfil y packs» y «GIPHY»). Causa: `GifPicker.razor` marca la elegida con `disabled`, así que se ve atenuada, como si no estuviera disponible (`.btn:disabled` en `app.css`). El diálogo de importar ya usa pestañas con `role="tab"` y la clase `active`.
+- **El usuario termina buscando los GIF de GIPHY en otro buscador.** Hipótesis del coordinador: «Buscar iconos en internet» (Iconify) queda a la vista en el panel, y GIPHY está escondido detrás de «Buscar GIF» y de su segunda pestaña. Hoy hay cuatro entradas («Subir imagen», «Mis packs», «Buscar GIF» y el buscador de Iconify).
+- **Pedido:** unificar la búsqueda de imágenes. Continúa lo que dejó pendiente T20d.
 
 Orden propuesto: T23 y T24 (paridad con StreamDock, pedido del 2026-12-14) → cerrar T10 (hecho el 2026-12-16) → T13 y T14 (arreglos chicos que se notan en el uso diario) → T15 y T16 → T17 → T20 → T18 → T19 → T22. T18 → T27 → T28 (estados y GIF, pedido del 2026-12-16), T29 para analizar. T25: el usuario decide dónde entra; el diseño de T25 puede hacerse en paralelo. T21 cuando haya tiempo para investigar. T09 (empaquetado) puede ir antes o después: lo decide el usuario.
