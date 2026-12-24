@@ -105,6 +105,7 @@ public class ConcurrencyTests
         await EngineHarness.EventuallyAsync(() => h.Calls.Lines.Contains("media:Next"), "la otra tecla debía ejecutarse");
 
         await h.AdvanceAsync(30_000);
+        Assert.Contains(h.Runs, r => r.Outcome == ActionOutcome.TimedOut);
     }
 
     [Fact]
