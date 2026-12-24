@@ -1,3 +1,5 @@
+using System.Reflection;
+
 namespace ReN4.Host.Cli;
 
 /// <summary>
@@ -85,7 +87,7 @@ public static class CliApp
 
         if (first == "--version")
         {
-            context.Out.WriteLine("ren4 " + Api.AuthEndpoints.Version);
+            context.Out.WriteLine(VersionText(typeof(CliApp).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion));
             return Ok;
         }
 
@@ -111,6 +113,11 @@ public static class CliApp
 
         return await command.Run(parsed, context).ConfigureAwait(false);
     }
+
+    /// <summary>The SDK appends the commit to the informational version: <c>1.0.0+&lt;sha&gt;</c>.</summary>
+    internal static string VersionText(string? informational) =>
+        "ren4 " + Api.AuthEndpoints.Version
+        + (informational?.Split('+', 2) is [_, { Length: >= 7 } commit] ? $" ({commit[..7]})" : "");
 
     private static Command? Find(string name) => Commands.FirstOrDefault(c => c.Name == name);
 
