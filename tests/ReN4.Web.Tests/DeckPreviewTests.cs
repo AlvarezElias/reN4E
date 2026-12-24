@@ -38,10 +38,10 @@ public class DeckPreviewTests
         var preview = Preview();
 
         Assert.Equal([new ActionDetail("Al presionar", "Abrir org.example.Mail")], preview.Describe(ControlRef.Key(1, 1)));
-        Assert.Equal(["Girar a la izquierda", "Al presionar"], preview.Describe(ControlRef.Knob(1)).Select(a => a.Label));
+        Assert.Equal(["Al girar a la izquierda", "Al presionar"], preview.Describe(ControlRef.Knob(1)).Select(a => a.Label));
         Assert.Equal("Volumen: bajar 5 %", preview.Describe(ControlRef.Knob(1))[0].Value);
         Assert.Equal("Al tocar", Assert.Single(preview.Describe(ControlRef.Zone(1))).Label);
-        Assert.Equal("Deslizar a la izquierda", Assert.Single(preview.Describe(ControlRef.Strip)).Label);
+        Assert.Equal("Al deslizar a la izquierda", Assert.Single(preview.Describe(ControlRef.Strip)).Label);
         Assert.Empty(preview.Describe(ControlRef.Key(2, 5)));
 
         preview.State.SelectPage(1);

@@ -32,6 +32,8 @@ public sealed class EditorState
     private DateTimeOffset _lastEditAt;
     private IReadOnlySet<string> _knownProfiles = new HashSet<string>();
     private IssueIndex _issues;
+    private IssueIndex? _shown;
+    private string? _unfinished;
     private IReadOnlyList<ValidationIssue> _serverIssues = [];
 
     public EditorState(Profile profile, string? revision, TimeProvider? clock = null)
@@ -67,8 +69,16 @@ public sealed class EditorState
 
     public KeySpec? Clipboard { get; private set; }
 
+    /// <summary>The part of the control being edited. Null shows its summary. See <see cref="ControlParts"/>.</summary>
+    public string? Part { get; private set; }
+
     /// <summary>Local validation plus whatever the server reported on the last save attempt.</summary>
-    public IssueIndex Issues => _issues;
+    public IssueIndex AllIssues => _issues;
+
+    /// <summary>What the editor shows: an action that was just chosen is not wrong yet, it is unfinished.</summary>
+    public IssueIndex Issues => _shown ??= _unfinished is { } path
+        ? new IssueIndex(_issues.All.Where(i => !Pointers.IsWithin(i.Path, path)))
+        : _issues;
 
     public Page? CurrentPage => PageIndex >= 0 && PageIndex < Profile.Pages.Count ? Profile.Pages[PageIndex] : null;
 
@@ -77,6 +87,7 @@ public sealed class EditorState
     /// <summary>Applies an edit. Returns false (and records nothing) when it changed nothing.</summary>
     public bool Apply(Func<Profile, Profile> edit, string? coalesceKey = null)
     {
+        var page = CurrentPage?.Id;
         var next = edit(_current.Profile);
         if (ReferenceEquals(next, _current.Profile) || next == _current.Profile) return false;
 
@@ -97,31 +108,33 @@ public sealed class EditorState
         _lastKey = coalesceKey;
         _lastEditAt = now;
         _serverIssues = [];
-        AfterProfileChange();
+        AfterProfileChange(page);
         return true;
     }
 
     public bool Undo()
     {
         if (_undo.Count == 0) return false;
+        var page = CurrentPage?.Id;
         _redo.Add(_current);
         _current = _undo[^1];
         _undo.RemoveAt(_undo.Count - 1);
         _lastKey = null;
         _serverIssues = [];
-        AfterProfileChange();
+        AfterProfileChange(page);
         return true;
     }
 
     public bool Redo()
     {
         if (_redo.Count == 0) return false;
+        var page = CurrentPage?.Id;
         _undo.Add(_current);
         _current = _redo[^1];
         _redo.RemoveAt(_redo.Count - 1);
         _lastKey = null;
         _serverIssues = [];
-        AfterProfileChange();
+        AfterProfileChange(page);
         return true;
     }
 
@@ -140,7 +153,7 @@ public sealed class EditorState
         Saved = sent.Profile;
         Revision = revision;
         _serverIssues = [];
-        _issues = Validate();
+        SetIssues();
         Changed?.Invoke();
     }
 
@@ -166,14 +179,14 @@ public sealed class EditorState
         _lastKey = null;
         _serverIssues = [];
         ClampSelection();
-        _issues = Validate();
+        SetIssues();
         Changed?.Invoke();
     }
 
     public void SetServerIssues(IReadOnlyList<ValidationIssue> issues)
     {
         _serverIssues = issues;
-        _issues = Validate();
+        SetIssues();
         Changed?.Invoke();
     }
 
@@ -181,7 +194,7 @@ public sealed class EditorState
     public void SetKnownProfiles(IEnumerable<string> ids)
     {
         _knownProfiles = new HashSet<string>(ids) { Profile.Id };
-        _issues = Validate();
+        SetIssues();
         Changed?.Invoke();
     }
 
@@ -198,8 +211,54 @@ public sealed class EditorState
 
     public ControlState Preview(ControlRef control, IReadOnlyList<ControlState>? states)
     {
-        var index = Selected == control ? StateIndex : 0;
+        var index = IsSelected(control) ? StateIndex : 0;
         return states is not null && index >= 0 && index < states.Count ? states[index] : default;
+    }
+
+    /// <summary>A knob and the screen above it are edited together, so choosing either selects both.</summary>
+    public bool IsSelected(ControlRef control) =>
+        Selected is { } selected && (selected == control
+            || selected.Id == control.Id && selected.Kind is ControlKind.Knob or ControlKind.Zone
+                && control.Kind is ControlKind.Knob or ControlKind.Zone);
+
+    public int PageIndexOf(string pageId)
+    {
+        for (var i = 0; i < Profile.Pages.Count; i++)
+        {
+            if (Profile.Pages[i].Id == pageId) return i;
+        }
+
+        return -1;
+    }
+
+    /// <summary>Shows one part of the selected control, or its summary with null.</summary>
+    public void OpenPart(string? part)
+    {
+        if (Selected is null || Part == part) return;
+        SetPart(part);
+        // The replica shows what is being edited: the base look, or the state.
+        StateIndex = part is null ? 0 : ControlParts.InState(part) ? Math.Max(0, StateIndex) : -1;
+        Changed?.Invoke();
+    }
+
+    private void SetPart(string? part)
+    {
+        Part = part;
+        FinishAction();
+    }
+
+    /// <summary>Keeps the problems of an action that was just chosen quiet until its part is closed or the profile is saved.</summary>
+    public void BeginAction(string pointer)
+    {
+        _unfinished = pointer;
+        _shown = null;
+        Changed?.Invoke();
+    }
+
+    internal void FinishAction()
+    {
+        _unfinished = null;
+        _shown = null;
     }
 
     public void SelectPage(int index)
@@ -207,6 +266,7 @@ public sealed class EditorState
         if (index < 0 || index >= Profile.Pages.Count || index == PageIndex) return;
         PageIndex = index;
         Selected = null;
+        SetPart(null);
         Changed?.Invoke();
     }
 
@@ -215,6 +275,7 @@ public sealed class EditorState
         if (Selected == control) return;
         StateIndex = 0;
         Selected = control;
+        SetPart(null);
         Changed?.Invoke();
     }
 
@@ -227,6 +288,7 @@ public sealed class EditorState
         {
             // Shared controls show on every page: stay on the current one.
             Selected = common;
+            SetPart(ControlParts.Of(location, pointer));
             Changed?.Invoke();
             return true;
         }
@@ -234,6 +296,7 @@ public sealed class EditorState
         if (location.PageIndex is not { } page || page >= Profile.Pages.Count) return false;
         PageIndex = page;
         Selected = location.Control;
+        SetPart(ControlParts.Of(location, pointer));
         Changed?.Invoke();
         return true;
     }
@@ -253,31 +316,16 @@ public sealed class EditorState
         {
             PageIndex = Profile.Pages.Count - 1;
             Selected = null;
+            SetPart(null);
             Changed?.Invoke();
         }
 
         return changed;
     }
 
-    public bool RemovePage(int index)
-    {
-        var changed = Apply(p => ProfileOps.RemovePage(p, index));
-        if (changed) ClampSelection();
-        if (changed) Changed?.Invoke();
-        return changed;
-    }
+    public bool RemovePage(int index) => Apply(p => ProfileOps.RemovePage(p, index));
 
-    public bool MovePage(int index, int delta)
-    {
-        var changed = Apply(p => ProfileOps.MovePage(p, index, delta));
-        if (changed && PageIndex == index)
-        {
-            PageIndex = index + delta;
-            Changed?.Invoke();
-        }
-
-        return changed;
-    }
+    public bool MovePage(int index, int delta) => Apply(p => ProfileOps.MovePage(p, index, delta));
 
     public bool DuplicatePage(int index)
     {
@@ -286,16 +334,25 @@ public sealed class EditorState
         {
             PageIndex = index + 1;
             Selected = null;
+            SetPart(null);
             Changed?.Invoke();
         }
 
         return changed;
     }
 
-    private void AfterProfileChange()
+    private void AfterProfileChange(string? pageId)
     {
+        // Moving or undoing can change the position of the page on screen, not which page it is.
+        if (CurrentPage is not { } current || current.Id != pageId)
+        {
+            var index = pageId is null ? -1 : PageIndexOf(pageId);
+            if (index >= 0) PageIndex = index;
+            else Selected = null;
+        }
+
         ClampSelection();
-        _issues = Validate();
+        SetIssues();
         Changed?.Invoke();
     }
 
@@ -306,6 +363,14 @@ public sealed class EditorState
             PageIndex = Math.Max(0, Profile.Pages.Count - 1);
             Selected = null;
         }
+
+        if (Selected is null) SetPart(null);
+    }
+
+    private void SetIssues()
+    {
+        _issues = Validate();
+        _shown = null;
     }
 
     private IssueIndex Validate()

@@ -42,38 +42,53 @@ Una plantilla es un perfil listo para copiar. Hay dos grupos: las **incluidas en
 
 ### Importar
 
-Al abrir una app, activa **Recorrer ventanas** para ir pasando de una a otra cuando la app ya está al frente. Esta opción requiere Accesibilidad y es excluyente con **Alternar visibilidad**.
+Al abrir una app, activa **Si ya está al frente, pasar a otra de sus ventanas** para ir pasando de una a otra cuando la app ya está al frente. Esta opción requiere Accesibilidad y es excluyente con **Si ya está al frente, ocultarla**.
 
 Un diálogo con dos pestañas.
 
 - **Archivo .ren4**: se elige un paquete exportado desde reN4 (hasta 64 MB). Si el id ya existe, el perfil entra con otro (`id-2`), nunca reemplaza.
 - **StreamDock**. Indica la carpeta de perfiles o un perfil suelto y pulsa **Analizar**. Selecciona los perfiles y decide si quieres repartir en páginas las teclas de otros modelos. Para probar, deja desmarcada la opción de reemplazar perfiles. Si la activas, se guarda un respaldo. Los originales de StreamDock se mantienen intactos.
 
-Si una tecla tiene varios aspectos, revisa los [avisos de conversión](formato-streamdock.md#estados-de-teclas-y-perillas). En **Cambiar según**, comprueba el orden de los dibujos y las acciones antes de aprobar atajos. Para invertir dos aspectos, selecciona el segundo y pulsa **Mover antes**. Si el complemento controlaba los estados y solo se pudo conservar el visible, puedes reconstruir los demás con **Cambiar al tocar**.
+Si una tecla tiene varios aspectos, revisa los [avisos de conversión](formato-streamdock.md#estados-de-teclas-y-perillas). En **Cuándo cambia**, comprueba el orden de los dibujos y las acciones antes de aprobar atajos. Para invertir dos aspectos, selecciona el segundo y pulsa **Mover antes**. Si el complemento controlaba los estados y solo se pudo conservar el visible, puedes reconstruir los demás con **Cada vez que la aprieto**.
 
 Al terminar se muestra el **informe**: cuántos perfiles se crearon (y si se renombraron), los conteos de acciones (convertidas, con aviso, no soportadas, ignoradas), los avisos, y el detalle de lo que no se pudo convertir. Las acciones sensibles importadas llegan **sin aprobar**, y el informe lo dice.
 
 ### Editor de un perfil (`/perfil/{id}`)
 
-**Guardar perfil** queda visible arriba junto al estado de los cambios. Con el N4E conectado, **Activar en el equipo** aparece cuando el motor reconoce la revisión guardada y no hay cambios pendientes ni errores. Si el perfil ya está activo, la barra indica qué página muestra el equipo. Para cambiarla, selecciona otra pestaña y pulsa **Mostrar**. Elegir la pestaña por sí solo conserva la página del equipo. Sobre la botonera están **Configurar con IA**, **Deshacer** y **Rehacer**.
+**Guardar perfil** queda visible arriba junto al estado de los cambios. Con el N4E conectado y otro perfil en uso, **Activar en el equipo** aparece cuando el motor reconoce la revisión guardada y no hay cambios pendientes ni errores. Si el equipo ya usa este perfil, la barra dice **En el N4E**. Sobre la réplica están **Deshacer**, **Rehacer** y **Configurar con IA**.
 
-**Para configurar una tecla**, elegila en la vista previa. En **Configurar acciones** podés buscar por nombre en cada gesto libre o usar los accesos rápidos para abrir una app, asignar un atajo o abrir una web. En **Texto e imagen** cambiás lo que se ve. **Fondo y tipografía** ajusta el diseño.
+**Una cosa a la vez.** Al elegir una tecla o una perilla, el panel muestra un **resumen**: qué hace, su texto, su imagen y su fondo. Tocar un renglón abre solo esa parte. **Listo** o Escape vuelven al resumen. Doble clic en la réplica plana abre directo el texto. Lo que se usa menos (al soltar, copiar, vaciar, cambiar de aspecto) está en **Más**.
 
-**Pantalla táctil.** Elegí la zona directamente para editar su texto, su imagen y la acción al tocar. El texto y la imagen pertenecen a la perilla de abajo. Si es compartida, el cambio también se ve en las otras páginas que la usan. El toque tiene su propio alcance. Para cambiar los giros, pulsá **Editar perilla**. En perillas sin estados ni imagen, los giros de volumen, brillo y navegación de páginas muestran un icono automático. Quitar una imagen personalizada recupera el icono.
+**¿Qué querés que haga?** Una tecla vacía muestra un buscador de acciones. Entiende lo que se quiere hacer, con frases o palabras sueltas, y ofrece acciones ya armadas:
 
-**Elegir una app.** Elige una tecla y selecciona «Abrir o enfocar una app» en «Al presionar». Pulsa **Elegir una app…** y, la primera vez, **Aceptar**. Busca por nombre y elige la app. Si instalaste una nueva, pulsa **Actualizar lista**. El selector también está en **Ajustes del perfil → Activación automática → Agregar app…**.
+- apps, carpetas y rutas: «abrir finder», «quiero que este botón abra la carpeta download», `~/Proyectos`;
+- sonido, brillo, música, páginas y perfiles: «subir volumen», «silenciar micrófono», «página siguiente»;
+- atajos: «cmd shift m», «⌘⇧M», «copiar», «captura de pantalla»;
+- direcciones y textos: `github.com`, «escribir Hola», «ejecutar ls».
+
+Se elige con las flechas y Enter, o con un clic. En un control sin texto ni imagen, también pone el nombre y, si es una app, su icono. Todo se deshace de una vez. Si a la acción le falta un dato, se abre su parte para completarla. **Ver todas las acciones** muestra la lista entera. El buscador trabaja en el navegador: no usa IA ni consulta internet.
+
+**Atajos de teclado.** Hacé clic en el recuadro y apretá el atajo. El navegador se queda con algunos, como ⌘W y ⌘T: esos se cargan en **Escribirlo a mano**.
+
+**Texto.** Un medidor indica si el texto entra, si se achica o si se corta. Usa las mismas medidas de letra que el equipo.
+
+**Perillas y pantalla táctil.** Cada perilla se edita junto con la pantalla que tiene arriba: girar, presionar, tocar la pantalla, texto e imagen. En una perilla vacía, el buscador ofrece los dos sentidos del giro juntos (por ejemplo, volumen baja y sube). Tocar la pantalla hace lo mismo que presionar la perilla, salvo que le elijas otra acción. **Dónde está** indica si la perilla es la misma en todas las páginas o solo de esta. En perillas sin estados ni imagen, los giros de volumen, brillo y navegación de páginas muestran un icono automático. Quitar una imagen personalizada recupera el icono.
+
+**Elegir una app.** Escribí su nombre en el buscador. Para encontrar todas las instaladas y usar sus iconos, reN4 pide permiso una vez (**Permitir**). Sin permiso, conoce Finder y las apps que trae macOS. Para cambiarla después, abrí **Al presionar** y pulsá **Elegir una app…**. Si instalaste una nueva, pulsa **Actualizar lista**. El selector también está en **Ajustes del perfil → Activación automática → Agregar app…**.
 
 La lista es local y el permiso se guarda por usuario de reN4. Para revocarlo, abre el selector y pulsa **Desactivar acceso**. Las teclas ya configuradas conservan la app elegida. Si una app está en otra carpeta, puedes indicar su ruta en la sección manual.
 
-**Alternar una app.** Marca **Alternar visibilidad** si quieres ocultarla cuando ya esté al frente. La siguiente pulsación vuelve a mostrarla. Si no está marcada, las pulsaciones siguientes mantienen la app al frente.
+**Alternar una app.** Marcá **Si ya está al frente, ocultarla** si querés ocultarla cuando ya esté al frente. La siguiente pulsación vuelve a mostrarla. Si no está marcada, las pulsaciones siguientes mantienen la app al frente.
 
 **Buscar iconos.** En **Imagen**, escribí en **Buscar iconos en internet** y presioná Enter o elegí una sugerencia. La búsqueda incluye todas las colecciones compatibles de Iconify. Se reconocen términos frecuentes como «micrófono», «brillo», «volumen» y «silencio». También puedes buscar en inglés. Elige el color y pulsa el resultado para guardarlo localmente. El botón **Mis packs** conserva los iconos locales.
 
 **Iconos animados.** En **Imagen**, activa **Solo animados**. Prueba «anillo» para ver giros de SVG Spinners o «casa» para ver trazos de Line MD. También aparecen en la búsqueda general con ▶. Elige el color antes de seleccionar el icono. Los giros se repiten y algunos dibujos se completan una sola vez. El editor guarda un WebP transparente en el pack y en el perfil. Sigue funcionando sin conexión y se puede reutilizar desde **Mis packs**. Los iconos que dependen de efectos incompatibles se omiten. Para impedir consultas a Iconify, pulsá **Desactivar búsqueda web**.
 
-**Páginas.** Pestañas con las páginas del perfil y `+` para agregar. La página activa se puede renombrar, mover a la izquierda o a la derecha, duplicar y borrar (con confirmación).
+**Páginas.** Un clic abre la página. En la que está abierta, `⋯` permite cambiarle el nombre, moverla, duplicarla y borrarla (con confirmación). También se renombra con doble clic o F2, y se ordenan arrastrando. `+` agrega una.
 
-**Réplica del N4E.** Se puede ver en 3D o plana, con los botones que están debajo. El navegador recuerda la elección. La [vista 3D](#vista-3d) se abre por defecto.
+**Misma página que el N4E.** Viene activado. Cambiar de página en el equipo la cambia en el editor, en 3D y en plana, y al revés. Si estás editando una parte, el editor no se mueve: avisa «El N4E pasó a…» y ofrece **Ir**. Una página nueva llega al equipo al guardar. El navegador recuerda la elección. Un icono marca la página que muestra el equipo.
+
+**Réplica del N4E.** Se puede ver en 3D o plana, con los dos iconos de arriba a la derecha (cubo y cuadrícula). El navegador recuerda la elección. La [vista 3D](#vista-3d) se abre por defecto.
 
 La vista plana tiene dos filas de cinco teclas, la franja con cuatro zonas y cuatro perillas, y un botón para los deslizamientos de la franja. Cada tecla y zona se dibuja como en el equipo: fondo (color o degradado), imagen y título. Se elige con clic o con el teclado (Tab y Enter). Arrastrar una tecla sobre otra las intercambia.
 
@@ -82,9 +97,9 @@ La vista plana tiene dos filas de cinco teclas, la franja con cuatro zonas y cua
 
 **Botones debajo de la botonera**
 
-1. **Editar controles** muestra la selección actual.
-   - Título (una línea nueva parte el texto en dos).
-   - Aspecto: fondo sólido o degradado, color, tamaño y posición del título.
+1. **Configurar** muestra el control elegido.
+   - Texto (una línea nueva lo parte en dos), con su tamaño, lugar y color.
+   - Fondo: negro, un color o degradado.
    - Imagen: se sube un PNG, JPG, GIF, WebP o BMP (hasta 32 MB). Se guarda como `assets/<nombre>-<hash>.<ext>`. Ajuste (mostrar completa o llenar la tecla) y, para GIF o WebP, **cuadros por segundo máximos**.
    - Acciones, según el control:
      - tecla: al presionar, al mantener, al soltar;
@@ -93,7 +108,7 @@ La vista plana tiene dos filas de cinco teclas, la franja con cuatro zonas y cua
      - franja: deslizar a la izquierda y a la derecha.
    - Cada acción tiene su propio formulario según el tipo: abrir app, dirección o archivo; ejecutar un programa o un comando en Terminal; atajo de teclado; escribir texto; multimedia; volumen; silencio; brillo del equipo; ir a una página, siguiente o anterior; cambiar de perfil, perfil siguiente o anterior; espera; atajo de Apple; AppleScript.
    - **Secuencia**: lista de pasos que se agregan, quitan y reordenan; cada paso es una acción completa.
-   - Si la acción es sensible se ve **"Requiere aprobación"**, con **Revisar y aprobar** y, si ya está aprobada, **Revocar**.
+   - Si la acción es sensible se ve **Necesita tu permiso**, con **Revisar y permitir** y, si ya está permitida, **Quitar el permiso**.
    - **Probar** ejecuta la acción en el momento con `test-action`, sin tocar el perfil guardado. Ojo: **de verdad hace lo que dice** (abre la app, escribe el texto). Una acción sensible sin aprobar no se ejecuta.
 2. **Ajustes del perfil**: nombre, las apps que lo activan solas (`activateWhen.apps`, con un botón para tomar la app que esté al frente) y las **variables** (`${nombre}`).
 3. **Aprobaciones**: ver abajo.
@@ -133,9 +148,9 @@ La vista usa [three.js](../THIRD_PARTY_NOTICES.md), incluido en reN4. Se carga a
 
 Puedes probar el [ejemplo de estados](../examples/profiles/estados/profile.json) con **Pegar JSON**. Las dos teclas son visuales. La primera perilla controla el volumen y el silencio del Mac.
 
-1. Elige una tecla o una perilla y pulsa **Cambiar al tocar**. Aparecen **Base**, **Estado 1** y **Estado 2**.
-2. En **Base** configura lo que comparten los estados. Por ejemplo, elige la acción multimedia de reproducir o pausar.
-3. En **Estado 1** escribe «Reproducir» y en **Estado 2** escribe «Pausa». Puedes elegir una imagen o un GIF diferente en cada uno. La réplica muestra el estado que estás editando. Cambiar de pestaña no ejecuta acciones.
+1. Elegí una tecla, abrí **Más → Cambiar de aspecto** y pulsá **Cada vez que la aprieto**. En una perilla está en el resumen. Aparecen **Aspecto 1** y **Aspecto 2**.
+2. En el resumen configurá lo que comparten los aspectos. Por ejemplo, elige la acción multimedia de reproducir o pausar.
+3. En **Cambia de aspecto**, poné el texto «Reproducir» en el primero y «Pausa» en el segundo. Puedes elegir una imagen o un GIF diferente en cada uno. La réplica muestra el estado que estás editando. Cambiar de pestaña no ejecuta acciones.
 4. Guarda. La primera pulsación ejecuta la acción del estado 1 y muestra el 2. La siguiente ejecuta la del 2 y vuelve al 1. Puedes añadir, duplicar, mover y quitar estados. Para eliminarlos todos usa **Volver a un solo aspecto** y confirma. Se conserva la base.
 
 Los campos omitidos toman el valor base. El aspecto se hereda como un bloque. Si quieres personalizar una acción, elígela en el estado correspondiente. Si la base y el estado carecen de acción, la pulsación solo cambia la imagen o el título.
@@ -146,7 +161,7 @@ La pulsación larga con acción propia, los giros y las zonas con acción propia
 
 ### Según el sistema
 
-Elige una tecla o una perilla y pulsa **Según el sistema**. Si ya tiene dos estados, usa **Cambiar según**. Puedes pasar de un modo a otro sin perder los dos aspectos. Si hay más de dos, elige cuáles conservar antes de pasar al modo automático.
+En **Cambiar de aspecto**, pulsá **Según el Mac o una app** y elegí la fuente en **Cuándo cambia**. Puedes pasar de un modo a otro sin perder los dos aspectos. Si hay más de dos, elige cuáles conservar antes de pasar al modo automático.
 
 | Fuente | Primer aspecto | Segundo aspecto |
 | --- | --- | --- |
@@ -158,7 +173,7 @@ Elige una tecla o una perilla y pulsa **Según el sistema**. Si ya tiene dos est
 
 En las opciones de app pulsa **Elegir una app**. La lista de instaladas se consulta con tu aceptación. Música y Spotify pueden pedir permiso de Automatización de macOS cuando están abiertos.
 
-Para probar el silencio, elige **Silencio del Mac**, configura en **Base** la acción de alternar silencio y pon un icono distinto en **Con sonido** y **En silencio**. Guarda y cambia el silencio desde el teclado del Mac. La tecla del N4E debe cambiar sin que la toques. Comprueba después que la pulsación en el equipo también lo cambia.
+Para probar el silencio, elegí **Si el Mac está en silencio**, configurá en el resumen la acción de silenciar y pon un icono distinto en **Con sonido** y **En silencio**. Guarda y cambia el silencio desde el teclado del Mac. La tecla del N4E debe cambiar sin que la toques. Comprueba después que la pulsación en el equipo también lo cambia.
 
 Los botones del editor previsualizan cada aspecto. En el equipo, una pulsación ejecuta la acción que corresponda a la lectura actual. La base se usa hasta recibir la primera lectura. Si se pierde una lectura se conserva la anterior. El foco sigue los avisos de macOS. Las demás fuentes se comprueban cada dos segundos y tras ejecutar una acción correctamente. Solo se consultan las fuentes visibles con la botonera conectada y alguna pantalla despierta.
 

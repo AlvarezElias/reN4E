@@ -1,131 +1,103 @@
+@* The looks a control switches between, and what makes it switch. Each look is edited one part at a time, like the base. *@
 @{
-    var index = Ctx.State.StateIndex;
-    var selected = States is not null && index >= 0 && index < States.Count;
+    var index = Math.Max(0, Ctx.State.StateIndex);
 }
 
 @if (States is null)
 {
-    <div class="panel-foot">
-        <button type="button" class="btn small" @onclick="() => Save([new(), new()], 0)">Cambiar al tocar</button>
-        <button type="button" class="btn small" @onclick="() => SetSource(new StateSource { Type = Muted })">Según el sistema</button>
+    <p>La misma tecla o perilla puede verse distinta según lo que pase, por ejemplo un micrófono tachado cuando está en silencio.</p>
+    <div class="choices">
+        <button type="button" class="btn" @onclick="() => Save([new(), new()], 0)">Cada vez que la aprieto</button>
+        <button type="button" class="btn" @onclick="() => SetSource(new StateSource { Type = Muted })">Según el Mac o una app</button>
     </div>
 }
 else
 {
-    <fieldset class="field">
-        <legend>Estados</legend>
-        @if (States.Count == 2)
+    @if (States.Count == 2)
+    {
+        <SelectField Label="Cuándo cambia" Value="@Mode" Options="Modes" ValueChanged="ChangeMode" Path="@(Path + "/stateSource")" />
+    }
+    else
+    {
+        <p class="help">Cambia cada vez que la apretás. Para que siga al Mac, dejá solo dos aspectos.</p>
+    }
+    @if (Source?.Type is "app.frontmost" or "app.running")
+    {
+        <AppPicker BundleId="@Source.BundleId" OnPick="@(app => SetSource(Source with { BundleId = app.BundleId }))" />
+    }
+    @if (Source?.Type == "media.playing")
+    {
+        <p class="help">macOS puede pedir el permiso de Automatización para saber si está sonando.</p>
+    }
+
+    <div class="tabs state-tabs" role="group" aria-label="Aspectos">
+        @for (var i = 0; i < States.Count; i++)
         {
-            <SelectField Label="Cambiar según" Value="@Mode" Options="Modes" ValueChanged="ChangeMode" Path="@(Path + "/stateSource")" />
-        }
-        @if (States.Count > 2)
-        {
-            <p class="help">Para cambiar según el sistema, deja solo dos estados.</p>
+            var n = i;
+            <button type="button" class="tab" aria-pressed="@(index == n ? "true" : "false")" @onclick="() => Select(n)">@StateLabel(n)</button>
         }
         @if (Source is null)
         {
-            <p class="help">Cada pulsación ejecuta la acción visible y pasa al siguiente estado. Aquí solo cambias la vista previa.</p>
+            <button type="button" class="tab tab-add" aria-label="Agregar un aspecto" title="Agregar un aspecto" @onclick="() => Save([.. States, new()], States.Count)">+</button>
         }
-        else
-        {
-            @if (Source.Type is "app.frontmost" or "app.running")
-            {
-                <AppPicker BundleId="@Source.BundleId" OnPick="@(app => SetSource(Source with { BundleId = app.BundleId }))" />
-            }
-            @if (Source.Type == "media.playing")
-            {
-                <p class="help">macOS puede pedir permiso de Automatización para consultar la reproducción mientras la app está abierta.</p>
-            }
-            <p class="help">El equipo sigue el estado real. Aquí eliges qué aspecto editar. Hasta la primera lectura se usa la base.</p>
-        }
-        <div class="panel-foot">
-            <button type="button" class="btn small @(!selected ? "primary" : "")" aria-pressed="@(!selected ? "true" : "false")"
-                    @onclick="() => Select(-1)">Base</button>
-            @for (var i = 0; i < States.Count; i++)
-            {
-                var n = i;
-                <button type="button" class="btn small @(index == n ? "primary" : "")" aria-pressed="@(index == n ? "true" : "false")"
-                        @onclick="() => Select(n)">@StateLabel(n)</button>
-            }
+    </div>
+
+    @ChildContent
+
+    <details class="more-options">
+        <summary>Ordenar o quitar aspectos</summary>
+        <div class="part-actions">
+            <button type="button" class="btn small" disabled="@(index == 0)" @onclick="() => Move(index, -1)">Mover antes</button>
+            <button type="button" class="btn small" disabled="@(index >= States.Count - 1)" @onclick="() => Move(index, 1)">Mover después</button>
             @if (Source is null)
             {
-                <button type="button" class="btn small" @onclick="() => Save([.. States, new()], States.Count)">+ Añadir estado</button>
+                <button type="button" class="btn small" @onclick="() => Duplicate(index)">Duplicar</button>
+                <button type="button" class="btn small danger" disabled="@(States.Count <= 2)" @onclick="() => Remove(index)">Quitar este</button>
             }
         </div>
-        @if (selected)
-        {
-            <div class="panel-foot">
-                <button type="button" class="btn small" disabled="@(index == 0)" @onclick="() => Move(index, -1)">Mover antes</button>
-                <button type="button" class="btn small" disabled="@(index == States.Count - 1)" @onclick="() => Move(index, 1)">Mover después</button>
-                @if (Source is null)
-                {
-                    <button type="button" class="btn small" @onclick="() => Duplicate(index)">Duplicar estado</button>
-                    <button type="button" class="btn small danger" disabled="@(States.Count <= 2)" @onclick="() => Remove(index)">Quitar estado</button>
-                }
-            </div>
-            <p class="help">Los campos sin definir usan la base. Los giros y las pulsaciones largas se editan en Base.</p>
-        }
         @if (confirm)
         {
-            <p>Se conservará la base y se quitarán los @States.Count estados.</p>
-            <button type="button" class="btn small danger" @onclick="() => Save(null, -1)">Quitar todos los estados</button>
+            <p>Queda el aspecto de siempre y se quitan estos @States.Count.</p>
+            <button type="button" class="btn small danger" @onclick="() => Save(null, 0)">Sí, quitarlos</button>
             <button type="button" class="btn small" @onclick="() => confirm = false">Cancelar</button>
         }
         else
         {
             <button type="button" class="link" @onclick="() => confirm = true">Volver a un solo aspecto</button>
         }
-    </fieldset>
-    @if (selected)
-    {
-        var state = States[index];
-        var prefix = $"{Path}/states/{index}";
-        var pointer = ActionPointer.Of(Owner, Control, "onPress") with { StateIndex = index };
-        <div @key="prefix">
-            <TextField Label="Título del estado" Value="@state.Title" Path="@(prefix + "/title")" Placeholder="@(BaseTitle ?? "Sin título")"
-                       ValueChanged="@(v => Change(index, s => s with { Title = ProfileOps.NullIfEmpty(v) }, prefix + "/title"))" />
-            <StyleEditor Style="@(state.Style ?? BaseStyle)" Path="@(prefix + "/style")"
-                         StyleChanged="@(c => Change(index, s => s with { Style = c.Style }, prefix + "/style/" + c.Field))" />
-            @if (state.Style is not null && BaseStyle is not null)
-            {
-                <button type="button" class="link" @onclick="() => Change(index, s => s with { Style = null })">Usar el aspecto base</button>
-            }
-            <IconEditor Icon="@state.Icon" InheritedIcon="BaseIcon" Path="@(prefix + "/icon")" Name="@($"{Control.Label}, estado {index + 1}")"
-                        IconChanged="i => Change(index, s => s with { Icon = i })" />
-            <ActionSlot Pointer="pointer" Label="@($"Al presionar en el estado {index + 1}")" OnReview="OnReview" />
-        </div>
-    }
+    </details>
 }
 
 @code {
     [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
     [Parameter] public ControlRef Control { get; set; }
     [Parameter] public int Owner { get; set; }
-    [Parameter] public string? BaseTitle { get; set; }
-    [Parameter] public KeyStyle? BaseStyle { get; set; }
-    [Parameter] public IconSpec? BaseIcon { get; set; }
     [Parameter] public string Path { get; set; } = "";
     [Parameter] public IReadOnlyList<ControlState>? States { get; set; }
-    [Parameter] public EventCallback<string> OnReview { get; set; }
     [Parameter] public StateSource? Source { get; set; }
+
+    /// <summary>The parts of the look that is chosen.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
     private bool confirm;
     private const string Muted = "audio.muted";
     private static readonly (string, string)[] Modes =
     [
-        ("touch", "Pulsación"), (Muted, "Silencio del Mac"), ("microphone.muted", "Micrófono del Mac"), ("app.frontmost", "App al frente"),
-        ("app.running", "App abierta"), ("com.apple.Music", "Reproducción en Música"),
-        ("com.spotify.client", "Reproducción en Spotify"),
+        ("touch", "Cada vez que la aprieto"), (Muted, "Si el Mac está en silencio"), ("microphone.muted", "Si el micrófono está en silencio"), ("app.frontmost", "Si una app está al frente"),
+        ("app.running", "Si una app está abierta"), ("com.apple.Music", "Si suena algo en Música"),
+        ("com.spotify.client", "Si suena algo en Spotify"),
     ];
     private string Mode => Source?.Type == "media.playing" ? Source.BundleId! : Source?.Type ?? "touch";
 
-    private string StateLabel(int i) => Source?.Type switch
+    private string StateLabel(int i) => LabelOf(Source, i);
+
+    public static string LabelOf(StateSource? source, int i) => source?.Type switch
     {
         "microphone.muted" => i == 0 ? "Micrófono activo" : "Micrófono silenciado",
         Muted => i == 0 ? "Con sonido" : "En silencio",
         "app.frontmost" => i == 0 ? "Fuera de foco" : "Al frente",
         "app.running" => i == 0 ? "Cerrada" : "Abierta",
         "media.playing" => i == 0 ? "Sin reproducir" : "Reproduciendo",
-        _ => $"Estado {i + 1}",
+        _ => $"Aspecto {i + 1}",
     };
 
     private void ChangeMode(string? mode) => SetSource(mode switch
@@ -156,13 +128,6 @@ else
     {
         Ctx.Edit(p => ProfileOps.SetStates(p, Owner, Control, states));
         Select(index);
-    }
-
-    private void Change(int index, Func<ControlState, ControlState> change, string? field = null)
-    {
-        var copy = States!.ToArray();
-        copy[index] = change(copy[index]);
-        Ctx.Edit(p => ProfileOps.SetStates(p, Owner, Control, copy), field);
     }
 
     private void Move(int index, int delta)

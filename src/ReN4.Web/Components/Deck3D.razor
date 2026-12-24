@@ -18,7 +18,7 @@
         {
             var control = item.Control;
             <button type="button" class="hit" data-control="@control.Path"
-                    aria-pressed="@(State.Selected == control ? "true" : "false")" aria-label="@item.Label"
+                    aria-pressed="@(State.IsSelected(control) ? "true" : "false")" aria-label="@item.Label"
                     @onclick="() => Pick(control)" @key="control.Path">
                 <TileBadges Errors="item.Errors" Warnings="item.Warnings" Pending="item.Pending" />
             </button>

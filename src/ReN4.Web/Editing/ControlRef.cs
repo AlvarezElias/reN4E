@@ -45,6 +45,15 @@ public readonly record struct ControlRef(ControlKind Kind, string Id)
         _ => "Franja táctil",
     };
 
+    /// <summary>Where the control is, in words.</summary>
+    public string Place => Kind switch
+    {
+        ControlKind.Key when Id.Split(',') is [var row, var column] => $"Fila {row}, tecla {column}",
+        ControlKind.Knob or ControlKind.Zone => $"Perilla {Id} y su pantalla",
+        ControlKind.Strip => "Deslizar el dedo por la pantalla táctil",
+        _ => Label,
+    };
+
     public IReadOnlyList<SlotInfo> Slots => Kind switch
     {
         ControlKind.Key => KeySlots,
@@ -56,14 +65,14 @@ public readonly record struct ControlRef(ControlKind Kind, string Id)
     private static readonly SlotInfo[] KeySlots =
     [
         new("onPress", "Al presionar"),
-        new("onLongPress", "Pulsación larga"),
+        new("onLongPress", "Al mantener presionada"),
         new("onRelease", "Al soltar"),
     ];
 
     private static readonly SlotInfo[] KnobSlots =
     [
-        new("onRotateLeft", "Girar a la izquierda"),
-        new("onRotateRight", "Girar a la derecha"),
+        new("onRotateLeft", "Al girar a la izquierda"),
+        new("onRotateRight", "Al girar a la derecha"),
         new("onPress", "Al presionar"),
     ];
 
@@ -71,20 +80,20 @@ public readonly record struct ControlRef(ControlKind Kind, string Id)
 
     private static readonly SlotInfo[] StripSlots =
     [
-        new("onSwipeLeft", "Deslizar a la izquierda"),
-        new("onSwipeRight", "Deslizar a la derecha"),
+        new("onSwipeLeft", "Al deslizar a la izquierda"),
+        new("onSwipeRight", "Al deslizar a la derecha"),
     ];
 
     public static string SlotLabel(string slot) => slot switch
     {
         "onPress" => "Al presionar",
-        "onLongPress" => "Pulsación larga",
+        "onLongPress" => "Al mantener presionada",
         "onRelease" => "Al soltar",
-        "onRotateLeft" => "Girar a la izquierda",
-        "onRotateRight" => "Girar a la derecha",
+        "onRotateLeft" => "Al girar a la izquierda",
+        "onRotateRight" => "Al girar a la derecha",
         "onTap" => "Al tocar",
-        "onSwipeLeft" => "Deslizar a la izquierda",
-        "onSwipeRight" => "Deslizar a la derecha",
+        "onSwipeLeft" => "Al deslizar a la izquierda",
+        "onSwipeRight" => "Al deslizar a la derecha",
         _ => slot,
     };
 

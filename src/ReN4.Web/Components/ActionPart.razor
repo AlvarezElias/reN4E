@@ -1,0 +1,101 @@
+@* One trigger of a control and the action it runs: how it is set up, or the search for another one. *@
+@{
+    var action = ProfileOps.GetAction(Ctx.State.Profile, Pointer);
+    var pointer = Pointer.ToString();
+    var approval = Ctx.ApprovalFor(pointer);
+    if (approval is not null && action is { IsSensitive: true } && Ctx.State.IsDirty)
+    {
+        // A reordered state can put a different action at a previously approved path.
+        var saved = Ctx.State.Saved;
+        if (ProfileOps.GetAction(saved, Pointer) is not { } previous
+            || ApprovalKey.Compute(previous, saved.Variables) != ApprovalKey.Compute(action, Ctx.State.Profile.Variables))
+        {
+            approval = null;
+        }
+    }
+}
+
+@if (action is null || _changing)
+{
+    @if (Note is not null && action is null)
+    {
+        <p class="help">@Note</p>
+    }
+    <ActionFinder Slot="@Pointer.Slot" Question="@Question" OnChoose="Choose" />
+    @if (_changing)
+    {
+        <button type="button" class="link" @onclick="() => _changing = false">Dejar la que estaba</button>
+    }
+}
+else
+{
+    <div class="action-now">
+        <strong>@ActionSummary.Describe(action, Ctx.Names)</strong>
+        <button type="button" class="btn small" @onclick="() => _changing = true">Elegir otra acción</button>
+    </div>
+
+    <ActionForm Pointer="Pointer" Action="action" />
+
+    @if (action.IsSensitive)
+    {
+        <div class="sensitive @(approval is { Approved: true } ? "approved" : "")">
+            @if (action is UnknownAction)
+            {
+                <span class="badge warn">No se ejecuta</span>
+            }
+            else if (approval is { Approved: true })
+            {
+                <span class="badge ok" title="Solo esta acción exacta. Si la cambiás, hay que permitirla otra vez.">Permitida</span>
+                <button type="button" class="link" @onclick="Revoke">Quitar el permiso</button>
+            }
+            else if (approval is not null)
+            {
+                <span class="badge warn">Necesita tu permiso</span>
+                <span class="help">No se ejecuta hasta que la permitas.</span>
+                <button type="button" class="btn small" @onclick="() => OnReview.InvokeAsync(pointer)">Revisar y permitir</button>
+            }
+            else
+            {
+                <span class="help">Al guardar, le das permiso a reN4 para ejecutarla.</span>
+            }
+        </div>
+    }
+
+    <div class="part-actions">
+        <button type="button" class="btn small" @onclick="() => Ctx.TestAsync(Pointer)"
+                title="Ejecuta en este Mac la versión guardada, como si usaras el N4E.">Probar</button>
+        <button type="button" class="btn small danger" @onclick="Remove">Quitar esta acción</button>
+    </div>
+}
+
+@code {
+    private bool _changing;
+
+    [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
+    [Parameter, EditorRequired] public ActionPointer Pointer { get; set; } = null!;
+    [Parameter, EditorRequired] public string Question { get; set; } = "";
+
+    /// <summary>What happens while there is no action here.</summary>
+    [Parameter] public string? Note { get; set; }
+    [Parameter] public EventCallback<ActionSuggestion> OnChoose { get; set; }
+    [Parameter] public EventCallback<string> OnReview { get; set; }
+
+    private async Task Choose(ActionSuggestion item)
+    {
+        await OnChoose.InvokeAsync(item);
+        _changing = false;
+    }
+
+    private void Remove()
+    {
+        Ctx.SetAction(Pointer, null);
+        Ctx.State.OpenPart(ControlParts.Parent(Ctx.State.Part));
+    }
+
+    private async Task Revoke()
+    {
+        var result = await Ctx.Session.SetApprovalAsync(Pointer.ToString(), approve: false);
+        if (!result.IsOk) Ctx.Live.Notify(NoticeKind.Warning, result.Message ?? "No se pudo quitar el permiso.");
+        await Ctx.App.RefreshProfilesAsync();
+    }
+}

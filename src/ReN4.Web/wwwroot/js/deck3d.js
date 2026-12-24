@@ -23,6 +23,7 @@ const CABLE_SECONDS = 0.12;
 const MIN_PRESS_MS = 90;
 const CAMERA_MS = 650;
 const SCREEN_SCALE = 2;
+const MAX_PICTURES = 40;
 
 // Direction from the model to the camera. The panel leans back, so the front view looks down at it.
 const SIDES = {
@@ -314,12 +315,7 @@ class DeckModel {
     this.updated = true;
 
     for (const spec of state.screens) this.paintIfChanged(spec);
-    const inUse = new Set(state.screens.map((spec) => spec.image));
-    for (const [url, picture] of this.pictures) {
-      if (inUse.has(url)) continue;
-      picture.dispose();
-      this.pictures.delete(url);
-    }
+    this.tidyPictures();
 
     const now = performance.now();
     for (const control of this.controls.values()) {
@@ -370,6 +366,24 @@ class DeckModel {
 
   // ---- screens ----
 
+  isShown(url) {
+    for (const screen of this.screens.values()) if (screen.spec?.image === url || screen.shown?.image === url) return true;
+    return false;
+  }
+
+  // The pictures of other pages wait here, still, so going back to a page does not load them again.
+  tidyPictures() {
+    for (const [url, picture] of this.pictures) {
+      const shown = this.isShown(url);
+      if (!shown && this.pictures.size > MAX_PICTURES) {
+        picture.dispose();
+        this.pictures.delete(url);
+      } else {
+        picture.setActive(shown && this.isAwake());
+      }
+    }
+  }
+
   paintIfChanged(spec) {
     const screen = this.screens.get(spec.id);
     if (!screen) return;
@@ -377,21 +391,26 @@ class DeckModel {
     if (screen.key === key) return;
     screen.key = key;
     screen.spec = spec;
-    if (spec.image && !this.pictures.has(spec.image)) {
-      const url = spec.image;
-      const picture = new Picture(url, () => {
-        for (const [id, other] of this.screens) if (other.spec?.image === url) this.paint(id);
+    const url = spec.image;
+    if (url) {
+      const picture = this.pictures.get(url) ?? new Picture(url, () => {
+        for (const [id, other] of this.screens) if (other.spec?.image === url || other.shown?.image === url) this.paint(id);
+        this.tidyPictures();
       });
+      // Last in the map is the most recent one.
+      this.pictures.delete(url);
       this.pictures.set(url, picture);
-      picture.setActive(this.isAwake());
     }
     this.paint(spec.id);
   }
 
   paint(id) {
     const screen = this.screens.get(id);
-    const spec = screen?.spec;
-    if (!spec) return;
+    if (!screen?.spec) return;
+    // Until the new picture is ready the screen keeps what it had: a page change never shows keys without their icon.
+    const picture = this.pictures.get(screen.spec.image);
+    if (!screen.shown || !picture || picture.settled) screen.shown = screen.spec;
+    const spec = screen.shown;
     const { canvas, texture } = screen;
     const [width, height] = [spec.width * SCREEN_SCALE, spec.height * SCREEN_SCALE];
     if (canvas.width !== width || canvas.height !== height) {
@@ -479,7 +498,7 @@ class DeckModel {
   }
 
   wake() {
-    for (const picture of this.pictures.values()) picture.setActive(this.isAwake());
+    this.tidyPictures();
     this.invalidate();
   }
 
@@ -654,7 +673,12 @@ class Picture {
     this.active = false;
     this.index = 0;
     this.loops = 0;
-    this.load(url).catch(() => { /* The key shows its background and title, as when an icon is missing. */ });
+    this.settled = false;
+    this.load(url).catch(() => { /* The key shows its background and title, as when an icon is missing. */ }).then(() => {
+      if (this.settled || this.disposed) return;
+      this.settled = true;
+      this.onFrame();
+    });
   }
 
   async load(url) {
@@ -683,6 +707,7 @@ class Picture {
     }
     this.image?.close();
     this.image = image;
+    this.settled = true;
     this.onFrame();
   }
 

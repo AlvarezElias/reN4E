@@ -1,0 +1,64 @@
+@* Whether a knob, its touch zone or the swipes are the same on every page or only on this one. *@
+@{
+    var page = Ctx.State.PageIndex;
+    var profile = Ctx.State.Profile;
+    var common = EffectiveControls.IsCommon(profile, page, Control);
+    var own = EffectiveControls.PageDefines(profile, page, Control);
+    var shared = EffectiveControls.ProfileDefines(profile, Control);
+}
+
+<section class="scope">
+    @if (Title is not null)
+    {
+        <h3>@Title</h3>
+    }
+    @if (common)
+    {
+        <p>Es la misma en todas las páginas. Si la cambiás, cambia en todas.</p>
+        <div class="part-actions">
+            <button type="button" class="btn small" @onclick="() => Ctx.Edit(p => ProfileOps.MakeLocal(p, page, Control))">Hacer una distinta para esta página</button>
+            @if (Control.Kind != ControlKind.Strip)
+            {
+                <button type="button" class="btn small" @onclick="() => Ctx.Edit(p => ProfileOps.BlankHere(p, page, Control))">Dejarla vacía en esta página</button>
+            }
+        </div>
+    }
+    else if (own && shared)
+    {
+        <p>Esta página tiene la suya. Las demás usan la compartida.</p>
+        <div class="part-actions">
+            <button type="button" class="btn small" @onclick="() => Ctx.Edit(p => ProfileOps.UseCommon(p, page, Control))">Volver a la compartida</button>
+            <button type="button" class="btn small" @onclick="() => _confirm = true">Usar esta en todas</button>
+        </div>
+    }
+    else if (own)
+    {
+        <p>Está solo en esta página.</p>
+        <button type="button" class="btn small" @onclick="() => Ctx.Edit(p => ProfileOps.MakeCommon(p, page, Control))">Usarla en todas las páginas</button>
+    }
+    else
+    {
+        <p class="help">Todavía está vacía.</p>
+    }
+</section>
+
+@if (_confirm)
+{
+    <ConfirmDialog Title="Usar esta en todas las páginas" ConfirmText="Reemplazar" Danger="true" OnCancel="() => _confirm = false" OnConfirm="Replace">
+        <p>Reemplaza la que comparten las demás páginas. Las que tienen la suya no cambian.</p>
+    </ConfirmDialog>
+}
+
+@code {
+    private bool _confirm;
+
+    [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
+    [Parameter, EditorRequired] public ControlRef Control { get; set; }
+    [Parameter] public string? Title { get; set; }
+
+    private void Replace()
+    {
+        _confirm = false;
+        Ctx.Edit(p => ProfileOps.MakeCommon(p, Ctx.State.PageIndex, Control));
+    }
+}

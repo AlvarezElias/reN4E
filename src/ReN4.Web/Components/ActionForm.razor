@@ -16,22 +16,22 @@
             <AppPicker BundleId="@a.BundleId" AppPath="@a.Path"
                        OnPick="@(app => Ctx.SetAction(Pointer, a with { BundleId = app.BundleId, Path = null }))" />
             <details class="app-manual">
-                <summary>Ingresar identificador o ruta manualmente</summary>
+                <summary>Escribir su identificador o su ruta</summary>
                 <TextField Label="Identificador de la app" Value="@a.BundleId" Path="@P("bundleId")" Mono="true"
                            Placeholder="com.apple.Safari" ValueChanged="@(v => Set(a with { BundleId = N(v), Path = null }, "bundleId"))" />
                 <TextField Label="Ruta de la app" Value="@a.Path" Path="@P("path")" Mono="true"
                            Placeholder="/Applications/Safari.app" ValueChanged="@(v => Set(a with { Path = N(v), BundleId = null }, "path"))" />
             </details>
-            <CheckField Label="Alternar visibilidad" Value="@(a.Toggle == true)"
-                        Help="Si la app está al frente, la oculta sin cerrarla. Vuelve a pulsar para mostrarla."
+            <CheckField Label="Si ya está al frente, ocultarla" Value="@(a.Toggle == true)"
+                        Help="No la cierra. Al volver a usarla, aparece de nuevo."
                         ValueChanged="@(v => Set(a with { Toggle = v ? true : null, CycleWindows = null }, "toggle"))" />
-            <CheckField Label="Recorrer ventanas" Value="@(a.CycleWindows == true)"
-                        Help="Si la app está al frente, pasa a otra ventana visible. Requiere Accesibilidad."
+            <CheckField Label="Si ya está al frente, pasar a otra de sus ventanas" Value="@(a.CycleWindows == true)"
+                        Help="Necesita el permiso de Accesibilidad de macOS."
                         ValueChanged="@(v => Set(a with { CycleWindows = v ? true : null, Toggle = null }, "cycleWindows"))" />
             break;
         case UrlOpenAction a:
             <TextField Label="Dirección" Value="@a.Url" Path="@P("url")" Mono="true" Placeholder="https://ejemplo.com"
-                       Help="Las direcciones que no empiezan con http:// o https:// son sensibles y piden aprobación."
+                       Help="Las que no empiezan con http:// o https:// necesitan tu permiso."
                        ValueChanged="@(v => Set(a with { Url = N(v) }, "url"))" />
             break;
         case FileOpenAction a:
@@ -69,21 +69,7 @@
                         ValueChanged="@(v => Set(a with { KeepOpen = v ? true : null }, "keepOpen"))" />
             break;
         case HotkeyAction a:
-            var hotkey = HotkeyParts.Parse(a.Keys);
-            <fieldset class="field">
-                <legend>Atajo de teclado</legend>
-                <div class="chips">
-                    <CheckField Label="⌃ Control" Value="hotkey.Ctrl" ValueChanged="v => SetHotkey(a, hotkey with { Ctrl = v })" />
-                    <CheckField Label="⌥ Opción" Value="hotkey.Alt" ValueChanged="v => SetHotkey(a, hotkey with { Alt = v })" />
-                    <CheckField Label="⇧ Mayúsculas" Value="hotkey.Shift" ValueChanged="v => SetHotkey(a, hotkey with { Shift = v })" />
-                    <CheckField Label="⌘ Comando" Value="hotkey.Cmd" ValueChanged="v => SetHotkey(a, hotkey with { Cmd = v })" />
-                    <CheckField Label="fn" Value="hotkey.Fn" ValueChanged="v => SetHotkey(a, hotkey with { Fn = v })" />
-                </div>
-            </fieldset>
-            <TextField Label="Tecla" Value="@hotkey.Key" Path="@P("keys")" Mono="true" Placeholder="4"
-                       Help="Una letra, número o nombre de tecla (space, return, tab, left, f5…). El atajo resultante:"
-                       ValueChanged="v => SetHotkey(a, hotkey with { Key = v.Trim() })" />
-            <p class="preview-text"><code>@(string.IsNullOrEmpty(a.Keys) ? "(sin definir)" : a.Keys)</code></p>
+            <HotkeyField Value="@a.Keys" Path="@P("keys")" ValueChanged="@(v => Set(a with { Keys = N(v) }, "keys"))" />
             break;
         case TextTypeAction a:
             <TextField Label="Texto" Value="@a.Text" Path="@P("text")" Multiline="true" Rows="3"
@@ -91,23 +77,23 @@
                        ValueChanged="@(v => Set(a with { Text = N(v) }, "text"))" />
             break;
         case MediaAction a:
-            <SelectField Label="Comando" Value="@a.Command" Path="@P("command")"
+            <SelectField Label="Qué hacer" Value="@a.Command" Path="@P("command")"
                          Options="@(ActionKinds.MediaCommands.Select(c => (c, ActionKinds.MediaLabel(c))).ToList())"
                          ValueChanged="@(v => Set(a with { Command = v }, "command"))" />
             break;
         case AudioVolumeAction a:
-            <NumberField Label="Cambio de volumen" Value="@a.Step" Path="@P("step")" Min="-100" Max="100"
-                         Help="Positivo sube, negativo baja. En una perilla se aplica en cada clic de giro."
+            <NumberField Label="Cuánto cambia" Value="@a.Step" Path="@P("step")" Min="-100" Max="100"
+                         Help="Más de 0 sube, menos de 0 baja. En una perilla, por cada paso del giro."
                          ValueChanged="@(v => Set(a with { Step = v }, "step"))" />
             <CheckField Label="Mostrar el indicador de macOS" Value="@(a.Feedback == "system")"
                         Help="Usa las teclas de volumen del sistema: macOS muestra su indicador y su sonido, y decide el paso."
                         ValueChanged="@(v => Set(a with { Feedback = v ? "system" : null }, "feedback"))" />
             break;
         case AudioMuteAction a:
-            <CheckField Label="Silenciar el micrófono del sistema" Value="@(a.Microphone == true)"
-                        Help="Silencia la entrada predeterminada del Mac si lo permite. El botón de Meet puede seguir mostrando el micrófono activo. Requiere aprobación."
+            <CheckField Label="El micrófono, en vez del sonido" Value="@(a.Microphone == true)"
+                        Help="Silencia la entrada predeterminada del Mac si lo permite. El botón de Meet puede seguir mostrando el micrófono activo. Necesita tu permiso."
                         ValueChanged="@(v => Set(a with { Microphone = v ? true : null, Feedback = null }, "microphone"))" />
-            <SelectField Label="Modo" Value="@a.Mode" Path="@P("mode")"
+            <SelectField Label="Qué hacer" Value="@a.Mode" Path="@P("mode")"
                          Options="@(ActionKinds.MuteModes.Select(m => (m, ActionKinds.MuteLabel(m))).ToList())"
                          ValueChanged="@(v => Set(a with { Mode = v }, "mode"))" />
             @if (a.Microphone != true)
@@ -155,19 +141,17 @@
 
             break;
         case PageGotoAction a:
-            <SelectField Label="Página" Value="@a.Page" Path="@P("page")" Placeholder="Elige una página…"
+            <SelectField Label="Página" Value="@a.Page" Path="@P("page")" Placeholder="Elegí una página…"
                          Options="@(Ctx.State.Profile.Pages.Select(p => (p.Id, p.Name ?? p.Id)).ToList())"
                          ValueChanged="@(v => Set(a with { Page = v }, "page"))" />
             break;
         case PageNextAction a:
-            <p class="help">Avanza a la página siguiente. Con una sola página no hace nada.</p>
-            <CheckField Label="Dar la vuelta" Value="@(a.Wrap != false)"
+                        <CheckField Label="Al llegar al final, volver al principio" Value="@(a.Wrap != false)"
                         Help="Desde la última página, vuelve a la primera."
                         ValueChanged="@(v => Set(a with { Wrap = v ? null : false }, "wrap"))" />
             break;
         case PagePreviousAction a:
-            <p class="help">Retrocede a la página anterior. Con una sola página no hace nada.</p>
-            <CheckField Label="Dar la vuelta" Value="@(a.Wrap != false)"
+                        <CheckField Label="Al llegar al principio, saltar al final" Value="@(a.Wrap != false)"
                         Help="Desde la primera página, salta a la última."
                         ValueChanged="@(v => Set(a with { Wrap = v ? null : false }, "wrap"))" />
             break;
@@ -178,7 +162,7 @@
             <p class="help">Activa el perfil anterior, en el orden de sus ids. Antes del primero salta al último.</p>
             break;
         case ProfileSwitchAction a:
-            <SelectField Label="Perfil" Value="@a.Profile" Path="@P("profile")" Placeholder="Elige un perfil…"
+            <SelectField Label="Perfil" Value="@a.Profile" Path="@P("profile")" Placeholder="Elegí un perfil…"
                          Options="@(Ctx.App.Profiles.Select(p => (p.Id, p.Name)).ToList())"
                          ValueChanged="@(v => Set(a with { Profile = v }, "profile"))" />
             break;
@@ -199,7 +183,7 @@
             break;
         case SequenceAction a:
             <SelectField Label="Si un paso falla" Value="@(a.OnError ?? "stop")" Path="@P("onError")"
-                         Options="@(new List<(string, string)> { ("stop", "Detener la secuencia"), ("continue", "Seguir con el siguiente paso") })"
+                         Options="@(new List<(string, string)> { ("stop", "Frenar ahí"), ("continue", "Seguir con el siguiente paso") })"
                          ValueChanged="@(v => Set(a with { OnError = v == "stop" ? null : v }, "onError"))" />
             <ol class="steps" aria-label="Pasos de la secuencia">
                 @for (var i = 0; i < (a.Steps?.Count ?? 0); i++)
@@ -252,7 +236,7 @@
             </div>
             @if ((a.Steps?.Count ?? 0) == 0)
             {
-                <small class="help">Una secuencia necesita al menos un paso.</small>
+                <small class="help">Agregá al menos un paso.</small>
             }
 
             break;
@@ -277,9 +261,6 @@
 
     // The coalescing key is the field's own pointer, so typing in one field is one undo step.
     private void Set(ProfileAction updated, string field) => Ctx.SetAction(Pointer, updated, Pointer.Pointer(field));
-
-    private void SetHotkey(HotkeyAction action, HotkeyParts parts) =>
-        Ctx.SetAction(Pointer, action with { Keys = N(parts.Format()) }, Pointer.Pointer("keys"));
 
     private void ChangeStepType(ActionPointer stepPointer, ProfileAction current, string? type)
     {

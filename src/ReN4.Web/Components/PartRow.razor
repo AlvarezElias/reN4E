@@ -1,0 +1,28 @@
+@* One line of the summary: what it is, how it is set, and the way in to change it. *@
+<button type="button" class="part-row" data-part="@Part" @onclick="Open">
+    <span class="part-name">@Name</span>
+    <span class="part-value @(Empty ? "muted" : "")">
+        @ChildContent
+        @if (Errors)
+        {
+            <span class="badge error">Revisar</span>
+        }
+        @if (Pending)
+        {
+            <span class="badge warn">Necesita tu permiso</span>
+        }
+    </span>
+    <span class="chevron" aria-hidden="true">›</span>
+</button>
+
+@code {
+    [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
+    [Parameter, EditorRequired] public string Part { get; set; } = "";
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public bool Empty { get; set; }
+    [Parameter] public bool Errors { get; set; }
+    [Parameter] public bool Pending { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private void Open() => Ctx.State.OpenPart(Part);
+}

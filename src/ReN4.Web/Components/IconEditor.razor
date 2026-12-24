@@ -7,7 +7,7 @@
 }
 
 <fieldset class="field icon-editor" disabled="@_busy">
-    <legend>Imagen</legend>
+    <legend class="visually-hidden">Imagen</legend>
     <div class="icon-row">
         <div class="icon-thumb" aria-hidden="true">
             @if (url is not null)
@@ -38,7 +38,7 @@
             <button type="button" class="btn small" @onclick="() => _gifs = true">Buscar GIF</button>
             @if (Icon is null && InheritedIcon is not null)
             {
-                <small class="help">Se muestra la imagen base.</small>
+                <small class="help">Sin una propia, usa la imagen de siempre.</small>
             }
             @if (Icon is { File: not null } or { GiphyId: not null })
             {

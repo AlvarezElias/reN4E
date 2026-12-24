@@ -63,8 +63,71 @@ public sealed class EditorContext(ProfileSession session, AppState app)
         }
     }
 
-    public bool IsActivePage(string pageId) =>
-        ActivationBlock is null && Live.IsShowing(ProfileId, pageId);
+    /// <summary>The page the N4E shows now, with or without unsaved changes here.</summary>
+    public bool IsActivePage(string pageId) => Live.IsShowing(ProfileId, pageId);
+
+    /// <summary>The N4E is using this profile, whichever its page.</summary>
+    public bool IsActiveProfile => Live.IsShowing(ProfileId, null);
+
+    public PageFollower Follower { get; } = new();
+
+    /// <summary>A key is being dragged or an action searched: not a moment to change the page.</summary>
+    public bool Occupied { get; set; }
+
+    private string? _wanted;
+    private bool _sending;
+
+    public void FollowDevice()
+    {
+        if (Session.State is { } state)
+            Follower.Observe(state, IsActiveProfile ? Live.Status?.ActivePageId : null, state.Part is not null || Occupied);
+    }
+
+    /// <summary>Opens a page here and, when both go together, on the N4E.</summary>
+    public Task OpenPageAsync(int index)
+    {
+        State.SelectPage(index);
+        Follower.Dismiss();
+        return Follower.Enabled ? ShowOnDeviceAsync() : Task.CompletedTask;
+    }
+
+    /// <summary>The device only has the pages of the saved version.</summary>
+    public bool IsSaved(Page page) => State.Saved.Pages.Any(p => p.Id == page.Id);
+
+    /// <summary>
+    /// Shows the current page on the N4E when it is using this profile. It works with unsaved changes: the device shows
+    /// the saved version of the page.
+    /// </summary>
+    public async Task ShowOnDeviceAsync()
+    {
+        if (!IsActiveProfile || State.CurrentPage is not { } page || !IsSaved(page)) return;
+        if (!_sending && IsActivePage(page.Id)) return;
+        _wanted = page.Id;
+        Follower.Asked(page.Id);
+        if (_sending) return;
+        _sending = true;
+        try
+        {
+            // One request at a time: after several quick clicks only the last page is worth asking for.
+            while (_wanted is { } target)
+            {
+                _wanted = null;
+                var result = await App.Api.ActivateProfileAsync(ProfileId, target);
+                if (result.IsOk && result.Value?.Ok == true || _wanted is not null) continue;
+                Follower.AskFailed();
+                Live.Notify(NoticeKind.Warning, result.Message ?? result.Value?.Message ?? "No se pudo cambiar la página del N4E.");
+            }
+        }
+        finally
+        {
+            _sending = false;
+        }
+    }
+
+    public ActionNames Names => new(
+        App.AppName,
+        id => State.Profile.Pages.FirstOrDefault(p => p.Id == id)?.Name ?? id,
+        id => App.Profiles.FirstOrDefault(p => p.Id == id)?.Name ?? id);
 
     public async Task ActivateAsync()
     {

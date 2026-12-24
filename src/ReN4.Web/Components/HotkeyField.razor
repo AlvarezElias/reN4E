@@ -1,0 +1,88 @@
+@* A keyboard shortcut: recorded by pressing it, or written by hand because the browser keeps some for itself. *@
+@implements IAsyncDisposable
+@inject IJSRuntime Js
+
+@{
+    var parts = HotkeyParts.Parse(Value);
+}
+
+<div class="hotkey">
+    <button type="button" class="hotkey-keys @(_recording ? "recording" : "")" @ref="_button" @onclick="Record" data-autofocus
+            aria-label="@(_recording ? "Apretá el atajo" : parts.Key.Length == 0 ? "Grabar un atajo" : $"Atajo {Value}. Grabar otro")">
+        @if (_recording)
+        {
+            <span>Apretá el atajo ahora…</span>
+        }
+        else if (parts.Symbols() is { Count: > 0 } symbols)
+        {
+            @foreach (var symbol in symbols)
+            {
+                <kbd>@symbol</kbd>
+            }
+            <span class="help">Cambiar</span>
+        }
+        else
+        {
+            <span>Hacé clic y apretá el atajo</span>
+        }
+    </button>
+    <span class="visually-hidden" role="status">@_status</span>
+</div>
+<details class="more-options">
+    <summary>Escribirlo a mano</summary>
+    <p class="help">El navegador se queda con algunos atajos, como ⌘W y ⌘T. Esos se cargan desde acá.</p>
+    <div class="chips">
+        <CheckField Label="⌃ Control" Value="parts.Ctrl" ValueChanged="v => Set(parts with { Ctrl = v })" />
+        <CheckField Label="⌥ Opción" Value="parts.Alt" ValueChanged="v => Set(parts with { Alt = v })" />
+        <CheckField Label="⇧ Mayúsculas" Value="parts.Shift" ValueChanged="v => Set(parts with { Shift = v })" />
+        <CheckField Label="⌘ Comando" Value="parts.Cmd" ValueChanged="v => Set(parts with { Cmd = v })" />
+    </div>
+    <TextField Label="Tecla" Value="@parts.Key" Path="@Path" Mono="true" Placeholder="4"
+               Help="Una letra, un número o un nombre: space, return, tab, left, f5…" ValueChanged="v => Set(parts with { Key = v.Trim() })" />
+</details>
+
+@code {
+    private ElementReference _button;
+    private DotNetObjectReference<HotkeyField>? _self;
+    private bool _recording;
+    private string? _status;
+
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public string? Path { get; set; }
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+    private Task Set(HotkeyParts parts) => ValueChanged.InvokeAsync(parts.Format());
+
+    private async Task Record()
+    {
+        if (_recording) return;
+        _self ??= DotNetObjectReference.Create(this);
+        _recording = true;
+        _status = "Apretá el atajo. Escape cancela.";
+        try
+        {
+            await using var module = await Js.InvokeAsync<IJSObjectReference>("import", "./js/shortcuts.js");
+            await module.InvokeVoidAsync("recordKeys", _button, _self);
+        }
+        catch (JSException)
+        {
+            _recording = false;
+            _status = "No se pudo grabar. Podés escribirlo a mano.";
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnRecorded(string? keys)
+    {
+        _recording = false;
+        _status = keys is null ? "" : "Atajo grabado.";
+        if (keys is not null) await Set(HotkeyParts.Parse(keys));
+        StateHasChanged();
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        _self?.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}
