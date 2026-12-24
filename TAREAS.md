@@ -20,7 +20,6 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 - **Última prueba del proyecto, por decisión del usuario:** suspender y despertar el Mac.
 - **Sin prioridad:** las importaciones de StreamDock. El usuario ya migró; no se persiguen las acciones que quedaron sin convertir.
 - **Por planear:** [rediseño del sitio](#t34--rediseño-del-sitio) con los agentes de diseño. Ahí se juntan las observaciones del usuario.
-- **Sin fusionar:** la rama `feature/dreamy-edison-23dbd8` (`183e7b6`, `dde6590`) corrige tests intermitentes del motor.
 
 ## Resumen
 
@@ -176,6 +175,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 | 2026-12-23 | T09 y T33 fusionadas en `develop` (`54d05cf`, `061e8fa`): 2.182 tests, app instalada con la misma firma. Corregido el test intermitente del motor (`affa31f`): los tests adelantaban el reloj falso antes de que la acción armara su temporizador. T30 especificada. |
 | 2026-12-23 | T30 fusionada en `develop` (`06499b2`): 2.203 tests, 12 manuales omitidos. Galería con vista 3D o plana, copia editable, plantillas propias y avisos de apps y aprobaciones. Al copiar se rechazan los enlaces que salen de la carpeta de la plantilla. Pendiente para T10: usar una plantilla con el N4E conectado. Más plantillas incluidas: T19. |
 | 2026-12-23 | **Prueba del usuario:** la app instalada, la vista 3D y las plantillas funcionan «bastante bien», sin detalle por control. `develop` pasa a `main` con el [PR 2](https://github.com/AlvarezElias/reN4E/pull/2) (`d0b7388`). Siguen sin confirmar el arranque al iniciar sesión y el silencio del micrófono (T31). |
+| 2026-12-24 | T34 anotada. Fusionada `feature/dreamy-edison-23dbd8`: repetía el arreglo de `0c569a3` y solo sumó una comprobación. Pasaron 2.203 tests y se omitieron 12 manuales. |
 
 ---
 
