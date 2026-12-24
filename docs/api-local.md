@@ -214,6 +214,7 @@ Para usar un icono en un perfil, el editor descarga la imagen y la sube con `PUT
 ### Apps instaladas
 
 - `GET /api/apps` devuelve `{ enabled, apps: [{ name, bundleId }] }` con `Cache-Control: no-store`. Sin permiso devuelve `enabled: false` y una lista vacía sin explorar carpetas.
+- `GET /api/apps/{id}/icon` devuelve el icono de esa app como PNG de 224×224, con lugar abajo para el texto. Usa el mismo permiso: sin él responde **403** y no explora carpetas. Responde **404** si la app no está o su icono no se puede leer.
 - `PUT /api/apps/settings` recibe y devuelve `{ enabled }`. Requiere la sesión local, el origen y el token CSRF. La preferencia `apps.installed` pertenece al usuario activo. La interfaz solicita aceptación explícita antes de activarla.
 
 Se buscan paquetes `.app` en `/Applications`, `/System/Applications` y `~/Applications`, hasta tres niveles de subcarpetas. Se omiten directorios ocultos, enlaces, apps auxiliares dentro de otros paquetes de aplicación e identificadores incompatibles. CoreFoundation lee los metadatos. Solo se devuelve un resultado por identificador. No se envían rutas ni se guarda el inventario en la base. Un perfil conserva el identificador elegido.

@@ -4,6 +4,9 @@ namespace ReN4.Host.Tests;
 
 public class AppListTests
 {
+    private static readonly byte[] OnePixel = Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+
     [Fact]
     public async Task Listing_requires_opt_in_and_stops_on_revocation()
     {
@@ -71,5 +74,30 @@ public class AppListTests
             ApiClient.Json("""{"enabled":true}"""), csrfToken: null);
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.False((await ApiClient.ReadAsync(await client.GetAsync("/api/apps"))).GetProperty("enabled").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Icons_need_the_same_permission_as_the_list()
+    {
+        var asked = new List<string>();
+        await using var host = await TestHost.StartAsync(configure: o => o with
+        {
+            AppScanner = _ => [],
+            AppIcon = (id, _) =>
+            {
+                asked.Add(id);
+                return id == "org.example.Editor" ? OnePixel : id == "org.example.Rota" ? [1, 2, 3] : null;
+            },
+        });
+        var client = await host.LoginAsync();
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/apps/org.example.Editor/icon")).StatusCode);
+        Assert.Empty(asked);
+
+        (await client.PutJsonAsync("/api/apps/settings", """{"enabled":true}""")).EnsureSuccessStatusCode();
+        using var icon = await client.GetAsync("/api/apps/org.example.Editor/icon");
+        Assert.Equal("image/png", icon.Content.Headers.ContentType?.MediaType);
+        Assert.Equal([0x89, 0x50, 0x4E, 0x47], (await icon.Content.ReadAsByteArrayAsync())[..4]);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/apps/org.example.Rota/icon")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/apps/org.example.Otra/icon")).StatusCode);
     }
 }

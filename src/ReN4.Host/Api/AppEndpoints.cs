@@ -1,5 +1,6 @@
 using ReN4.Core.Runtime;
 using ReN4.Platform.MacOS;
+using ReN4.Rendering;
 
 namespace ReN4.Host.Api;
 
@@ -22,6 +23,27 @@ internal static class AppEndpoints
             var apps = ReadInstalled(services, context.RequestAborted);
             context.Response.Headers.CacheControl = "no-store";
             await ApiHelpers.WriteJsonAsync(context, 200, new AppListResponse(apps is not null, apps ?? []), HostJsonContext.Default.AppListResponse);
+        });
+
+        app.MapGet("/api/apps/{id}/icon", async context =>
+        {
+            var id = ApiHelpers.RouteValue(context, "id")!;
+            if (services.Database.Preferences.GetBoolean(services.Workspace.Current.UserId, Preference) != true)
+            {
+                await ApiHelpers.ErrorAsync(context, StatusCodes.Status403Forbidden, "reN4 no tiene permiso para leer las apps instaladas.");
+                return;
+            }
+
+            if ((services.Options.AppIcon ?? InstalledApplications.Icon)(id, context.RequestAborted) is not { } icon
+                || AppIconImage.Compose(icon) is not { } png)
+            {
+                await ApiHelpers.ErrorAsync(context, StatusCodes.Status404NotFound, "Esa app no tiene un icono que reN4 pueda leer.");
+                return;
+            }
+
+            context.Response.ContentType = "image/png";
+            context.Response.Headers.CacheControl = "private, max-age=3600";
+            await context.Response.Body.WriteAsync(png, context.RequestAborted);
         });
 
         app.MapPut("/api/apps/settings", async context =>
