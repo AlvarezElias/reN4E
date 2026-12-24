@@ -26,6 +26,9 @@ public sealed record HostOptions
 
     internal Func<CancellationToken, IReadOnlyList<(string Name, string BundleId)>>? AppScanner { get; init; }
 
+    /// <summary>Finds the icon of an app by its id. Tests replace it so they never read the user's apps.</summary>
+    internal Func<string, CancellationToken, byte[]?>? AppIcon { get; init; }
+
     public TimeProvider? Clock { get; init; }
     public int MaxProfileBytes { get; init; } = DefaultMaxProfileBytes;
     public int MaxAssetBytes { get; init; } = DefaultMaxAssetBytes;

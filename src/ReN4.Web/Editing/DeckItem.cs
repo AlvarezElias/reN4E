@@ -101,7 +101,7 @@ public static class DeckItems
     private static DeckItem Strip(EditorState state, bool pending)
     {
         var common = IsCommon(state, ControlRef.Strip);
-        return new DeckItem(ControlRef.Strip, "Configurar deslizamientos" + (common ? " (común)" : ""))
+        return new DeckItem(ControlRef.Strip, "Configurar deslizamientos" + (common ? " (en todas las páginas)" : ""))
         {
             IsCommon = common,
             Errors = HasErrors(state, ControlRef.Strip),

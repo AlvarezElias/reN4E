@@ -4,6 +4,7 @@
 @inject AppState App
 @inject ShortcutService Shortcuts
 @inject NavigationManager Nav
+@inject IJSRuntime Js
 
 <PageTitle>@(Session.State?.Profile.Name ?? Id) · reN4</PageTitle>
 <NavigationLock OnBeforeInternalNavigation="Guard" ConfirmExternalNavigation="@(Session.State?.IsDirty == true)" />
@@ -50,21 +51,21 @@ else
                 <span class="save-state @(state.IsDirty ? "dirty" : "clean")" role="status">
                     @(Session.Saving ? "Guardando…" : state.IsDirty ? "Cambios sin guardar" : "Guardado")
                 </span>
-                @if (_ctx.ActivationBlock is { } reason)
+                @if (_ctx.IsActiveProfile)
+                {
+                    <span class="badge ok" role="status">En el N4E</span>
+                    @if (!_ctx.Follower.Enabled && state.CurrentPage is { } page && !_ctx.IsActivePage(page.Id) && _ctx.IsSaved(page))
+                    {
+                        <button class="btn small" @onclick="_ctx.ShowOnDeviceAsync">Mostrar esta página en el N4E</button>
+                    }
+                }
+                else if (_ctx.ActivationBlock is { } reason)
                 {
                     <span class="muted" role="status">@reason</span>
                 }
-                else if (state.CurrentPage is { } page)
+                else
                 {
-                    var active = state.Profile.Pages.FirstOrDefault(p => _ctx.IsActivePage(p.Id));
-                    @if (active is not null)
-                    {
-                        <span class="badge ok" role="status">Página «@(active.Name ?? active.Id)» activa en el N4E</span>
-                    }
-                    @if (active?.Id != page.Id)
-                    {
-                        <button class="btn small" @onclick="_ctx.ActivateAsync">@(active is null ? "Activar en el equipo" : $"Mostrar «{page.Name ?? page.Id}»")</button>
-                    }
+                    <button class="btn small" @onclick="_ctx.ActivateAsync">Activar en el equipo</button>
                 }
                 <span class="spacer"></span>
                 <button class="btn primary save-profile" disabled="@(Session.Saving || (!state.IsDirty && Session.LoadKind == LoadKind.Loaded))" @onclick="Save"
@@ -100,16 +101,20 @@ else
 
             <div class="editor-main">
                 <section class="deck-wrap" aria-label="Réplica del equipo">
-                    <div class="deck-tools row">
-                        <strong>Tu N4E</strong>
-                        <span class="spacer"></span>
-                        <AssistantDialog Current="state.Profile" HasUnsavedChanges="state.IsDirty" OnReplaced="Reload" />
-                        <button class="btn" disabled="@(!state.CanUndo)" @onclick="Undo" title="Deshacer (Ctrl/Cmd+Z)">Deshacer</button>
-                        <button class="btn" disabled="@(!state.CanRedo)" @onclick="Redo" title="Rehacer (Ctrl/Cmd+Mayús+Z)">Rehacer</button>
-                    </div>
-                    <DeckStage OnPick="OpenControl" />
+                    <DeckStage OnPick="OpenControl">
+                        <Tools>
+                            <strong>Tu N4E · @(state.CurrentPage?.Name ?? state.CurrentPage?.Id)</strong>
+                            <button type="button" class="icon-btn" disabled="@(!state.CanUndo)" @onclick="Undo" aria-label="Deshacer" title="Deshacer (⌘Z)">
+                                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4 3.5 8l4 4M3.8 8h7.7a4.5 4.5 0 0 1 0 9H8" /></svg>
+                            </button>
+                            <button type="button" class="icon-btn" disabled="@(!state.CanRedo)" @onclick="Redo" aria-label="Rehacer" title="Rehacer (⇧⌘Z)">
+                                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12.5 4 4 4-4 4M16.2 8H8.5a4.5 4.5 0 0 0 0 9H12" /></svg>
+                            </button>
+                            <AssistantDialog Current="state.Profile" HasUnsavedChanges="state.IsDirty" OnReplaced="Reload" />
+                        </Tools>
+                    </DeckStage>
                     <div class="profile-tools" role="group" aria-label="Herramientas del perfil">
-                        @TabButton(Tab.Control, state.Selected?.Label ?? "Editar controles")
+                        @TabButton(Tab.Control, "Configurar")
                         @TabButton(Tab.Profile, "Ajustes del perfil")
                         @TabButton(Tab.Approvals, "Aprobaciones", Session.Approvals.Count(a => !a.Approved && a.Approvable))
                         @TabButton(Tab.Issues, "Problemas", state.Issues.All.Count)
@@ -126,30 +131,9 @@ else
                                 break;
                             case Tab.Control:
                                 <div class="start-edit">
-                                    <h2>¿Qué querés configurar?</h2>
-                                    <p>Elegí un control en la vista previa. Presionarlo en el N4E puede ejecutar su acción.</p>
-                                    <h3>Teclas</h3>
-                                    <p>Elegí una de las diez teclas para asignar una acción, un atajo o una imagen. En la vista plana, arrastrala sobre otra para intercambiarlas.</p>
-                                    <h3>Pantalla táctil</h3>
-                                    <p>Cambiá la imagen o la acción al tocar cada zona.</p>
-                                    <div class="row">
-                                        @for (var i = 1; i <= 4; i++)
-                                        {
-                                            var zone = ControlRef.Zone(i);
-                                            <button class="btn" @onclick="() => state.Select(zone)">@zone.Label</button>
-                                        }
-                                    </div>
-                                    <h3>Perillas</h3>
-                                    <p>Elegí qué pasa al girar o presionar.</p>
-                                    <div class="row">
-                                        @for (var i = 1; i <= 4; i++)
-                                        {
-                                            var dial = ControlRef.Knob(i);
-                                            var spec = EffectiveControls.Knob(state.Profile, state.PageIndex, dial.Id);
-                                            <button class="btn" @onclick="() => state.Select(dial)">@(spec?.Title ?? dial.Label)</button>
-                                        }
-                                    </div>
-                                    <button class="btn swipe-action" @onclick="() => state.Select(ControlRef.Strip)">↔ Configurar deslizamientos</button>
+                                    <h2>Elegí una tecla o una perilla</h2>
+                                    <p>Tocala en la réplica para ver qué hace y cambiarla.</p>
+                                    <button type="button" class="btn swipe-action" @onclick="() => state.Select(ControlRef.Strip)">↔ Deslizar el dedo por la pantalla táctil</button>
                                 </div>
                                 break;
                             case Tab.Profile:
@@ -233,6 +217,7 @@ else
         Shortcuts.SaveRequested += OnSaveShortcut;
         Shortcuts.UndoRequested += OnUndoShortcut;
         Shortcuts.RedoRequested += OnRedoShortcut;
+        Shortcuts.BackRequested += OnBackShortcut;
     }
 
     protected override async Task OnParametersSetAsync()
@@ -241,10 +226,24 @@ else
         _loadedId = Id;
         _loading = true;
         _tab = Tab.Control;
+        await ReadSamePageAsync();
         var outcome = await Session.LoadAsync(Id, App.ProfileIds);
         _loadMessage = outcome.Message ?? (outcome.Kind == LoadKind.Failed ? "El archivo del perfil tiene errores." : null);
         Watch(Session.State);
+        _ctx.FollowDevice();
         _loading = false;
+    }
+
+    private async Task ReadSamePageAsync()
+    {
+        try
+        {
+            _ctx.Follower.Enabled = await Js.InvokeAsync<string?>("localStorage.getItem", PageTabs.StorageKey) != "false";
+        }
+        catch (JSException)
+        {
+            // Storage can be blocked: both change page together, as the first time.
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -273,6 +272,7 @@ else
         // Picking a control always brings its panel forward.
         if (Session.State?.Selected is { } selected && selected != _lastSelected) _tab = Tab.Control;
         _lastSelected = Session.State?.Selected;
+        if (!_loading) _ctx.FollowDevice();
         InvokeAsync(StateHasChanged);
     }
 
@@ -323,10 +323,18 @@ else
 
     private void OnRedoShortcut() => InvokeAsync(Redo);
 
+    private void OnBackShortcut() => InvokeAsync(() =>
+    {
+        if (_tab == Tab.Control && Session.State is { Part: { } part } state) state.OpenPart(ControlParts.Parent(part));
+    });
+
     private async Task Save()
     {
         if (Session.State is null || Session.Saving) return;
+        // A page created since the last save reaches the N4E now: show it there if both go together.
+        var arriving = _ctx.Follower.Enabled && Session.State.CurrentPage is { } page && !_ctx.IsSaved(page) ? page.Id : null;
         var outcome = await Session.SaveAsync();
+        if (outcome.Kind == SaveKind.Saved && arriving is not null && Session.State?.CurrentPage?.Id == arriving) await _ctx.ShowOnDeviceAsync();
         switch (outcome.Kind)
         {
             case SaveKind.Saved:
@@ -409,6 +417,7 @@ else
         Shortcuts.SaveRequested -= OnSaveShortcut;
         Shortcuts.UndoRequested -= OnUndoShortcut;
         Shortcuts.RedoRequested -= OnRedoShortcut;
+        Shortcuts.BackRequested -= OnBackShortcut;
         Watch(null);
         return ValueTask.CompletedTask;
     }

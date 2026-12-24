@@ -167,6 +167,7 @@ public sealed class ProfileSession(ApiClient api, TimeProvider? clock = null)
     {
         if (State is not { } state || ProfileId is not { } id) return new SaveOutcome(SaveKind.Failed, "No hay un perfil abierto.");
         if (!state.IsDirty && LoadKind == LoadKind.Loaded) return new SaveOutcome(SaveKind.NothingToSave);
+        state.FinishAction();
         if (state.Issues.Errors > 0)
         {
             return new SaveOutcome(SaveKind.Invalid, "El perfil tiene errores. Corrígelos para poder guardar.");

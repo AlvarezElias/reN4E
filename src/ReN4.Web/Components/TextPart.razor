@@ -1,0 +1,25 @@
+@* The text of a control, with a meter that tells how it will look on the device. *@
+@{
+    var fit = KeyPreview.Fit(Value, Style, Width);
+    var state = fit.Cut ? "cut" : fit.Shrunk ? "shrunk" : "fits";
+}
+
+<TextField Label="Texto" Value="@Value" Path="@(Path + "/title")" Placeholder="@Placeholder" Multiline="true" Rows="2" CssClass="big-text"
+           ValueChanged="ValueChanged" />
+<div class="text-fit @state">
+    <meter min="0" max="1" low="0.96" high="0.99" optimum="0" value="@(fit.Cut ? "1" : fit.Shrunk ? "0.97" : fit.Fill.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))" aria-label="Lugar que ocupa el texto"></meter>
+    <span role="status">
+        @(fit.Cut ? "No entra: se corta con «…». Acortalo un poco."
+            : fit.Shrunk ? fit.Size <= 11 ? "Entra, pero con letra muy chica." : "Se achica un poco para entrar."
+            : fit.Fill == 0 ? "Enter hace un segundo renglón." : "Entra bien.")
+    </span>
+</div>
+
+@code {
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public KeyStyle? Style { get; set; }
+    [Parameter] public int Width { get; set; } = KeyPreview.KeySize;
+    [Parameter, EditorRequired] public string Path { get; set; } = "";
+    [Parameter] public string? Placeholder { get; set; }
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+}

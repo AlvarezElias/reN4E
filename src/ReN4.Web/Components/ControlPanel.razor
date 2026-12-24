@@ -1,215 +1,482 @@
+@* The selected control: a short summary, or the one part of it being edited. Never both. *@
 @inject ShortcutService Shortcuts
-@* The editing panel of the selected key, knob, zone or strip. *@
+
 @{
-    var control = Ctx.State.Selected!.Value;
-    var pageIndex = Ctx.State.PageIndex;
-    var profile = Ctx.State.Profile;
-    var owner = EffectiveControls.OwnerIndex(profile, pageIndex, control);
-    var common = owner == ActionPointer.CommonIndex;
-    var basePath = IssueIndex.ControlPointer(owner, control);
-    var key = control.Kind == ControlKind.Key ? ProfileOps.GetKey(profile, pageIndex, control.Id) : null;
-    var knob = control.Kind is ControlKind.Knob or ControlKind.Zone
-        ? EffectiveControls.Knob(profile, pageIndex, control.Id)
-        : null;
-    var live = Ctx.IsLit(control);
+    var state = Ctx.State;
+    var control = state.Selected!.Value;
+    var isKey = control.Kind == ControlKind.Key;
+    var isDial = control.Kind is ControlKind.Knob or ControlKind.Zone;
+    var key = isKey ? ProfileOps.GetKey(state.Profile, state.PageIndex, control.Id) : null;
+    var knob = isDial ? EffectiveControls.Knob(state.Profile, state.PageIndex, control.Id) : null;
+    var main = isDial ? ControlRef.Knob(int.Parse(control.Id)) : control;
+    var owner = EffectiveControls.OwnerIndex(state.Profile, state.PageIndex, main);
+    var path = IssueIndex.ControlPointer(owner, main);
     var states = key?.States ?? knob?.States;
-    var editingState = control.Kind is ControlKind.Key or ControlKind.Knob && states is not null
-        && Ctx.State.StateIndex >= 0 && Ctx.State.StateIndex < states.Count;
+    var source = key?.StateSource ?? knob?.StateSource;
+    var part = state.Part;
+    var inState = ControlParts.InState(part) && states is not null;
+    var stateIndex = inState ? Math.Clamp(state.StateIndex, 0, states!.Count - 1) : -1;
+    var shown = states is null ? default : state.Preview(main, states);
+    var screen = isKey ? KeyPreview.ForKey(key is null ? null : states is null ? key : shown.Apply(key))
+        : isDial ? KeyPreview.ForZone(knob is null || states is null ? knob : shown.Apply(knob), shown.Style)
+        : null;
+    var title = key?.Title ?? knob?.Title;
+    var symbol = isDial ? ZoneSymbol.For(knob) : null;
+    var width = isKey ? KeyPreview.KeySize : KeyPreview.ZoneWidth;
+    var empty = isKey && key is null || isDial && (knob is null || ProfileOps.KnobIsEmpty(knob)) && Action("onTap") is null;
+    var name = title?.ReplaceLineEndings(" ") ?? (empty ? isKey ? "Tecla vacía" : "Perilla vacía" : symbol?.Name ?? (isKey ? "Tecla sin texto" : isDial ? "Perilla sin texto" : "Deslizar"));
 }
 
-<div class="control-panel" aria-label="@($"Edición de {control.Label.ToLowerInvariant()}")">
-    <div class="panel-head">
-        <h2>@control.Label <small class="muted">· página "@(Ctx.State.CurrentPage?.Name ?? Ctx.State.CurrentPage?.Id)"</small></h2>
-        @if (live)
+<div class="control-panel" role="group" @ref="_root" aria-label="@($"Edición de {control.Label.ToLowerInvariant()}")">
+    <div class="panel-head @(part is null ? "" : "in-part")">
+        @if (part is null)
         {
-            <span class="badge ok" role="status">En uso en el equipo</span>
+            @if (screen is not null)
+            {
+                <span class="mini-screen @(isKey ? "" : "wide")" aria-hidden="true"><TileSvg Preview="screen" IconUrl="@Ctx.ScreenImageUrl(screen)" /></span>
+            }
+            <div class="panel-title">
+                <h2 tabindex="-1">@name</h2>
+                <small class="muted">@control.Place</small>
+            </div>
+            @if (Ctx.IsLit(control))
+            {
+                <span class="badge ok" role="status">En uso</span>
+            }
+            <button type="button" class="icon-btn" aria-label="Cerrar" title="Cerrar" @onclick="() => state.Select(null)">×</button>
         }
-        <button type="button" class="btn small" @onclick="() => Ctx.State.Select(null)">Cerrar</button>
+        else
+        {
+            <button type="button" class="btn small back" title="Volver (Escape)" @onclick="Back"><span aria-hidden="true">‹</span> Listo</button>
+            <h2 tabindex="-1">@PartTitle(part, source, stateIndex)</h2>
+            @if (screen is not null)
+            {
+                <span class="mini-screen @(isKey ? "" : "wide")" aria-hidden="true"><TileSvg Preview="screen" IconUrl="@Ctx.ScreenImageUrl(screen)" /></span>
+            }
+        }
     </div>
 
-    @if (!editingState && control.Kind != ControlKind.Strip)
+    <div class="panel-part" @key="(control, part)">
+    @if (part is null && empty)
     {
-        <div class="edit-links row">
-            <button class="btn" @onclick="() => Shortcuts.RevealAsync(actions)">Configurar acciones</button>
-            <button class="btn" @onclick="() => Shortcuts.RevealAsync(appearance)">Texto e imagen</button>
-            @if (control.Kind == ControlKind.Key)
+        <p class="question">@(isKey ? "¿Qué querés que haga?" : "¿Qué querés que haga al girarla?")</p>
+        <ActionFinder Slot="@(isKey ? "onPress" : ControlParts.Turn)" Question="@(isKey ? "¿Qué querés que haga?" : "¿Qué querés que haga al girarla?")"
+                      OnChoose="item => Choose(item, SlotPointer(isKey ? Press : ControlParts.Turn))" />
+        <div class="part-actions other-starts">
+            @if (isDial)
             {
-                <button class="btn" @onclick="() => Shortcuts.RevealAsync(colors)">Fondo y tipografía</button>
+                <button type="button" class="link" @onclick="() => state.OpenPart(Press)">Empezar por presionarla</button>
+            }
+            <button type="button" class="link" @onclick="() => state.OpenPart(ControlParts.Text)">Solo ponerle texto</button>
+            <button type="button" class="link" @onclick="() => state.OpenPart(ControlParts.Image)">Solo ponerle una imagen</button>
+            @if (isKey && state.Clipboard is not null)
+            {
+                <button type="button" class="link" @onclick="Paste">Pegar la tecla copiada</button>
+            }
+            @if (isDial && EffectiveControls.ProfileDefines(state.Profile, main))
+            {
+                <button type="button" class="link" @onclick="() => state.OpenPart(ControlParts.Scope)">Usar la de las demás páginas</button>
+            }
+        </div>
+    }
+    else if (part is null)
+    {
+        <div class="part-list">
+            @if (isDial && Action(Left) is null && Action(Right) is null)
+            {
+                <PartRow Part="@ControlParts.Turn" Name="Al girar" Empty="true">Nada todavía</PartRow>
+            }
+            else if (isDial)
+            {
+                @SlotRow(Left, "Al girar a la izquierda")
+                @SlotRow(Right, "Al girar a la derecha")
+            }
+            @if (!isDial && !isKey)
+            {
+                @SlotRow("onSwipeLeft", "Hacia la izquierda")
+                @SlotRow("onSwipeRight", "Hacia la derecha")
             }
             else
             {
-                var other = new ControlRef(control.Kind == ControlKind.Zone ? ControlKind.Knob : ControlKind.Zone, control.Id);
-                <button class="btn" @onclick="() => Ctx.State.Select(other)">Editar @other.Label.ToLowerInvariant()</button>
+                @SlotRow(Press, "Al presionar")
+            }
+            @if (Action(Hold) is not null)
+            {
+                @SlotRow(Hold, "Al mantenerla")
+            }
+            @if (Action(Release) is not null)
+            {
+                @SlotRow(Release, "Al soltar")
+            }
+            @if (isDial)
+            {
+                @SlotRow(Tap, "Al tocar la pantalla", Action(Press) is null ? "Nada todavía" : "Lo mismo que al presionar")
             }
         </div>
-    }
-
-    @if (states is not null && control.Kind is ControlKind.Key or ControlKind.Knob)
-    {
-        <StateEditor Control="control" Owner="owner" States="states" Source="@(key?.StateSource ?? knob?.StateSource)"
-                     BaseTitle="@(key?.Title ?? knob?.Title)" BaseStyle="key?.Style" BaseIcon="@(key?.Icon ?? knob?.Icon)"
-                     Path="@basePath" OnReview="OnReviewApproval" @key="basePath" />
-    }
-
-    @if (!editingState)
-    {
-        @if (control.Kind == ControlKind.Key)
+        @if (isKey || isDial)
         {
-            <h3 tabindex="-1" @ref="appearance">Texto e imagen</h3>
-            <TextField Label="Texto de la tecla" Value="@key?.Title" Path="@(basePath + "/title")" Placeholder="Ej. Reunión"
-                       Multiline="true" Rows="2" Help="Presioná Enter para escribir en dos líneas."
-                       ValueChanged="@(v => UpdateKey(k => k with { Title = ProfileOps.NullIfEmpty(v) }, basePath + "/title"))" />
-            <IconEditor Icon="@key?.Icon" Path="@(basePath + "/icon")" Name="@control.Label"
-                        IconChanged="i => UpdateKey(k => k with { Icon = i })" />
-        }
-        else if (control.Kind is ControlKind.Knob or ControlKind.Zone)
-        {
-            var dial = new ControlRef(ControlKind.Knob, control.Id);
-            var dialOwner = EffectiveControls.OwnerIndex(profile, pageIndex, dial);
-            var dialPath = IssueIndex.ControlPointer(dialOwner, dial);
-            var symbol = ZoneSymbol.For(knob);
-            <h3 tabindex="-1" @ref="appearance">Pantalla sobre la perilla @control.Id</h3>
-            @if (dialOwner == ActionPointer.CommonIndex)
-            {
-                <p class="help">El texto y la imagen se comparten en todas las páginas que usan esta perilla.</p>
-            }
-            @if (states is not null && control.Kind == ControlKind.Zone)
-            {
-                <p class="help">Esta es la imagen base. Para cambiar la de cada estado, elegí «Editar perilla @control.Id».</p>
-            }
-            <TextField Label="Texto en pantalla" Value="@knob?.Title" Path="@(dialPath + "/title")" Placeholder="Ej. Volumen"
-                       ValueChanged="@(v => UpdateKnob(k => k with { Title = ProfileOps.NullIfEmpty(v) }, dialPath + "/title"))" />
-            <IconEditor Icon="@knob?.Icon" Symbol="symbol" Path="@(dialPath + "/icon")" Name="@control.Label"
-                        IconChanged="i => UpdateKnob(k => k with { Icon = i })" />
-        }
-
-        <div class="slots">
-            <h3 tabindex="-1" @ref="actions">Acciones</h3>
-            @if (control.Kind == ControlKind.Zone)
-            {
-                <p class="help">Si dejás el toque sin acción, al soltar se ejecuta lo mismo que al presionar la perilla @control.Id.</p>
-            }
-            else if (control.Kind == ControlKind.Strip)
-            {
-                <p class="help">Deslizá el dedo de un extremo al otro de la pantalla táctil.</p>
-            }
-            else if (control.Kind == ControlKind.Knob)
-            {
-                <p class="help">Cada paso del giro ejecuta la acción una vez.</p>
-            }
-            @foreach (var slot in control.Slots)
-            {
-                <ActionSlot Pointer="ActionPointer.Of(EffectiveControls.OwnerIndex(profile, pageIndex, control, slot.Name), control, slot.Name)" Label="@slot.Label" OnReview="OnReviewApproval" @key="@(control.Path + slot.Name)" />
-            }
-        </div>
-        @if (control.Kind == ControlKind.Key)
-        {
-            <h3 tabindex="-1" @ref="colors">Fondo y tipografía</h3>
-            <StyleEditor Style="@key?.Style" Path="@(basePath + "/style")"
-                         StyleChanged="@(c => UpdateKey(k => k with { Style = c.Style }, basePath + "/style/" + c.Field))" />
-            <div class="panel-foot">
-                <button type="button" class="btn small" @onclick="() => Ctx.State.CopyKey(control.Id)" disabled="@(key is null)">Copiar tecla</button>
-                <button type="button" class="btn small" @onclick="Paste" disabled="@(Ctx.State.Clipboard is null)">Pegar aquí</button>
-                <button type="button" class="btn small danger" @onclick="Clear" disabled="@(key is null)">Vaciar tecla</button>
+            <div class="part-list">
+                <PartRow Part="@ControlParts.Text" Name="Texto" Empty="@(title is null)" Errors="@Errors("title")">@(title?.ReplaceLineEndings(" ") ?? "Sin texto")</PartRow>
+                @ImageRow(ControlParts.Image, key?.Icon ?? knob?.Icon, symbol, path)
+                @if (isKey)
+                {
+                    <PartRow Part="@ControlParts.Background" Name="Fondo" Errors="@Errors("style/background")">@BackgroundValue(key?.Style)</PartRow>
+                }
+                @if (states is not null)
+                {
+                    <PartRow Part="@ControlParts.States" Name="Cambia de aspecto" Errors="@(Errors("states") || Errors("stateSource"))">@string.Join(" / ", states.Take(3).Select((_, i) => StateEditor.LabelOf(source, i)))</PartRow>
+                }
             </div>
         }
-        @if (states is null && control.Kind is ControlKind.Key or ControlKind.Knob)
-        {
-            <h3>Estados</h3>
-            <StateEditor Control="control" Owner="owner" Path="@basePath" OnReview="OnReviewApproval" @key="basePath" />
-        }
-    }
-    @if (control.Kind != ControlKind.Key)
-    {
-        <div class="scope" role="group" aria-label="Alcance del control">
-            @if (control.Kind == ControlKind.Zone)
+        <div class="part-list">
+            @if (isKey && Action(Hold) is null)
             {
-                <h3>¿Dónde se aplica el toque?</h3>
+                <button type="button" class="part-add" data-part="@Hold" @onclick="() => state.OpenPart(Hold)">+ Que haga otra cosa al mantenerla presionada</button>
             }
-            @if (common)
+            @if (!isKey)
             {
-                <p class="help"><span class="badge ok">Común</span> Los cambios se aplican a todas las páginas que comparten este control.</p>
-                <div class="panel-foot">
-                    <button type="button" class="btn small" @onclick="() => Ctx.Edit(p => ProfileOps.MakeLocal(p, pageIndex, control))">Solo en esta página</button>
-                    @if (control.Kind != ControlKind.Strip)
-                    {
-                        <button type="button" class="btn small" @onclick="() => Ctx.Edit(p => ProfileOps.BlankHere(p, pageIndex, control))"
-                                title="@(control.Kind == ControlKind.Zone ? "Tocar la zona seguirá ejecutando lo que hace presionar la perilla de abajo, si tiene acción." : null)">Dejar vacía en esta página</button>
-                    }
-                </div>
-                @if (control.Kind == ControlKind.Zone)
-                {
-                    <p class="help">Una zona vacía en esta página sigue haciendo lo que hace presionar la perilla de abajo, si esa perilla tiene acción.</p>
-                }
+                <PartRow Part="@ControlParts.Scope" Name="Dónde está">@ScopeValue(main, control)</PartRow>
             }
-            else if (EffectiveControls.PageDefines(profile, pageIndex, control))
+            @if (isKey)
             {
-                var profileDefines = EffectiveControls.ProfileDefines(profile, control);
-                <div class="panel-foot">
-                    @if (profileDefines)
-                    {
-                        <button type="button" class="btn small" @onclick="() => Ctx.Edit(p => ProfileOps.UseCommon(p, pageIndex, control))">Usar versión compartida</button>
-                        <button type="button" class="btn small" @onclick="() => confirmReplace = true">Compartir esta versión</button>
-                    }
-                    else
-                    {
-                        <button type="button" class="btn small" @onclick="() => Ctx.Edit(p => ProfileOps.MakeCommon(p, pageIndex, control))">Usar en todas las páginas</button>
-                    }
-                </div>
-                @if (profileDefines)
-                {
-                    <p class="help">Esta página tiene su propia versión. Las demás pueden seguir usando la compartida.</p>
-                }
+                <PartRow Part="@ControlParts.More" Name="Más" Empty="true">@(states is null ? "Cambiar de aspecto, copiar, vaciar" : "Al soltar, copiar, vaciar")</PartRow>
+            }
+            else if (isDial && states is null)
+            {
+                <button type="button" class="part-add" data-part="@ControlParts.States" @onclick="() => state.OpenPart(ControlParts.States)">+ Que cambie de aspecto según lo que pase</button>
             }
         </div>
     }
-
+    else
+    {
+        var leaf = ControlParts.Leaf(part);
+        var layer = inState ? states![stateIndex] : new ControlState { Title = title, Icon = key?.Icon ?? knob?.Icon, Style = key?.Style };
+        var layerPath = inState ? $"{path}/states/{stateIndex}" : path;
+        var baseStyle = key?.Style;
+        @switch (leaf)
+        {
+            case ControlParts.Text:
+                <TextPart Value="@layer.Title" Style="@(layer.Style ?? baseStyle)" Width="width" Path="@layerPath" Placeholder="@(inState ? title ?? "Ej. Reunión" : isKey ? "Ej. Reunión" : "Ej. Volumen")"
+                          ValueChanged="@(v => EditLayer(s => s with { Title = ProfileOps.NullIfEmpty(v) }, layerPath + "/title"))" />
+                @if (isKey || inState)
+                {
+                    <StyleEditor Style="@(layer.Style ?? baseStyle)" Path="@(layerPath + "/style")"
+                                 StyleChanged="@(c => EditLayer(s => s with { Style = c.Style }, layerPath + "/style/" + c.Field))" />
+                }
+                break;
+            case ControlParts.Image:
+                <IconEditor Icon="@layer.Icon" InheritedIcon="@(inState ? key?.Icon ?? knob?.Icon : null)" Symbol="@(inState ? null : symbol)" Path="@(layerPath + "/icon")"
+                            Name="@control.Label" IconChanged="i => EditLayer(s => s with { Icon = i })" />
+                break;
+            case ControlParts.Background:
+                <StyleEditor Background="true" Style="@(layer.Style ?? baseStyle)" Path="@(layerPath + "/style")"
+                             StyleChanged="@(c => EditLayer(s => s with { Style = c.Style }, layerPath + "/style/" + c.Field))" />
+                @if (inState && layer.Style is not null && baseStyle is not null)
+                {
+                    <button type="button" class="link" @onclick="() => EditLayer(s => s with { Style = null })">Usar el fondo y las letras de siempre</button>
+                }
+                break;
+            case ControlParts.Turn:
+                <ActionFinder Slot="@ControlParts.Turn" Question="¿Qué querés que haga al girarla?" OnChoose="item => Choose(item, SlotPointer(ControlParts.Turn))" />
+                <div class="part-actions other-starts">
+                    <button type="button" class="link" @onclick="() => state.OpenPart(Left)">Solo hacia la izquierda</button>
+                    <button type="button" class="link" @onclick="() => state.OpenPart(Right)">Solo hacia la derecha</button>
+                </div>
+                break;
+            case ControlParts.States:
+                <StateEditor Control="main" Owner="owner" States="states" Source="source" Path="@path">
+                    @{
+                        var look = states![Math.Clamp(state.StateIndex, 0, states.Count - 1)];
+                        var lookPath = $"{path}/states/{Math.Clamp(state.StateIndex, 0, states.Count - 1)}";
+                        var press = Pointer(Press) with { StateIndex = Math.Clamp(state.StateIndex, 0, states.Count - 1) };
+                    }
+                    <div class="part-list">
+                        <PartRow Part="@ControlParts.OfState(ControlParts.Text)" Name="Texto" Empty="@(look.Title is null)">@(look.Title ?? "El de siempre")</PartRow>
+                        @ImageRow(ControlParts.OfState(ControlParts.Image), look.Icon, null, lookPath, "La de siempre")
+                        <PartRow Part="@ControlParts.OfState(ControlParts.Background)" Name="Fondo" Empty="@(look.Style is null)">
+                            @if (look.Style is null)
+                            {
+                                <text>El de siempre</text>
+                            }
+                            else
+                            {
+                                @BackgroundValue(look.Style)
+                            }
+                        </PartRow>
+                        <PartRow Part="@ControlParts.OfState(Press)" Name="Al presionar" Empty="@(look.OnPress is null)" Errors="@state.Issues.HasErrorsWithin(press.ToString())" Pending="Pending(press)">
+                            @(look.OnPress is null ? "Lo de siempre" : ActionSummary.Describe(look.OnPress, Ctx.Names))
+                        </PartRow>
+                    </div>
+                </StateEditor>
+                break;
+            case ControlParts.Scope:
+                <ScopeEditor Control="main" Title="@(isDial ? "La perilla, su texto y su imagen" : null)" />
+                @if (isDial && (EffectiveControls.ProfileDefines(state.Profile, ControlRef.Zone(int.Parse(control.Id))) || EffectiveControls.PageDefines(state.Profile, state.PageIndex, ControlRef.Zone(int.Parse(control.Id)))))
+                {
+                    <ScopeEditor Control="ControlRef.Zone(int.Parse(control.Id))" Title="Lo que hace al tocar la pantalla" />
+                }
+                break;
+            case ControlParts.More:
+                <div class="part-list">
+                    @if (states is null)
+                    {
+                        <PartRow Part="@ControlParts.States" Name="Cambiar de aspecto" Empty="true">Según el Mac, una app o cada vez que la apretás</PartRow>
+                    }
+                    @if (Action(Release) is null)
+                    {
+                        <PartRow Part="@Release" Name="Al soltar" Empty="true">Nada</PartRow>
+                    }
+                </div>
+                <div class="part-actions">
+                    <button type="button" class="btn small" @onclick="Copy">Copiar la tecla</button>
+                    <button type="button" class="btn small" disabled="@(state.Clipboard is null)" @onclick="Paste">Pegar acá</button>
+                    <button type="button" class="btn small danger" @onclick="Clear">Vaciar la tecla</button>
+                </div>
+                break;
+            default:
+                <ActionPart Pointer="@(inState ? Pointer(leaf) with { StateIndex = stateIndex } : Pointer(leaf))" Question="@($"¿Qué querés que haga {LowerFirst(ControlRef.SlotLabel(leaf))}?")"
+                            Note="@(leaf == Tap && Action(Press) is not null ? "Si no elegís nada, hace lo mismo que al presionar la perilla." : inState ? "Si no elegís nada, hace lo de siempre." : null)"
+                            OnChoose="item => Choose(item, inState ? Pointer(leaf) with { StateIndex = stateIndex } : Pointer(leaf))" OnReview="OnReviewApproval" />
+                break;
+        }
+    }
+    </div>
 </div>
 
-@if (confirmReplace)
-{
-    <ConfirmDialog Title="Reemplazar la común" ConfirmText="Reemplazar" Danger="true"
-                   OnCancel="() => confirmReplace = false" OnConfirm="ReplaceCommon">
-        <p>El control común de todas las páginas se reemplaza con el de esta página. Las demás páginas que lo usan cambiarán.</p>
-    </ConfirmDialog>
-}
-
 @code {
-    private ElementReference actions, appearance, colors;
-    private bool confirmReplace;
+    private const string Press = "onPress", Hold = "onLongPress", Release = "onRelease", Left = "onRotateLeft", Right = "onRotateRight", Tap = "onTap";
 
-    private void ReplaceCommon()
-    {
-        confirmReplace = false;
-        var control = Ctx.State.Selected!.Value;
-        Ctx.Edit(p => ProfileOps.MakeCommon(p, Ctx.State.PageIndex, control));
-    }
+    private ElementReference _root;
+    private (ControlRef? Control, string? Part) _last;
+    private bool _focusForm;
 
     [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
     [Parameter] public EventCallback<string> OnReviewApproval { get; set; }
 
-    private void UpdateKey(Func<KeySpec, KeySpec> edit, string? coalesce = null)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        var control = Ctx.State.Selected!.Value;
-        Ctx.Edit(p => ProfileOps.UpdateKey(p, Ctx.State.PageIndex, control.Id, edit), coalesce);
+        if (_focusForm)
+        {
+            _focusForm = false;
+            _last = (Ctx.State.Selected, Ctx.State.Part);
+            await Shortcuts.FocusInAsync(_root, ".action-form [data-autofocus]", ".action-form :is(input:not([type=checkbox]), textarea, select, button)", ".panel-head h2");
+            return;
+        }
+
+        var (control, part) = _last;
+        var now = (Ctx.State.Selected, Ctx.State.Part);
+        if (now == _last) return;
+        _last = now;
+        if (now.Selected is null) return;
+        // Going in, the focus lands where the typing happens. Coming back, on the row that was opened.
+        if (now.Part is not null) await Shortcuts.FocusInAsync(_root, "[data-autofocus]", "textarea", ".panel-head h2");
+        else if (control == now.Selected && part is not null) await Shortcuts.FocusInAsync(_root, $"[data-part=\"{part}\"]", ".finder-input", ".panel-head h2");
+        else await Shortcuts.FocusInAsync(_root, ".finder-input");
     }
 
-    private void UpdateKnob(Func<KnobSpec, KnobSpec> edit, string? coalesce = null)
+    // ---- where things live ----
+
+    private ControlRef Main => Ctx.State.Selected!.Value is { Kind: ControlKind.Zone } zone ? new ControlRef(ControlKind.Knob, zone.Id) : Ctx.State.Selected!.Value;
+
+    private ActionPointer Pointer(string slot)
     {
-        var control = Ctx.State.Selected!.Value;
-        var owner = EffectiveControls.OwnerIndex(Ctx.State.Profile, Ctx.State.PageIndex, new ControlRef(ControlKind.Knob, control.Id));
-        Ctx.Edit(p => ProfileOps.UpdateKnob(p, owner, control.Id, edit), coalesce);
+        var control = slot == Tap ? new ControlRef(ControlKind.Zone, Main.Id) : Main;
+        return ActionPointer.Of(EffectiveControls.OwnerIndex(Ctx.State.Profile, Ctx.State.PageIndex, control, slot), control, slot);
+    }
+
+    /// <summary>For the turn, the left side stands for both.</summary>
+    private ActionPointer SlotPointer(string slot) => Pointer(slot == ControlParts.Turn ? Left : slot);
+
+    private ProfileAction? Action(string slot) => Main.Slots.Any(s => s.Name == slot) || slot == Tap && Main.Kind == ControlKind.Knob
+        ? ProfileOps.GetAction(Ctx.State.Profile, Pointer(slot))
+        : null;
+
+    private bool Errors(string field) =>
+        Ctx.State.Issues.HasErrorsWithin(IssueIndex.ControlPointer(EffectiveControls.OwnerIndex(Ctx.State.Profile, Ctx.State.PageIndex, Main), Main) + "/" + field);
+
+    private bool Pending(ActionPointer pointer) =>
+        Ctx.Session.Approvals.Any(a => !a.Approved && a.Approvable && Pointers.IsWithin(a.Path, pointer.ToString()));
+
+    // ---- rows ----
+
+    private RenderFragment SlotRow(string slot, string name, string nothing = "Nada todavía")
+    {
+        var action = Action(slot);
+        var pointer = Pointer(slot);
+        return @<PartRow Part="@slot" Name="@name" Empty="@(action is null)" Errors="@Ctx.State.Issues.HasErrorsWithin(pointer.ToString())" Pending="@Pending(pointer)">@(action is null ? nothing : ActionSummary.Describe(action, Ctx.Names))</PartRow>;
+    }
+
+    private RenderFragment ImageRow(string part, IconSpec? icon, ZoneSymbol? symbol, string path, string nothing = "Sin imagen")
+    {
+        var file = icon?.File is { Length: > 0 } name && ProfileValidator.IsSafeRelativePath(name) ? name : null;
+        return
+            @<PartRow Part="@part" Name="Imagen" Empty="@(icon is null)" Errors="@Ctx.State.Issues.HasErrorsWithin(path + "/icon")">
+                @if (file is not null)
+                {
+                    <img class="row-image" src="@Ctx.AssetUrl(file)" alt="Con imagen" />
+                }
+                else if (icon is not null)
+                {
+                    <text>GIF de GIPHY</text>
+                }
+                else
+                {
+                    @(symbol is null ? nothing : $"Automática, de {LowerFirst(symbol.Name)}")
+                }
+            </PartRow>;
+    }
+
+    private static RenderFragment BackgroundValue(KeyStyle? style)
+    {
+        var background = style?.Background;
+        var from = background?.IsGradient == true ? background.From : background?.Color;
+        var text = background is null ? "Negro" : background.IsGradient ? "Degradado" : KeyPreview.IsColor(from) ? from!.ToUpperInvariant() : "Un color";
+        return @<text><svg class="swatch" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="8" fill="@Color(from)" /><rect y="8" width="16" height="8" fill="@Color(background?.IsGradient == true ? background.To : from)" /></svg> @text</text>;
+    }
+
+    private static string Color(string? value) => KeyPreview.IsColor(value) ? value! : KeyPreview.DefaultBackground;
+
+    private string ScopeValue(ControlRef main, ControlRef control) =>
+        EffectiveControls.IsCommon(Ctx.State.Profile, Ctx.State.PageIndex, main) ? "En todas las páginas" : "Solo en esta página";
+
+    private static string PartTitle(string part, StateSource? source, int stateIndex)
+    {
+        var leaf = ControlParts.Leaf(part);
+        var title = leaf switch
+        {
+            ControlParts.Text => "Texto",
+            ControlParts.Image => "Imagen",
+            ControlParts.Background => "Fondo",
+            ControlParts.Turn => "Al girar",
+            ControlParts.States => "Cambia de aspecto",
+            ControlParts.Scope => "Dónde está",
+            ControlParts.More => "Más",
+            _ => ControlRef.SlotLabel(leaf),
+        };
+        return leaf == part ? title : $"{title} · {StateEditor.LabelOf(source, stateIndex)}";
+    }
+
+    private static string LowerFirst(string text) => char.ToLowerInvariant(text[0]) + text[1..];
+
+    // ---- edits ----
+
+    private void Back()
+    {
+        var parent = ControlParts.Parent(Ctx.State.Part);
+        Ctx.State.OpenPart(parent);
+    }
+
+    /// <summary>Changes the text, image or style of the look being edited: the base one or a state.</summary>
+    private void EditLayer(Func<ControlState, ControlState> edit, string? coalesce = null)
+    {
+        var state = Ctx.State;
+        var main = Main;
+        var owner = EffectiveControls.OwnerIndex(state.Profile, state.PageIndex, main);
+        if (ControlParts.InState(state.Part))
+        {
+            var states = main.Kind == ControlKind.Key
+                ? ProfileOps.GetKey(state.Profile, state.PageIndex, main.Id)?.States
+                : EffectiveControls.Knob(state.Profile, state.PageIndex, main.Id)?.States;
+            if (states is null || state.StateIndex < 0 || state.StateIndex >= states.Count) return;
+            var copy = states.ToArray();
+            copy[state.StateIndex] = edit(copy[state.StateIndex]);
+            Ctx.Edit(p => ProfileOps.SetStates(p, owner, main, copy), coalesce);
+        }
+        else if (main.Kind == ControlKind.Key)
+        {
+            Ctx.Edit(p => ProfileOps.UpdateKey(p, owner, main.Id, k =>
+            {
+                var look = edit(new ControlState { Title = k.Title, Icon = k.Icon, Style = k.Style });
+                return k with { Title = look.Title, Icon = look.Icon, Style = look.Style };
+            }), coalesce);
+        }
+        else
+        {
+            Ctx.Edit(p => ProfileOps.UpdateKnob(p, owner, main.Id, k =>
+            {
+                var look = edit(new ControlState { Title = k.Title, Icon = k.Icon });
+                return k with { Title = look.Title, Icon = look.Icon };
+            }), coalesce);
+        }
+    }
+
+    /// <summary>
+    /// Sets the action and, on a control with neither text nor image, what goes with it. Everything is one step to undo.
+    /// </summary>
+    private async Task Choose(ActionSuggestion item, ActionPointer pointer)
+    {
+        var state = Ctx.State;
+        var main = Main;
+        var page = state.PageIndex;
+        var part = state.Part;
+        var bare = pointer.StateIndex is null && pointer.Slot is Press or Left && IsBare(state.Profile, page, main);
+        string? icon = null;
+        if (bare && item.AppId is { } app && Ctx.App.Installed is { Enabled: true })
+        {
+            var picture = await Ctx.App.Api.AppIconAsync(app);
+            if (picture.IsOk) (icon, _) = await Ctx.Session.UploadIconAsync(item.Label + ".png", picture.Value!);
+            // The icon takes a moment to arrive, and the user may have moved on.
+            if (state != Ctx.Session.State || state.Selected is null || Main != main || state.PageIndex != page || state.Part != part) return;
+        }
+
+        Ctx.Edit(p =>
+        {
+            if (item.Turn is { } turn)
+            {
+                p = ProfileOps.SetAction(p, Pointer(Left), turn.Left);
+                p = ProfileOps.SetAction(p, Pointer(Right), turn.Right);
+            }
+            else
+            {
+                p = ProfileOps.SetAction(p, pointer, item.Action);
+            }
+
+            if (!bare || item.Label is null) return p;
+            var picture = icon is null ? null : new IconSpec { File = icon };
+            return main.Kind == ControlKind.Key
+                ? ProfileOps.UpdateKey(p, page, main.Id, k => k with { Title = item.Label, Icon = picture })
+                : ProfileOps.UpdateKnob(p, EffectiveControls.OwnerIndex(p, page, main), main.Id, k => k with { Title = item.Label, Icon = picture });
+        });
+
+        if (item.Unfinished)
+        {
+            state.OpenPart(pointer.StateIndex is null ? pointer.Slot : ControlParts.OfState(pointer.Slot));
+            state.BeginAction(pointer.ToString());
+            // The form replaces the search once this event ends.
+            await Task.Yield();
+            _focusForm = true;
+            StateHasChanged();
+        }
+        else
+        {
+            state.OpenPart(ControlParts.Parent(part));
+        }
+    }
+
+    private static bool IsBare(Profile profile, int page, ControlRef main) => main.Kind switch
+    {
+        ControlKind.Key => ProfileOps.GetKey(profile, page, main.Id) is null or { Title: null, Icon: null, States: null },
+        ControlKind.Knob => EffectiveControls.Knob(profile, page, main.Id) is null or { Title: null, Icon: null, States: null },
+        _ => false,
+    };
+
+    private void Copy()
+    {
+        Ctx.State.CopyKey(Main.Id);
+        Ctx.State.OpenPart(null);
     }
 
     private void Paste()
     {
-        var control = Ctx.State.Selected!.Value;
-        if (Ctx.State.Clipboard is { } copy) Ctx.Edit(p => ProfileOps.SetKey(p, Ctx.State.PageIndex, control.Id, copy));
+        var id = Main.Id;
+        if (Ctx.State.Clipboard is { } copy) Ctx.Edit(p => ProfileOps.SetKey(p, Ctx.State.PageIndex, id, copy));
+        Ctx.State.OpenPart(null);
     }
 
     private void Clear()
     {
-        var control = Ctx.State.Selected!.Value;
-        Ctx.Edit(p => ProfileOps.SetKey(p, Ctx.State.PageIndex, control.Id, null));
+        var id = Main.Id;
+        Ctx.Edit(p => ProfileOps.SetKey(p, Ctx.State.PageIndex, id, null));
+        Ctx.State.OpenPart(null);
     }
 }

@@ -4,7 +4,7 @@ using Microsoft.JSInterop;
 namespace ReN4.Web.Services;
 
 /// <summary>
-/// Ctrl/Cmd+S, Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z need a document-wide listener that can cancel the browser's own
+/// Ctrl/Cmd+S, Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z and Escape need a document-wide listener that can cancel the browser's own
 /// action (saving the page). That cannot be done from Razor, so a small module (wwwroot/js/shortcuts.js) reports
 /// the key combinations back here.
 /// </summary>
@@ -18,6 +18,9 @@ public sealed class ShortcutService(IJSRuntime js) : IAsyncDisposable
     public event Action? UndoRequested;
 
     public event Action? RedoRequested;
+
+    /// <summary>Escape: leave the part being edited.</summary>
+    public event Action? BackRequested;
 
     public async Task StartAsync()
     {
@@ -48,6 +51,19 @@ public sealed class ShortcutService(IJSRuntime js) : IAsyncDisposable
         }
     }
 
+    /// <summary>Focuses the element of <paramref name="root"/> for the first selector that has one.</summary>
+    public async Task FocusInAsync(ElementReference root, params string[] selectors)
+    {
+        try
+        {
+            if (_module is not null) await _module.InvokeVoidAsync("focusIn", root, selectors);
+        }
+        catch (JSException)
+        {
+            // The user may already have switched panels.
+        }
+    }
+
     [JSInvokable]
     public async Task OnShortcut(string name)
     {
@@ -58,6 +74,9 @@ public sealed class ShortcutService(IJSRuntime js) : IAsyncDisposable
                 break;
             case "undo":
                 UndoRequested?.Invoke();
+                break;
+            case "back":
+                BackRequested?.Invoke();
                 break;
             case "redo":
                 RedoRequested?.Invoke();

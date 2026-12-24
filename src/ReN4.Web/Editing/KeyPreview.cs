@@ -5,10 +5,15 @@ namespace ReN4.Web.Editing;
 /// <summary>A title line and the baseline it is drawn on.</summary>
 public sealed record TitleLine(string Text, double Y);
 
+/// <param name="Fill">How much of the room it takes, from 0 to 1.</param>
+/// <param name="Shrunk">It only fits with smaller letters.</param>
+/// <param name="Cut">It does not fit even with the smallest letters.</param>
+public sealed record TitleFit(double Fill, bool Shrunk, bool Cut, double Size);
+
 /// <summary>
 /// What a key or strip zone looks like, in the device's own pixels, ready to draw as SVG. It follows what the
-/// device renderer does (black default, vertical gradient, icon filling the key, title over it) without being identical:
-/// text is measured with an average glyph width instead of a font.
+/// device renderer does (black default, vertical gradient, icon filling the key, title over it). Text wraps
+/// and shrinks like there, with the widths of <see cref="DeviceFont"/>.
 /// </summary>
 public sealed record KeyPreview(
     int Width,
@@ -27,10 +32,11 @@ public sealed record KeyPreview(
     public const int ZoneWidth = 176;
     public const string DefaultBackground = "#000000";
     public const string DefaultTitleColor = "#FFFFFF";
-    private const double GlyphWidth = 0.56;
-    private const double Padding = 5;
+    private const double Padding = 4;
     private const double MinSize = 9;
+    private const double DefaultSize = 18;
     private const int MaxLines = 2;
+    private const string Ellipsis = "…";
 
     public static KeyPreview ForKey(KeySpec? key) =>
         Build(key?.Title, key?.Icon, key?.Style, KeySize, KeySize);
@@ -58,9 +64,8 @@ public sealed record KeyPreview(
         double size = 0;
         if (!string.IsNullOrWhiteSpace(title) && style?.ShowTitle != false)
         {
-            size = Math.Clamp(style?.TitleSize ?? 18, 6, 72);
-            var wrapped = Wrap(title, size, width - 2 * Padding, out size);
-            var lineHeight = size * 1.15;
+            var wrapped = Wrap(title, PreferredSize(style), width - 2 * Padding, out size);
+            var lineHeight = size * DeviceFont.LineHeight;
             var block = wrapped.Count * lineHeight;
             var top = style?.TitlePosition switch
             {
@@ -70,7 +75,7 @@ public sealed record KeyPreview(
             };
             for (var i = 0; i < wrapped.Count; i++)
             {
-                lines.Add(new TitleLine(wrapped[i], Math.Round(top + i * lineHeight + size * 0.85, 1)));
+                lines.Add(new TitleLine(wrapped[i], Math.Round(top + i * lineHeight + size * DeviceFont.Ascent, 1)));
             }
         }
 
@@ -86,9 +91,24 @@ public sealed record KeyPreview(
             IsColor(style?.TitleColor) ? Normalize(style!.TitleColor!) : DefaultTitleColor);
     }
 
+    private static double PreferredSize(KeyStyle? style) => Math.Clamp(style?.TitleSize ?? DefaultSize, MinSize, 72);
+
+    /// <summary>How the title of a control fits its screen.</summary>
+    public static TitleFit Fit(string? title, KeyStyle? style, int width)
+    {
+        if (string.IsNullOrWhiteSpace(title)) return new TitleFit(0, false, false, PreferredSize(style));
+        var room = width - 2 * Padding;
+        var preferred = PreferredSize(style);
+        var lines = Wrap(title, preferred, room, out var size);
+        var used = title.Split('\n').Sum(line => DeviceFont.Measure(line.Trim(), preferred)) / (MaxLines * room);
+        var cut = !TryWrap(title.Replace("\r", "").Trim(), size, room, out _);
+        var shrunk = !cut && size < preferred;
+        return new TitleFit(cut || shrunk ? 1 : Math.Clamp(used, 0.05, 0.95), shrunk, cut, size);
+    }
+
     /// <summary>
-    /// Wraps into at most two lines, shrinking the font down to 9 before giving up and cutting with an ellipsis,
-    /// which is the same strategy the device uses.
+    /// Wraps into at most two lines, shrinking the font down to 9 before giving up and cutting with an ellipsis: the same
+    /// steps as TitleLayout in the device renderer.
     /// </summary>
     public static IReadOnlyList<string> Wrap(string text, double preferredSize, double maxWidth, out double usedSize)
     {
@@ -106,8 +126,6 @@ public sealed record KeyPreview(
         return WrapWithEllipsis(text, usedSize, maxWidth);
     }
 
-    private static double Measure(string text, double size) => text.Length * size * GlyphWidth;
-
     private static bool TryWrap(string text, double size, double maxWidth, out IReadOnlyList<string> lines)
     {
         var result = new List<string>();
@@ -116,14 +134,14 @@ public sealed record KeyPreview(
             var current = "";
             foreach (var word in paragraph.Split(' ', StringSplitOptions.RemoveEmptyEntries))
             {
-                if (Measure(word, size) > maxWidth)
+                if (DeviceFont.Measure(word, size) > maxWidth)
                 {
                     lines = [];
                     return false;
                 }
 
                 var candidate = current.Length == 0 ? word : current + " " + word;
-                if (Measure(candidate, size) <= maxWidth)
+                if (DeviceFont.Measure(candidate, size) <= maxWidth)
                 {
                     current = candidate;
                 }
@@ -141,24 +159,47 @@ public sealed record KeyPreview(
         return result.Count <= MaxLines;
     }
 
-    private static IReadOnlyList<string> WrapWithEllipsis(string text, double size, double maxWidth)
+    private static List<string> WrapWithEllipsis(string text, double size, double maxWidth)
     {
-        var maxChars = Math.Max(1, (int)(maxWidth / (size * GlyphWidth)));
-        var flat = string.Join(' ', text.Replace('\n', ' ').Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        var words = text.Replace('\n', ' ').Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var lines = new List<string>();
-        var rest = flat;
-        for (var line = 0; line < MaxLines && rest.Length > 0; line++)
+        var index = 0;
+        for (var line = 0; line < MaxLines && index < words.Length; line++)
         {
-            if (rest.Length <= maxChars)
+            var current = "";
+            while (index < words.Length)
             {
-                lines.Add(rest);
-                rest = "";
+                var candidate = current.Length == 0 ? words[index] : current + " " + words[index];
+                if (DeviceFont.Measure(candidate, size) <= maxWidth)
+                {
+                    current = candidate;
+                    index++;
+                    continue;
+                }
+
+                if (current.Length == 0)
+                {
+                    // A single word wider than the line: cut it by characters.
+                    var word = words[index];
+                    var room = maxWidth - (line == MaxLines - 1 ? DeviceFont.Measure(Ellipsis, size) : 0);
+                    var fit = 1;
+                    while (fit < word.Length && DeviceFont.Measure(word[..(fit + 1)], size) <= room) fit++;
+                    current = word[..fit];
+                    words[index] = word[fit..];
+                    if (words[index].Length == 0) index++;
+                }
+
                 break;
             }
 
-            var cut = line == MaxLines - 1 ? maxChars - 1 : rest.LastIndexOf(' ', maxChars) is var space and > 0 ? space : maxChars;
-            lines.Add(rest[..cut].TrimEnd() + (line == MaxLines - 1 ? "…" : ""));
-            rest = rest[cut..].TrimStart();
+            lines.Add(current);
+        }
+
+        if (index < words.Length && lines.Count > 0)
+        {
+            var last = lines[^1];
+            while (last.Length > 0 && DeviceFont.Measure(last + Ellipsis, size) > maxWidth) last = last[..^1];
+            lines[^1] = last.TrimEnd() + Ellipsis;
         }
 
         return lines;

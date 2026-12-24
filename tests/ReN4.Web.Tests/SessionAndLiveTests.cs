@@ -80,6 +80,39 @@ public class ProfileSessionTests
     }
 
     [Fact]
+    public async Task Elegir_una_pagina_la_muestra_en_el_equipo_tambien_con_cambios_sin_guardar()
+    {
+        var (editor, handler) = await OpenConnectedAsync();
+        editor.Edit(p => ProfileOps.RenamePage(p, 0, "Otro nombre"));
+        handler.Json(HttpStatusCode.OK, Csrf).Json(HttpStatusCode.OK, """{"ok":true}""");
+        await editor.OpenPageAsync(1);
+        Assert.Contains("\"pageId\":\"otra\"", handler.Requests.Last().Body);
+
+        // The status of before the change arrives late: it does not bring the editor back.
+        editor.FollowDevice();
+        Assert.Equal("otra", editor.State.CurrentPage!.Id);
+        editor.Live.SetStatus(editor.Live.Status! with { ActivePageId = "otra" });
+        editor.FollowDevice();
+        editor.Live.SetStatus(editor.Live.Status! with { ActivePageId = "principal" });
+        editor.FollowDevice();
+        Assert.Equal("principal", editor.State.CurrentPage!.Id);
+    }
+
+    [Fact]
+    public async Task Elegir_una_pagina_no_toca_el_equipo_si_no_corresponde()
+    {
+        var (editor, handler) = await OpenConnectedAsync();
+        editor.Follower.Enabled = false;
+        await editor.OpenPageAsync(1);
+        editor.Follower.Enabled = true;
+        editor.State.AddPage("Nueva");
+        await editor.ShowOnDeviceAsync();
+        editor.Live.SetStatus(editor.Live.Status! with { ActiveProfileId = "otro" });
+        await editor.OpenPageAsync(0);
+        Assert.Equal(3, handler.Requests.Count);
+    }
+
+    [Fact]
     public async Task Reconectar_no_recupera_una_confirmacion_anterior()
     {
         var (editor, handler) = await OpenConnectedAsync();

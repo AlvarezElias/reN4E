@@ -457,7 +457,9 @@ public static class ProfileOps
         var target = index + delta;
         if (index < 0 || index >= profile.Pages.Count || target < 0 || target >= profile.Pages.Count) return profile;
         var pages = profile.Pages.ToList();
-        (pages[index], pages[target]) = (pages[target], pages[index]);
+        var page = pages[index];
+        pages.RemoveAt(index);
+        pages.Insert(target, page);
         return profile with { Pages = pages };
     }
 
@@ -503,7 +505,7 @@ public static class IdGenerator
     }
 
     // Done by hand: normalization is not available with invariant globalization.
-    private static char Unaccent(char c) => char.ToLowerInvariant(c) switch
+    internal static char Unaccent(char c) => char.ToLowerInvariant(c) switch
     {
         'á' or 'à' or 'ä' or 'â' => 'a',
         'é' or 'è' or 'ë' or 'ê' => 'e',

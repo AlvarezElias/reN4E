@@ -1,6 +1,20 @@
 @* Picks between the 3D model and the flat view, and shows the ports under either of them. *@
 @inject IJSRuntime Js
 
+<div class="deck-tools row">
+    @Tools
+    <span class="spacer"></span>
+    <div class="view-switch" role="group" aria-label="Cómo ver el equipo">
+        <button type="button" aria-label="Ver en 3D" title="@(_failed ? "Este navegador no puede mostrar la vista 3D" : "Ver en 3D")"
+                aria-pressed="@(_mode == Mode.Solid ? "true" : "false")" disabled="@_failed" @onclick="() => Show(Mode.Solid)">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.2 16.8 6v8L10 17.8 3.2 14V6zM3.2 6 10 9.9 16.8 6M10 9.9v7.9" /></svg>
+        </button>
+        <button type="button" aria-label="Ver plana" title="Ver plana" aria-pressed="@(_mode == Mode.Flat ? "true" : "false")" @onclick="() => Show(Mode.Flat)">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h5.5v5.5H3zM11.5 3H17v5.5h-5.5zM3 11.5h5.5V17H3zM11.5 11.5H17V17h-5.5z" /></svg>
+        </button>
+    </div>
+</div>
+
 @if (_mode == Mode.Solid)
 {
     <Deck3D @ref="_solid" Preview="Preview" OnPick="OnPick" OnFailed="FallBack" />
@@ -38,12 +52,6 @@ else if (_mode == Mode.Flat)
                 <button type="button" class="btn small" @onclick="@(() => Look("ports"))">Ver puertos</button>
             }
         }
-        <div class="btn-group" role="group" aria-label="Vista del equipo">
-            <button type="button" class="btn small" aria-pressed="@(_mode == Mode.Solid ? "true" : "false")" disabled="@_failed"
-                    @onclick="() => Show(Mode.Solid)">3D</button>
-            <button type="button" class="btn small" aria-pressed="@(_mode == Mode.Flat ? "true" : "false")"
-                    @onclick="() => Show(Mode.Flat)">Plana</button>
-        </div>
     </div>
 </div>
 
@@ -59,6 +67,9 @@ else if (_mode == Mode.Flat)
     [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
 
     [Parameter] public DeckPreview? Preview { get; set; }
+
+    /// <summary>What goes at the left of the view switch.</summary>
+    [Parameter] public RenderFragment? Tools { get; set; }
 
     [Parameter] public EventCallback OnPick { get; set; }
 

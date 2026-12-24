@@ -1,0 +1,127 @@
+@* Asks what the control should do and offers complete actions. *@
+@implements IDisposable
+@inject AppState App
+
+@{
+    var scope = new ActionSearchScope(Slot, App.Installed is { Enabled: true } list ? list.Apps : null, Ctx.State.Profile, App.Profiles);
+    _results = ActionSearch.Find(_query, scope);
+    if (_active >= _results.Count) _active = 0;
+    var asked = !string.IsNullOrWhiteSpace(_query);
+}
+
+<div class="finder">
+    <input type="search" class="finder-input" role="combobox" aria-expanded="true" aria-controls="@_id" autocomplete="off" spellcheck="false" data-autofocus
+           aria-activedescendant="@(_results.Count > 0 ? $"{_id}-{_active}" : null)" aria-label="@Question" placeholder="@Placeholder"
+           value="@_query" @oninput="Type" @onkeydown="OnKey" disabled="@_busy" />
+
+    @if (!asked)
+    {
+        <p class="finder-hint">Ideas</p>
+    }
+    <ul class="finder-results" role="listbox" id="@_id" aria-label="Acciones">
+        @for (var i = 0; i < _results.Count; i++)
+        {
+            var index = i;
+            var item = _results[i];
+            <li role="option" id="@($"{_id}-{index}")" class="finder-item" aria-selected="@(index == _active ? "true" : "false")" @key="(item.Title, index)"
+                @onclick="() => Choose(item)" @onmousemove="() => _active = index">
+                <span class="finder-title">@item.Title</span>
+                <span class="help">@item.Detail</span>
+            </li>
+        }
+    </ul>
+    @if (asked && _results.Count == 0)
+    {
+        <p role="status">No encontré nada para «@_query.Trim()». Probá con una app, una carpeta, «volumen» o un atajo como «cmd shift m».</p>
+    }
+    @if (App.Installed is { Enabled: false } && Slot != ControlParts.Turn)
+    {
+        <p class="help finder-apps">
+            Para encontrar todas tus apps y usar sus iconos, reN4 necesita leer la lista. No sale de tu Mac.
+            <button type="button" class="link" disabled="@_busy" @onclick="AllowApps">Permitir</button>
+        </p>
+    }
+    @if (_error is not null)
+    {
+        <p class="issue error" role="alert">@_error</p>
+    }
+    @if (Slot != ControlParts.Turn)
+    {
+        <details class="more-options">
+            <summary>Ver todas las acciones</summary>
+            @foreach (var group in ActionKinds.Grouped)
+            {
+                <h4>@group.Key</h4>
+                <div class="chips">
+                    @foreach (var kind in group)
+                    {
+                        <button type="button" class="btn small" title="@kind.Help" @onclick="() => Choose(ActionSearch.Generic(kind))">@kind.Label</button>
+                    }
+                </div>
+            }
+        </details>
+    }
+</div>
+
+@code {
+    private static int _next;
+    private readonly string _id = "finder" + Interlocked.Increment(ref _next);
+    private IReadOnlyList<ActionSuggestion> _results = [];
+    private string _query = "";
+    private int _active;
+    private bool _busy;
+    private string? _error;
+
+    [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
+
+    /// <summary>The slot to fill, or <see cref="ControlParts.Turn"/> for both sides of a knob.</summary>
+    [Parameter, EditorRequired] public string Slot { get; set; } = "";
+    [Parameter, EditorRequired] public string Question { get; set; } = "";
+    [Parameter] public EventCallback<ActionSuggestion> OnChoose { get; set; }
+
+    private string Placeholder => Slot == ControlParts.Turn ? "volumen, brillo, página…" : "spotify, descargas, subir volumen, cmd shift m…";
+
+    protected override async Task OnInitializedAsync() => await App.LoadAppsAsync();
+
+    private void Type(ChangeEventArgs e)
+    {
+        _query = e.Value?.ToString() ?? "";
+        _active = 0;
+        _error = null;
+        Ctx.Occupied = _query.Length > 0;
+    }
+
+    private async Task OnKey(KeyboardEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case "ArrowDown" when _results.Count > 0: _active = (_active + 1) % _results.Count; break;
+            case "ArrowUp" when _results.Count > 0: _active = (_active + _results.Count - 1) % _results.Count; break;
+            case "Enter" when _results.Count > 0: await Choose(_results[_active]); break;
+        }
+    }
+
+    private async Task Choose(ActionSuggestion item)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            await OnChoose.InvokeAsync(item);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task AllowApps()
+    {
+        _busy = true;
+        var result = await App.Api.SetAppListAsync(true);
+        _error = result.IsOk ? await App.LoadAppsAsync(refresh: true) : result.Message ?? "No se pudo activar.";
+        _busy = false;
+    }
+
+    public void Dispose() => Ctx.Occupied = false;
+}

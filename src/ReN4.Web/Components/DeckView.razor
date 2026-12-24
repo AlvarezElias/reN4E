@@ -10,15 +10,16 @@
         @foreach (var item in items.Where(i => i.Control.Kind == ControlKind.Key))
         {
             var control = item.Control;
-            var selected = State.Selected == control;
+            var selected = State.IsSelected(control);
             <button disabled="@Locked" type="button"
                     class="tile key @(selected ? "selected" : "") @(IsLit(control) ? "lit" : "") @(dragOver == control.Id ? "drop" : "")"
                     aria-pressed="@(selected ? "true" : "false")"
                     aria-label="@item.Label"
                     draggable="@(Preview is null ? "true" : "false")"
                     @onclick="() => Pick(control)"
-                    @ondragstart="() => dragging = control.Id"
-                    @ondragend="() => { dragging = null; dragOver = null; }"
+                    @ondblclick="() => EditText(control)"
+                    @ondragstart="() => StartDrag(control.Id)"
+                    @ondragend="EndDrag"
                     @ondragover="() => dragOver = control.Id"
                     @ondragover:preventDefault
                     @ondragleave="() => { if (dragOver == control.Id) dragOver = null; }"
@@ -39,16 +40,16 @@
         @foreach (var item in items.Where(i => i.Control.Kind == ControlKind.Zone))
         {
             var control = item.Control;
-            var selected = State.Selected == control;
+            var selected = State.IsSelected(control);
             <button disabled="@Locked" type="button" class="tile zone @(selected ? "selected" : "") @(IsLit(control) ? "lit" : "")"
                     aria-pressed="@(selected ? "true" : "false")"
                     aria-label="@item.Label"
-                    @onclick="() => Pick(control)" @key="control.Id">
+                    @onclick="() => Pick(control)" @ondblclick="() => EditText(control)" @key="control.Id">
                 <TileSvg Preview="item.Screen!" IconUrl="@IconOf(item)" />
                 <span class="tile-id">@control.Id</span>
                 @if (item.IsCommon)
                 {
-                    <span class="tile-common" aria-hidden="true" title="Común a todas las páginas">común</span>
+                    <span class="tile-common" aria-hidden="true" title="Está en todas las páginas">en todas</span>
                 }
                 <TileBadges Errors="item.Errors" Warnings="false" Pending="item.Pending" />
             </button>
@@ -59,20 +60,16 @@
         @foreach (var item in items.Where(i => i.Control.Kind == ControlKind.Knob))
         {
             var control = item.Control;
-            var selected = State.Selected == control;
+            var selected = State.IsSelected(control);
             var steps = IsLit(control) ? Ctx.Live.RotationSteps(control) : null;
             <button disabled="@Locked" type="button" class="knob @(selected ? "selected" : "") @(IsLit(control) ? "lit" : "") @(item.IsEmpty ? "" : "configured")"
                     aria-pressed="@(selected ? "true" : "false")"
                     aria-label="@item.Label"
-                    @onclick="() => Pick(control)" @key="control.Id">
+                    @onclick="() => Pick(control)" @ondblclick="() => EditText(control)" @key="control.Id">
                 <span class="knob-cap" aria-hidden="true">@control.Id</span>
                 @if (steps is { } count)
                 {
                     <span class="knob-steps" aria-hidden="true">@(count > 0 ? "↷" : count < 0 ? "↶" : "↔") @Math.Abs(count)</span>
-                }
-                @if (item.IsCommon)
-                {
-                    <span class="tile-common" aria-hidden="true" title="Común a todas las páginas">común</span>
                 }
                 <TileBadges Errors="item.Errors" Warnings="false" Pending="item.Pending" />
             </button>
@@ -98,6 +95,27 @@
         return OnPick.InvokeAsync();
     }
 
+    /// <summary>Double click goes straight to the text, as in the Finder.</summary>
+    private void EditText(ControlRef control)
+    {
+        if (Preview is not null) return;
+        State.Select(control);
+        State.OpenPart(ControlParts.Text);
+    }
+
+    private void StartDrag(string id)
+    {
+        dragging = id;
+        if (Preview is null) Ctx.Occupied = true;
+    }
+
+    private void EndDrag()
+    {
+        dragging = null;
+        dragOver = null;
+        if (Preview is null) Ctx.Occupied = false;
+    }
+
     private string? dragging;
     private string? dragOver;
 
@@ -114,8 +132,7 @@
     private void Drop(string target)
     {
         var source = dragging;
-        dragging = null;
-        dragOver = null;
+        EndDrag();
         if (Preview is not null || source is null || source == target) return;
         Ctx.Edit(p => ProfileOps.SwapKeys(p, State.PageIndex, source, target));
         State.Select(new ControlRef(ControlKind.Key, target));

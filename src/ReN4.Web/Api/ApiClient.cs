@@ -177,6 +177,12 @@ public sealed partial class ApiClient(HttpClient http)
     public Task<ApiResult<AppListResponse>> AppsAsync() =>
         GetAsync("/api/apps", WebJsonContext.Default.AppListResponse, default);
 
+    /// <summary>The app's own icon, as the image for a key with a title.</summary>
+    public Task<ApiResult<byte[]>> AppIconAsync(string bundleId, CancellationToken ct = default) =>
+        DownloadBytesAsync(AppIconUrl(bundleId), ct);
+
+    public static string AppIconUrl(string bundleId) => $"/api/apps/{Uri.EscapeDataString(bundleId)}/icon";
+
     public Task<ApiResult<AppListSettings>> SetAppListAsync(bool enabled) =>
         SendAsync("/api/apps/settings", HttpMethod.Put,
             JsonContent(new AppListSettings(enabled), WebJsonContext.Default.AppListSettings),

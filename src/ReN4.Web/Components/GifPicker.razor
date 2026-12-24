@@ -4,8 +4,8 @@
 <Modal Title="Buscar GIF" OnClose="OnClose" CssClass="wide icon-picker">
     <ChildContent>
         <div class="icon-actions">
-            <button type="button" class="btn small" disabled="@(!_online)" @onclick="() => _online = false">Perfil y packs</button>
-            <button type="button" class="btn small" disabled="@_online" @onclick="() => _online = true">GIPHY</button>
+            <button type="button" class="btn small" aria-pressed="@(_online ? "false" : "true")" @onclick="() => _online = false">Perfil y packs</button>
+            <button type="button" class="btn small" aria-pressed="@(_online ? "true" : "false")" @onclick="() => _online = true">GIPHY</button>
         </div>
         @if (_online)
         {
