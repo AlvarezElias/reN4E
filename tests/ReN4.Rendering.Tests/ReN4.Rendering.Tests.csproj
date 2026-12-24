@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src/ReN4.Rendering/ReN4.Rendering.csproj" />
+    <ProjectReference Include="..\..\src\ReN4.Web\ReN4.Web.csproj" />
   </ItemGroup>
 
 </Project>
