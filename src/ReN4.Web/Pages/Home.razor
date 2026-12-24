@@ -2,6 +2,8 @@
 @implements IDisposable
 @inject AppState App
 @inject NavigationManager Nav
+@inject ProfileThumbnails Thumbnails
+@inject IJSRuntime Js
 
 <PageTitle>Perfiles · reN4</PageTitle>
 
@@ -33,11 +35,27 @@
 }
 else
 {
-    <ul class="profile-list">
+    <div class="row list-tools">
+        <span class="spacer"></span>
+        <div class="view-switch" role="group" aria-label="Cómo ver los perfiles">
+            <button type="button" aria-label="Ver con miniaturas" title="Ver con miniaturas" aria-pressed="@(_gallery ? "true" : "false")" @onclick="() => ShowGallery(true)">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h5.5v5.5H3zM11.5 3H17v5.5h-5.5zM3 11.5h5.5V17H3zM11.5 11.5H17V17h-5.5z" /></svg>
+            </button>
+            <button type="button" aria-label="Ver como lista" title="Ver como lista" aria-pressed="@(_gallery ? "false" : "true")" @onclick="() => ShowGallery(false)">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" /></svg>
+            </button>
+        </div>
+    </div>
+    <ul class="profile-list @(_gallery ? "gallery" : "")">
         @foreach (var profile in App.Profiles)
         {
             var active = App.Live.Connected && App.Live.DeviceConnected && App.Live.Status?.ActiveProfileId == profile.Id;
             <li class="profile-card @(active ? "active" : "")" @key="profile.Id">
+                @if (_gallery)
+                {
+                    @* The title is the same link: this one is only a bigger target for the pointer. *@
+                    <a class="mini-link" href="@($"/perfil/{profile.Id}")" tabindex="-1" aria-hidden="true"><MiniDeck Screens="Thumbnails.For(profile)" /></a>
+                }
                 <div class="profile-main">
                     <h2><a href="@($"/perfil/{profile.Id}")">@profile.Name</a></h2>
                     <p class="muted"><code>@profile.Id</code></p>
@@ -56,17 +74,20 @@ else
                         }
                         @if (profile.PendingApprovals > 0)
                         {
-                            <span class="badge warn">@profile.PendingApprovals por aprobar</span>
+                            <span class="badge permit">@profile.PendingApprovals por aprobar</span>
                         }
                     </div>
                 </div>
                 <div class="profile-actions">
-                    <a class="btn small primary" href="@($"/perfil/{profile.Id}")">Editar</a>
+                    <a class="btn small edit" href="@($"/perfil/{profile.Id}")" aria-label="@($"Editar {profile.Name}")">Editar</a>
                     <button class="btn small" @onclick="() => Activate(profile)" disabled="@(profile.Errors > 0)">Activar en el equipo</button>
-                    <button class="btn small" @onclick="() => Start(Dialog.Duplicate, profile)">Duplicar</button>
-                    <button class="btn small" @onclick="() => Start(Dialog.Template, profile)" disabled="@(profile.Errors > 0)">Guardar como plantilla</button>
-                    <a class="btn small" href="@ApiClient.ExportUrl(profile.Id)" download>Exportar</a>
-                    <button class="btn small danger" @onclick="() => Start(Dialog.Delete, profile)">Eliminar</button>
+                    <button type="button" class="btn small more" popovertarget="@($"more-{profile.Id}")" aria-label="@($"Más opciones de {profile.Name}")">Más ▾</button>
+                    <div id="@($"more-{profile.Id}")" class="menu" popover>
+                        <button type="button" popovertarget="@($"more-{profile.Id}")" popovertargetaction="hide" @onclick="() => Start(Dialog.Duplicate, profile)">Duplicar</button>
+                        <button type="button" popovertarget="@($"more-{profile.Id}")" popovertargetaction="hide" @onclick="() => Start(Dialog.Template, profile)" disabled="@(profile.Errors > 0)">Guardar como plantilla</button>
+                        <a href="@ApiClient.ExportUrl(profile.Id)" download>Exportar</a>
+                        <button type="button" popovertarget="@($"more-{profile.Id}")" popovertargetaction="hide" class="danger" @onclick="() => Start(Dialog.Delete, profile)">Eliminar…</button>
+                    </div>
                 </div>
             </li>
         }
@@ -134,9 +155,48 @@ else
     private string? _error;
     private bool _busy;
 
-    protected override void OnInitialized() => App.Changed += OnChanged;
+    private const string ViewKey = "ren4.profilesView";
+    private bool _gallery = true;
 
-    private void OnChanged() => InvokeAsync(StateHasChanged);
+    protected override async Task OnInitializedAsync()
+    {
+        App.Changed += OnChanged;
+        try
+        {
+            _gallery = await Js.InvokeAsync<string?>("localStorage.getItem", ViewKey) != "list";
+        }
+        catch (JSException)
+        {
+            // Storage can be blocked. The view still works; it just is not remembered.
+        }
+
+        await LoadThumbnails();
+    }
+
+    private void OnChanged() => InvokeAsync(async () =>
+    {
+        StateHasChanged();
+        await LoadThumbnails();
+    });
+
+    private async Task LoadThumbnails()
+    {
+        if (_gallery && await Thumbnails.LoadAsync(App.Profiles)) StateHasChanged();
+    }
+
+    private async Task ShowGallery(bool gallery)
+    {
+        _gallery = gallery;
+        try
+        {
+            await Js.InvokeVoidAsync("localStorage.setItem", ViewKey, gallery ? "gallery" : "list");
+        }
+        catch (JSException)
+        {
+        }
+
+        await LoadThumbnails();
+    }
 
     private string IdFor(string name) => IdGenerator.Unique(IdGenerator.Slug(name, "perfil"), App.ProfileIds);
 

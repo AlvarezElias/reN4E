@@ -273,6 +273,7 @@ class DeckModel {
       this.invalidate();
     });
     on(darkScheme, 'change', () => this.applyColors());
+    on(window, 'ren4-theme', () => this.applyColors());
     on(document, 'visibilitychange', () => this.wake());
     on(reducedMotion, 'change', () => this.wake());
 
@@ -350,7 +351,9 @@ class DeckModel {
       if (control.glow) {
         const material = control.glow;
         material.emissive.set(color ?? '#ffffff');
-        material.emissiveIntensity = color ? 0.9 : this.hovered === control ? 0.12 : 0;
+        // Tone mapping is for the light of the scene: it would wash out a colour that has to match the page.
+        material.toneMapped = !color;
+        material.emissiveIntensity = color ? 1 : this.hovered === control ? 0.12 : 0;
       } else if (control.frame !== (color ?? (this.hovered === control ? '#8a93a8' : null))) {
         control.frame = color ?? (this.hovered === control ? '#8a93a8' : null);
         this.paint(control.id);

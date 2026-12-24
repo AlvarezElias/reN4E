@@ -18,5 +18,6 @@ builder.Services.AddSingleton(sp => new LiveConnection(LiveConnection.EventsUri(
 builder.Services.AddSingleton<AppState>();
 builder.Services.AddScoped<ProfileSession>(sp => new ProfileSession(sp.GetRequiredService<ApiClient>()));
 builder.Services.AddSingleton<ShortcutService>();
+builder.Services.AddSingleton<ProfileThumbnails>();
 
 await builder.Build().RunAsync();

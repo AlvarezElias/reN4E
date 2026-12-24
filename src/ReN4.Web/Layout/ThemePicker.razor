@@ -1,0 +1,52 @@
+@inject IJSRuntime Js
+
+<div class="theme-picker">
+    <button type="button" class="btn small" popovertarget="theme-menu" aria-label="@($"Tema de colores: {_current.Name}")" title="Tema de colores">
+        @Dot(_current)
+        Tema
+    </button>
+    <div id="theme-menu" class="menu" popover role="group" aria-label="Tema de colores">
+        @foreach (var theme in Theme.All)
+        {
+            <button type="button" aria-pressed="@(theme == _current ? "true" : "false")" @onclick="() => Choose(theme)">
+                @Dot(theme)
+                @theme.Name
+            </button>
+        }
+    </div>
+</div>
+
+@code {
+    private Theme _current = Theme.All[0];
+
+    // data-theme on the sample gives it the colours of its own theme.
+    private static RenderFragment Dot(Theme theme) =>
+        @<svg class="theme-dot" data-theme="@theme.Id" viewBox="0 0 18 18" aria-hidden="true"><circle class="paper" cx="9" cy="9" r="8" /><circle cx="9" cy="9" r="4.5" /></svg>;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var id = await Js.InvokeAsync<string?>("ren4Theme.get");
+            _current = Theme.All.FirstOrDefault(t => t.Id == id) ?? Theme.All[0];
+        }
+        catch (JSException)
+        {
+            // Without the script the page keeps the default theme.
+        }
+    }
+
+    // The menu stays open: trying the themes one after another is the point.
+    private async Task Choose(Theme theme)
+    {
+        try
+        {
+            await Js.InvokeVoidAsync("ren4Theme.set", theme.Id);
+            _current = theme;
+        }
+        catch (JSException)
+        {
+            // Same as above.
+        }
+    }
+}
