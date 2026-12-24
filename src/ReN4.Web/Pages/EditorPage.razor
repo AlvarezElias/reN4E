@@ -68,7 +68,7 @@ else
                     <button class="btn small" @onclick="_ctx.ActivateAsync">Activar en el equipo</button>
                 }
                 <span class="spacer"></span>
-                <button class="btn primary save-profile" disabled="@(Session.Saving || (!state.IsDirty && Session.LoadKind == LoadKind.Loaded))" @onclick="Save"
+                <button class="btn @(state.Issues.Errors > 0 ? "" : "primary") save-profile" disabled="@(Session.Saving || (!state.IsDirty && Session.LoadKind == LoadKind.Loaded))" @onclick="Save"
                         title="Guardar (Ctrl/Cmd+S)">Guardar perfil</button>
             </div>
 

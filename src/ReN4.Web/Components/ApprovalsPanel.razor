@@ -6,7 +6,7 @@
 }
 
 <div class="approvals-panel">
-    <h2>Aprobaciones <span class="badge @(pending > 0 ? "warn" : "ok")">@(pending > 0 ? $"{pending} pendiente(s)" : "al día")</span></h2>
+    <h2>Aprobaciones <span class="badge @(pending > 0 ? "permit" : "ok")">@(pending > 0 ? $"{pending} pendiente(s)" : "al día")</span></h2>
     <p class="help">
         Las acciones que ejecutan programas, comandos, atajos de teclado o texto no se ejecutan solas: cada una necesita tu aprobación.
         La aprobación vale solo para el contenido exacto de la acción y para tu usuario; si cambias la acción o una variable que usa, hay que aprobarla de nuevo.
@@ -43,7 +43,7 @@
                     }
                     else
                     {
-                        <span class="badge warn">Pendiente</span>
+                        <span class="badge permit">Pendiente</span>
                     }
                 </div>
                 <p class="summary">@item.Summary</p>

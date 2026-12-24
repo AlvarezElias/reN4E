@@ -1,0 +1,123 @@
+/*
+ * One colour per role, in light and dark. A theme changes these values and nothing else.
+ * --select is what is being edited, --action the one thing to press, --warn unsaved changes and notices, --permit what
+ * waits for approval, --ok what the N4E uses now. --deck-* sit on the replica, which is black in both modes.
+ * ThemeTests measures the contrast of every theme.
+ */
+
+/* Lima */
+:root, [data-theme="lima"] {
+  --bg: light-dark(#e6e9e8, #0b0c0d);
+  --surface: light-dark(#ffffff, #1d2022);
+  --surface-2: light-dark(#eef0ef, #2d3134);
+  --surface-3: light-dark(#dde1df, #3d4347);
+  --field: light-dark(#ffffff, #0f1112);
+  --line: light-dark(#cbd0ce, #2a2e31);
+  --line-2: light-dark(#d5dad7, #434a4e);
+  --control-line: light-dark(#747d79, #7e878e);
+  --text: light-dark(#141716, #f4f6f5);
+  --muted: light-dark(#4c5552, #b4bbbf);
+  --action: light-dark(#1c2210, #c8f23c);
+  --action-text: light-dark(#d4f75f, #161c00);
+  --link: light-dark(#3f5700, #d9f77d);
+  --select: light-dark(#5b7d00, #c8f23c);
+  --select-bg: light-dark(#e4f5ae, #2f3a10);
+  --select-text: light-dark(#2c3d00, #e2fa96);
+  --focus: light-dark(#141716, #ffffff);
+  --warn: light-dark(#9a4a00, #ff9f45);
+  --warn-bg: light-dark(#ffe3c7, #3b2410);
+  --on-warn: light-dark(#ffffff, #15110c);
+  --permit: light-dark(#5b36b8, #ab8cff);
+  --permit-bg: light-dark(#e8dfff, #241a45);
+  --error: light-dark(#b3142c, #ff6b8b);
+  --error-bg: light-dark(#ffdde1, #47171f);
+  --ok: light-dark(#00677d, #45d6f5);
+  --ok-bg: light-dark(#cff1f8, #0c3742);
+  --off: light-dark(#4c5552, #aab1b5);
+  --stage-from: light-dark(#f4f6f5, #33383c);
+  --stage-to: light-dark(#bfc7c4, #141618);
+  --deck: #0b0c0d;
+  --deck-selected: #c8f23c;
+  --deck-ok: #45d6f5;
+  --deck-warn: #ff9f45;
+  --deck-permit: #ab8cff;
+  --deck-error: #ff6b8b;
+}
+
+/* Medianoche */
+[data-theme="medianoche"] {
+  --bg: light-dark(#e3e9f4, #060a13);
+  --surface: light-dark(#ffffff, #152036);
+  --surface-2: light-dark(#ebf0f9, #24324e);
+  --surface-3: light-dark(#d8e0ef, #334568);
+  --field: light-dark(#ffffff, #0a101c);
+  --line: light-dark(#c5cfe0, #22304a);
+  --line-2: light-dark(#d0d9e8, #3b4d70);
+  --control-line: light-dark(#6c7a94, #7d8fb2);
+  --text: light-dark(#0d1526, #f3f7ff);
+  --muted: light-dark(#46536b, #b2bfd7);
+  --action: light-dark(#2450e0, #3565ff);
+  --action-text: light-dark(#ffffff, #ffffff);
+  --link: light-dark(#1f47c9, #9db8ff);
+  --select: light-dark(#0d1b45, #ffffff);
+  --select-bg: light-dark(#cddbff, #2a3f78);
+  --select-text: light-dark(#0d1b45, #ffffff);
+  --focus: light-dark(#2450e0, #8fb0ff);
+  --warn: light-dark(#855000, #ffc247);
+  --warn-bg: light-dark(#ffeabf, #3a2b0c);
+  --on-warn: light-dark(#ffffff, #14100a);
+  --permit: light-dark(#8427b0, #dba2ff);
+  --permit-bg: light-dark(#f5e0ff, #3a2055);
+  --error: light-dark(#b3142c, #ff7080);
+  --error-bg: light-dark(#ffdde1, #481825);
+  --ok: light-dark(#0a6b3d, #3fe08f);
+  --ok-bg: light-dark(#d0f5e0, #0c3a28);
+  --off: light-dark(#46536b, #a9b7d0);
+  --stage-from: light-dark(#f3f6fc, #263552);
+  --stage-to: light-dark(#b9c5dc, #0c1322);
+  --deck: #060a13;
+  --deck-selected: #ffffff;
+  --deck-ok: #3fe08f;
+  --deck-warn: #ffc247;
+  --deck-permit: #dba2ff;
+  --deck-error: #ff7080;
+}
+
+/* Brasa */
+[data-theme="brasa"] {
+  --bg: light-dark(#efe8e0, #0f0c0a);
+  --surface: light-dark(#fffdfb, #25201b);
+  --surface-2: light-dark(#f5efe8, #393027);
+  --surface-3: light-dark(#e7ddd2, #4b4036);
+  --field: light-dark(#ffffff, #14100d);
+  --line: light-dark(#d6cabd, #352c25);
+  --line-2: light-dark(#e0d6ca, #53473c);
+  --control-line: light-dark(#85766a, #998a7b);
+  --text: light-dark(#1f1712, #fcf7f1);
+  --muted: light-dark(#5d5046, #c9bcae);
+  --action: light-dark(#a84300, #ff8b3d);
+  --action-text: light-dark(#ffffff, #220e00);
+  --link: light-dark(#963b00, #ffbd8f);
+  --select: light-dark(#b54a00, #ff8b3d);
+  --select-bg: light-dark(#ffe0c9, #4a2a11);
+  --select-text: light-dark(#6b2a00, #ffd2b0);
+  --focus: light-dark(#1f1712, #ffffff);
+  --warn: light-dark(#6f5600, #ffdb4d);
+  --warn-bg: light-dark(#fff0ad, #3b3009);
+  --on-warn: light-dark(#ffffff, #17100a);
+  --permit: light-dark(#5f3bb5, #c9aeff);
+  --permit-bg: light-dark(#eae0ff, #332650);
+  --error: light-dark(#b0114a, #ff6b93);
+  --error-bg: light-dark(#ffdce7, #4a1728);
+  --ok: light-dark(#00694f, #4be3bb);
+  --ok-bg: light-dark(#ccf3e6, #0c3a2f);
+  --off: light-dark(#5d5046, #c2b4a6);
+  --stage-from: light-dark(#faf6f1, #3e342b);
+  --stage-to: light-dark(#cdbfb1, #16110e);
+  --deck: #0f0c0a;
+  --deck-selected: #ff8b3d;
+  --deck-ok: #4be3bb;
+  --deck-warn: #ffdb4d;
+  --deck-permit: #c9aeff;
+  --deck-error: #ff6b93;
+}

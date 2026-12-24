@@ -23,10 +23,11 @@
             <NavLink href="/plantillas">Plantillas</NavLink>
             @if (App.TotalPendingApprovals > 0)
             {
-                <span class="badge warn" title="Acciones sensibles que esperan tu aprobación">@App.TotalPendingApprovals por aprobar</span>
+                <span class="badge permit" title="Acciones sensibles que esperan tu aprobación">@App.TotalPendingApprovals por aprobar</span>
             }
         </nav>
         <DeviceStatusBar />
+        <ThemePicker />
         <UserPicker />
     }
 </header>

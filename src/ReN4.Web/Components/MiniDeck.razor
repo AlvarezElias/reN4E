@@ -1,0 +1,27 @@
+@* The keys and the touch strip of a page, drawn small. Decorative: the profile's name is next to it. *@
+@if (Screens is { Count: > 0 } screens)
+{
+    <div class="mini-deck">
+        <div class="mini-row">
+            @foreach (var screen in screens.Where(s => s.Kind == ControlKind.Key))
+            {
+                <span class="key"><TileSvg Preview="screen.Preview" IconUrl="@screen.IconUrl" /></span>
+            }
+        </div>
+        <div class="mini-row strip">
+            @foreach (var screen in screens.Where(s => s.Kind == ControlKind.Zone))
+            {
+                <span class="zone"><TileSvg Preview="screen.Preview" IconUrl="@screen.IconUrl" /></span>
+            }
+        </div>
+    </div>
+}
+else
+{
+    <div class="mini-deck missing">@(Screens is null ? "" : "Sin vista previa")</div>
+}
+
+@code {
+    /// <summary>Null while it loads.</summary>
+    [Parameter] public IReadOnlyList<ThumbnailScreen>? Screens { get; set; }
+}
