@@ -2,52 +2,53 @@
 # Exercise upgrades without running reN4 or contacting launchd.
 set -euo pipefail
 cd "$(dirname "$0")"
-HOME="$(mktemp -d)"
-export HOME
-trap 'rm -rf "$HOME"' EXIT
-export PATH="$HOME/bin:$PATH"
+macos="$PWD"
+. ./test-support.sh
 source_app="$HOME/build/ren4.app"
-target="$HOME/Applications/ren4.app"
-mkdir -p "$HOME/bin" "$source_app/Contents/MacOS"
-cp Info.plist "$source_app/Contents/"
-cat > "$HOME/bin/codesign" <<'SH'
-#!/bin/bash
-exit "${VERIFY_EXIT:-0}"
-SH
-cat > "$source_app/Contents/MacOS/ren4" <<'SH'
-#!/bin/bash
-version="$(cat "$(dirname "$0")/version")"
-echo "$version $2" >> "$HOME/calls"
-if [ "$2" = status ]; then
-  echo "${STATE:-en ejecución}"
-elif [ "$2" = start ] && [ "$version" = broken ]; then
-  exit 7
-fi
-SH
-chmod +x "$HOME/bin/codesign" "$source_app/Contents/MacOS/ren4"
 
 install_version() {
-  echo "$1" > "$source_app/Contents/MacOS/version"
+  make_app "$source_app" "$1" "${2-Firma A}"
+  rm -f "$HOME/started"
+  : > "$HOME/calls"
   /bin/bash install-app.sh "$source_app" io.github.alvarezelias.ren4
 }
+calls() { cat "$HOME/calls"; }
 
 install_version original
 if /bin/bash install-app.sh "$HOME/missing.app" io.github.alvarezelias.ren4 2>/dev/null; then exit 1; fi
-[ "$(cat "$target/Contents/MacOS/version")" = original ]
+[ "$(installed_version)" = original ]
 if VERIFY_EXIT=3 install_version unsigned; then exit 1; fi
-[ ! -e "$HOME/calls" ]
-[ "$(cat "$target/Contents/MacOS/version")" = original ]
+[ -z "$(calls)" ]
+[ "$(installed_version)" = original ]
 
-if install_version broken; then exit 1; fi
-[ "$(cat "$target/Contents/MacOS/version")" = original ]
-[ "$(cat "$HOME/calls")" = $'original status\noriginal stop\nbroken start\noriginal start' ]
+# Another signature, or none, never replaces a signed app and never stops the service.
+if install_version other-identity "Firma B" 2>/dev/null; then exit 1; fi
+[ -z "$(calls)" ]
+if install_version ad-hoc "" 2>/dev/null; then exit 1; fi
+[ -z "$(calls)" ]
+[ "$(installed_version)" = original ]
 
-: > "$HOME/calls"
+# launchd refuses to start it.
+if install_version stuck; then exit 1; fi
+[ "$(installed_version)" = original ]
+[ "$(calls)" = $'original status\noriginal stop\nstuck start\nstuck stop\noriginal start' ]
+
+# It starts, but does not stay up.
+if install_version broken 2>/dev/null; then exit 1; fi
+[ "$(installed_version)" = original ]
+[ "$(calls)" = $'original status\noriginal stop\nbroken start\nbroken stop\noriginal start' ]
+
 install_version updated
-[ "$(cat "$HOME/calls")" = $'original status\noriginal stop\nupdated start' ]
+[ "$(calls)" = $'original status\noriginal stop\nupdated start' ]
 
-: > "$HOME/calls"
 STATE=detenido install_version stopped
-[ "$(cat "$HOME/calls")" = 'updated status' ]
-[ "$(cat "$target/Contents/MacOS/version")" = stopped ]
+[ "$(calls)" = 'updated status' ]
+[ "$(installed_version)" = stopped ]
+
+# A person can accept the change, and an ad hoc app can always move to a stable signature.
+STATE=detenido REN4_ACCEPT_NEW_SIGNATURE=1 install_version accepted ""
+[ "$(installed_version)" = accepted ]
+STATE=detenido install_version signed-again "Firma B"
+[ "$(installed_version)" = signed-again ]
 [ -z "$(find "$HOME/Applications" -name '.ren4.*')" ]
+echo "Instalador: correcto"
