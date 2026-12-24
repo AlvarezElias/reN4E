@@ -172,6 +172,13 @@ public class CliTests
         Assert.False(Directory.Exists(home.Root));
     }
 
+    [Theory]
+    [InlineData("1.0.0+0123456789abcdef", " (0123456)")]
+    [InlineData("1.0.0", "")]
+    [InlineData(null, "")]
+    public void La_version_incluye_el_commit_si_se_conoce(string? informational, string suffix) =>
+        Assert.Equal("ren4 " + ReN4.Host.Api.AuthEndpoints.Version + suffix, CliApp.VersionText(informational));
+
     // ---- validate -----------------------------------------------------------------------------
 
     [Fact]

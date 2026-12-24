@@ -4,7 +4,7 @@
 #   tools/macos/build-app.sh              build into artifacts/ren4.app
 #   tools/macos/build-app.sh --install    also copy it to ~/Applications
 #
-# Signing: REN4_SIGN_IDENTITY, else `git config ren4.signingIdentity`, else ad hoc.
+# Signing: REN4_SIGN_IDENTITY, else `git config ren4.signingIdentity`, else the identity of the installed app, else ad hoc.
 # macOS ties permissions to the signature: with ad hoc signing they are lost on every rebuild.
 set -euo pipefail
 
@@ -16,6 +16,8 @@ dotnet="${DOTNET:-/opt/homebrew/bin/dotnet}"
 # One source only: publishing fails (NU1507) when the machine configures several.
 source="${REN4_NUGET_SOURCE:-$HOME/.nuget/packages}"
 [ -d "$source" ] || source="https://api.nuget.org/v3/index.json"
+
+. "$root/tools/macos/signing.sh"
 
 install=false
 case "${1:-}" in
@@ -31,6 +33,10 @@ rm -rf "$app" "$artifacts/publish"
 
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$root/tools/macos/Info.plist" "$app/Contents/Info.plist"
+if commit="$(git -C "$root" rev-parse HEAD 2>/dev/null)"; then
+  [ -z "$(git -C "$root" status --porcelain)" ] || commit="$commit-dirty"
+  /usr/libexec/PlistBuddy -c "Add :ReN4Commit string $commit" "$app/Contents/Info.plist"
+fi
 cp "$root/tools/macos/ren4.icns" "$app/Contents/Resources/ren4.icns"
 cp "$artifacts/publish/ren4" "$artifacts/publish/"*.dylib "$app/Contents/MacOS/"
 cp -R "$artifacts/publish/wwwroot" "$app/Contents/Resources/wwwroot"
@@ -40,6 +46,7 @@ xcrun clang -arch arm64 -mmacosx-version-min=14.0 -fobjc-arc -Wall -Werror -dyna
   -install_name @loader_path/libren4menu.dylib
 
 identity="${REN4_SIGN_IDENTITY:-$(git -C "$root" config --get ren4.signingIdentity || true)}"
+[ -n "$identity" ] || identity="$(signing_identity_of "$HOME/Applications/ren4.app")"
 if [ -z "$identity" ]; then
   identity="-"
   echo "AVISO: firma ad hoc. macOS volverá a pedir los permisos después de cada actualización."
