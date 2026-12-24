@@ -218,6 +218,8 @@ tools/macos/build-app.sh --install
 
 Deja `ren4.app` en `~/Applications`, con su propio .NET. Al abrirla desde Spotlight arranca sola con la sesión y abre el editor. Los permisos, el servicio y la firma están en [docs/app-macos.md](docs/app-macos.md). Desde el icono de la barra de menús puedes consultar el perfil activo, abrir el editor y salir de reN4.
 
+Para que se actualice sola cuando algo se fusiona a `main`, ejecuta `tools/macos/auto-update.sh enable`. Los permisos de macOS se conservan ([cómo funciona](docs/app-macos.md#actualización-automática)).
+
 ## Sonda de hardware
 
 Herramienta de diagnóstico del protocolo. Cierra StreamDock y `ren4` primero.
