@@ -50,7 +50,7 @@ else
             }
             else if (approval is not null)
             {
-                <span class="badge warn">Necesita tu permiso</span>
+                <span class="badge permit">Necesita tu permiso</span>
                 <span class="help">No se ejecuta hasta que la permitas.</span>
                 <button type="button" class="btn small" @onclick="() => OnReview.InvokeAsync(pointer)">Revisar y permitir</button>
             }

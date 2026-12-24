@@ -1,6 +1,6 @@
 # T35 · Paleta de colores del editor
 
-24 de diciembre de 2026. **Falta que el usuario elija.** Preparada con `ren4-ux` y `ren4-motion`. No cambia el código de la aplicación.
+24 de diciembre de 2026. Preparada con `ren4-ux` y `ren4-motion`. **El usuario eligió la A y pidió poder alternar:** las tres quedaron como temas del editor, con Lima al empezar.
 
 **Para comparar:** [paleta/comparar.html](paleta/comparar.html). Se abre en el navegador, sin internet. Muestra siete pantallas reales del editor con la paleta actual y las tres propuestas.
 
@@ -62,7 +62,7 @@ La réplica conserva sus colores en modo claro, porque el equipo siempre es negr
 | Error | `#ff8c85` | `#ff6b8b` | `#ff7080` | `#ff6b93` |
 | En uso y conectado | `#ffb000` / `#67d68d` | `#45d6f5` | `#3fe08f` | `#4be3bb` |
 
-Todos los colores, también los del modo claro, están en [a-lima.css](paleta/a-lima.css), [b-medianoche.css](paleta/b-medianoche.css) y [c-brasa.css](paleta/c-brasa.css). Las reglas comunes están en [roles.css](paleta/roles.css).
+Todos los colores, también los del modo claro, están en [themes.css](../src/ReN4.Web/wwwroot/css/themes.css). Las reglas comunes están en [app.css](../src/ReN4.Web/wwwroot/css/app.css).
 
 ### Contrastes medidos
 
@@ -104,34 +104,41 @@ A es la única que llega en los tres casos. **En modo claro ninguna llega:** «s
 
 Si el lima resulta demasiado, la alternativa es B.
 
+## Agregar un tema
+
+1. Copiar un bloque de `themes.css`, con otro `data-theme`, y cambiar los colores.
+2. Agregarlo a `Theme.All`, en `Services/Theme.cs`.
+3. Correr los tests: `ThemeTests` mide los contrastes y avisa si falta un color.
+
 ## Etapas para aplicarla
 
 Cada una se integra y se prueba por separado.
 
-### Etapa 1 · Colores y roles
+### Etapa 1 · Colores, roles y temas
 
-En `app.css`: reemplazar los colores generales por un color para cada rol, en oscuro y claro, con colores fijos para la réplica.
+Hecha. En `themes.css`: reemplazar los colores generales por un color para cada rol, en oscuro y claro, con colores fijos para la réplica.
 
-- [ ] Un test calcula los contrastes de la tabla desde `app.css` y falla si uno baja del mínimo.
-- [ ] Permiso, sin guardar, aviso y en uso no comparten color de rol, salvo aviso y sin guardar.
+- [x] Un test calcula los contrastes desde `themes.css` y falla si uno baja del mínimo.
+- [x] El tema se elige en la barra, cambia al instante también en 3D y el navegador lo recuerda.
+- [x] Permiso, sin guardar, aviso y en uso no comparten color de rol, salvo aviso y sin guardar.
 - [ ] El foco y la selección se distinguen en una captura en grises.
 
 ### Etapa 2 · Jerarquía
 
-En `app.css` y los componentes: un solo botón lleno por pantalla, rellenos en vez de contornos, insignias y candado dibujados en SVG en lugar del emoji.
+Hecha en su mayor parte. En `app.css` y los componentes: un solo botón lleno por pantalla, rellenos en vez de contornos, insignias y candado dibujados en SVG en lugar del emoji.
 
-- [ ] En Perfiles, el único botón lleno es «Nuevo perfil».
+- [x] En Perfiles, el único botón lleno es «Nuevo perfil».
 - [ ] No hay rojo si no hay un error o una confirmación de borrado.
-- [ ] Con errores, «Guardar perfil» no se ve disponible. Hoy sigue lleno aunque no se pueda guardar.
+- [x] Con errores, «Guardar perfil» deja de estar lleno.
 - [ ] Una tecla elegida, en uso, con permiso pendiente y con error muestra las cuatro marcas.
 
 ### Etapa 3 · Réplica 3D
 
 En `deck3d.js`: coincide con la etapa 7 del [rediseño](rediseno.md), que ya pide mostrar elegida y en uso a la vez.
 
-- [ ] El marco se ve del color pedido. Hoy el ajuste de luz de la escena lo apaga: `toneMapped = false` lo corrige, según la prueba de `ren4-motion`.
+- [x] El marco se ve del color pedido, sin el ajuste de luz de la escena.
 - [ ] Una tecla elegida y en uso muestra las dos marcas. Ya se probó en teclas; falta en zonas y perillas.
-- [ ] El fondo de la escena no es más claro que el panel que lo rodea, salvo un degradado suave.
+- [x] El fondo de la escena no es más claro que el panel que lo rodea, salvo un degradado suave.
 - [ ] La marca de uso aparece al instante y se apaga en 140 ms. Con movimiento reducido, sin transición.
 
 ### Etapa 4 · Revisión en pantalla

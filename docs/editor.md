@@ -13,12 +13,17 @@ El editor es una aplicación Blazor WebAssembly (`src/ReN4.Web`) que `ren4 run` 
 
 - Marca y enlace a **Perfiles**, con el total de acciones **por aprobar** en todos los perfiles.
 - **Estado del equipo**: conectado o no, modelo, y el perfil y la página activos en el equipo. Con el equipo conectado hay un control de **brillo**. Si el editor pierde la conexión en vivo con `ren4` aparece "sin señal de ren4" y reintenta solo.
+- **Tema**: cambia los colores del editor. Hay tres: **Lima**, **Medianoche** y **Brasa**, cada uno en claro y oscuro según macOS. El navegador recuerda la elección.
 - **Usuario**: selector del usuario local activo. Cambiarlo recarga todo, porque los perfiles son de cada usuario.
 - Los avisos (guardado, acción bloqueada o fallida, perfil recargado, resultado de "Probar") salen abajo a la derecha y se leen en voz alta con `aria-live`.
 
 ### Perfiles (`/`)
 
 Una tarjeta por perfil, con insignias: **Activo en el equipo**, errores, avisos y acciones por aprobar.
+
+Se puede ver **con miniaturas** o **como lista**, con los dos iconos de arriba a la derecha. La miniatura muestra las teclas y la franja de la primera página. Se dibuja en el momento a partir del perfil guardado: no hay capturas que guardar ni que puedan quedar viejas.
+
+**Editar** y **Activar en el equipo** están a la vista. El resto está en **Más**.
 
 - **Editar**: abre el editor del perfil.
 - **Activar en el equipo**: no se permite si el perfil tiene errores.
