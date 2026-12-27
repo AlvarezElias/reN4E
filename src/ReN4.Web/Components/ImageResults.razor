@@ -104,7 +104,7 @@
 
         <section aria-label="Imágenes de tus packs">
             <div class="image-head">
-                <h3 id="packs-title" tabindex="-1">En mis packs@(packs.Loaded ? $" · {packs.Total}" : "")</h3>
+                <h3>En mis packs@(packs.Loaded ? $" · {packs.Total}" : "")</h3>
                 @if (packList.Count > 0)
                 {
                     <label class="pack-select">Pack
@@ -319,8 +319,8 @@
 
     private async Task ActivateIcons()
     {
-        await FocusAsync();
-        await Online.SetIconifyAsync(true);
+        // The button is gone once it works; when it does not, the focus stays on it.
+        if (await Online.SetIconifyAsync(true) is null) await FocusAsync();
     }
 
     private void MoreIcons() => More(2, Online.Iconify.Shown.Count, Online.Iconify.More, () => Online.Iconify.HasMore);

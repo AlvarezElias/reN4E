@@ -385,6 +385,25 @@ public class OnlineImageSearchTests
     }
 
     [Fact]
+    public async Task Si_no_se_puede_activar_dice_por_que_y_sigue_desactivada()
+    {
+        var (online, host, _) = Make(h => h.Iconify = false);
+        await online.SearchAsync("fuego", ImageFilter.Icons);
+        host.Down.Add("/api/icons/online/settings");
+
+        var error = await online.SetIconifyAsync(true);
+
+        Assert.Equal("No se pudo consultar.", error);
+        Assert.Equal(error, online.IconifyError);
+        Assert.False(online.IconifyEnabled);
+        Assert.Equal(OnlineState.Off, online.Iconify.State);
+
+        host.Down.Clear();
+        Assert.Null(await online.SetIconifyAsync(true));
+        Assert.Null(online.IconifyError);
+    }
+
+    [Fact]
     public async Task Sin_poder_leer_la_preferencia_no_envia_y_Reintentar_la_vuelve_a_pedir()
     {
         var (online, host, _) = Make(h => h.Down.Add("/api/giphy/settings"));

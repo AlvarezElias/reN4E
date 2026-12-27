@@ -43,6 +43,9 @@ public sealed class OnlineImageSearch : IDisposable
     /// <summary>Null while it is not known.</summary>
     public bool? IconifyEnabled { get; private set; }
 
+    /// <summary>Why Iconify could not be turned on or off the last time.</summary>
+    public string? IconifyError { get; private set; }
+
     /// <summary>GIPHY has a key. Null while it is not known.</summary>
     public bool? GiphyConnected { get; private set; }
 
@@ -131,7 +134,13 @@ public sealed class OnlineImageSearch : IDisposable
     public async Task<string?> SetIconifyAsync(bool enabled)
     {
         var result = await _api.SetOnlineIconsEnabledAsync(enabled, CancellationToken.None);
-        if (!result.IsOk) return result.Message ?? "No se pudo cambiar la preferencia.";
+        IconifyError = result.IsOk ? null : result.Message ?? "No se pudo cambiar la preferencia.";
+        if (!result.IsOk)
+        {
+            Notify();
+            return IconifyError;
+        }
+
         IconifyEnabled = result.Value!.Enabled;
         Iconify.Reset();
         Notify();

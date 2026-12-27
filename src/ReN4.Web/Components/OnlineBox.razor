@@ -23,6 +23,10 @@
         case OnlineState.Off:
             <p>@OffText</p>
             <button type="button" class="btn small" @onclick="OnOff">@OffAction</button>
+            @if (OffError is not null)
+            {
+                <p class="issue error" role="alert">@OffError</p>
+            }
             break;
         case OnlineState.TooLong:
             <p>@Name acepta hasta @MaxLength caracteres. Acortá el texto para incluirlo.</p>
@@ -47,6 +51,9 @@
     [Parameter] public string EmptyText { get; set; } = "";
     [Parameter] public string OffText { get; set; } = "";
     [Parameter] public string OffAction { get; set; } = "";
+
+    /// <summary>Why the source could not be turned on.</summary>
+    [Parameter] public string? OffError { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public EventCallback OnRetry { get; set; }
     [Parameter] public EventCallback OnOff { get; set; }

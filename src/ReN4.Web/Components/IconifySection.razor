@@ -9,7 +9,7 @@
     </div>
     <OnlineBox Name="Iconify" State="Source.State" MaxLength="Source.MaxLength" Count="Source.Shown.Count" HasMore="Source.HasMore"
                Detail="@Source.Detail" EmptyText="No encontramos iconos. Probá con otra palabra o con el nombre en inglés."
-               OffText="La búsqueda en Iconify está desactivada." OffAction="Activar" OnRetry="OnRetry" OnOff="OnActivate" OnMore="OnMore">
+               OffText="La búsqueda en Iconify está desactivada." OffAction="Activar" OffError="@Online.IconifyError" OnRetry="OnRetry" OnOff="OnActivate" OnMore="OnMore">
         @ChildContent
     </OnlineBox>
     <p class="help online-credit">
