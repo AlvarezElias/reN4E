@@ -46,6 +46,12 @@ public sealed class ImageChoice(ProfileSession session)
     /// <summary>Why the last choice for <paramref name="target"/> did not arrive.</summary>
     public string? ErrorFor(ImageTarget? target) => _error is { } error && error.Target == target ? error.Message : null;
 
+    public void DismissError()
+    {
+        _error = null;
+        Changed?.Invoke();
+    }
+
     /// <summary>Drops the choice on its way, if any.</summary>
     public void Cancel()
     {

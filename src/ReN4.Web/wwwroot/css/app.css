@@ -684,7 +684,7 @@ kbd {
 .image-search .icon-grid { padding: 4px; margin-bottom: .4rem; }
 /* Each section grows with its «Ver más»; the panel is what scrolls. */
 .icon-editor .image-search .icon-grid { max-height: none; overflow: visible; }
-.image-search .icon-cell { position: relative; border-width: 2px; scroll-margin-bottom: 4.5rem; }
+.image-search .icon-cell { position: relative; border-width: 2px; scroll-margin-bottom: 5rem; }
 .image-search .icon-cell[aria-pressed=true] { border-color: var(--select); background: var(--select-bg); }
 .icon-cell[aria-disabled=true] { opacity: .55; cursor: progress; }
 .in-use {
@@ -698,11 +698,15 @@ kbd {
 .drop-zone p { margin: 0; font-weight: 600; }
 .icon-editor .drop-zone .icon-actions { flex: none; justify-content: center; }
 .fold { display: block; margin: .5rem 0; }
-/* Stays in sight without pushing what is above it. */
-.image-status-bar { position: sticky; bottom: 0; z-index: 2; }
+/* Fixed to the window: the panel can reach below it, and a notice inside the flow would move the images. */
+.image-status-bar { position: fixed; right: 1rem; bottom: 1rem; z-index: 50; width: min(24rem, calc(100vw - 2rem)); pointer-events: none; }
+.image-status-bar > * { pointer-events: auto; }
 .image-status {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; font-size: .9rem;
-  background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: .5rem .7rem; box-shadow: var(--shadow);
+  background: var(--surface-2); border: 1px solid var(--control-line); border-radius: 10px; padding: .6rem .75rem; box-shadow: var(--shadow);
 }
 .image-status:empty { padding: 0; border: 0; box-shadow: none; }
-.image-status-bar .banner { margin: .4rem 0 0; }
+.image-status .btn { border: 1px solid var(--control-line); background: var(--surface-3); }
+.image-status-bar .banner { margin: .4rem 0 0; box-shadow: var(--shadow); }
+/* Room to scroll the last controls clear of the notice. */
+.icon-editor { padding-bottom: 4.5rem; }

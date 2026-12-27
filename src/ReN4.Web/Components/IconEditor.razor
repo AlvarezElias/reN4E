@@ -120,7 +120,7 @@
         </div>
         @if (choice.ErrorFor(target) is { } error)
         {
-            <p class="banner error" role="alert">@error</p>
+            <p class="banner error" role="alert">@error <button type="button" class="link" @onclick="choice.DismissError">Cerrar</button></p>
         }
     </div>
 </div>
