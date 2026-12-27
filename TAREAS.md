@@ -64,6 +64,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T34 | [Rediseño del editor](docs/rediseno.md) | ren4-ux y ren4-motion (planean) | — | en curso: etapas 1 a 4 integradas (la 4 es T36, todavía solo en `develop`) |
 | T35 | [Paleta de colores del editor](docs/paleta.md) | ren4-ux y ren4-motion (Opus · medium) | T34 | integrada, falta probar con el N4E |
 | T36 | [Imágenes del Mac](#t36--imágenes-del-mac-t34-etapa-4): un solo buscador, subir, arrastrar y pegar | ren4-dev (Sonnet · high) | T34 | integrada en `develop`, sin probar por el usuario |
+| T37 | [Imágenes de internet](#t37--imágenes-de-internet-t34-etapa-5): Iconify y GIPHY en el mismo campo | ren4-dev (Sonnet · high) | T36 | en curso |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -82,6 +83,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 | 2026-12-03 | T07b integrada (`7d562f4`): 106 tests en Interchange. Segunda prueba sobre el respaldo:
 | 2026-12-27 | T36 (etapa 4 de T34) especificada y lanzada, a pedido del usuario. |
 | 2026-12-27 | T36 integrada en `develop` (`624f2eb`): 2 438 tests, 2 426 pasan y 12 manuales omitidos. La revisión con Opus pidió una ronda: tres casos en los que una copia en curso caía donde no debía (guardar un GIF de GIPHY, quitar un aspecto e intercambiar teclas). Probada en el navegador con datos temporales y sin equipo. Sin probar: arrastrar desde Finder y ⌘V reales, elegir en Iconify y GIPHY con red, Safari y VoiceOver. Menores pendientes: el icono de Iconify espera a que se recargue la lista de packs, y esa recarga vuelve a la primera página. |
+| 2026-12-27 | T37 (etapa 5 de T34) especificada y lanzada. Incluye los menores pendientes de T36. |
   - Acciones: 849 convertidas (antes 244), 48 con aviso, 450 no soportadas y 48 ignoradas. Los 63 perfiles cargan sin errores.
   - Lo que queda son sobre todo complementos y acciones del sistema sin equivalente.
   - `profile.rotate`: 65 de 94 no tienen `ProfileUUID` (¿"siguiente perfil"? reN4 no tiene esa acción) y 29 apuntan a perfiles que no están en el respaldo. Para T10. |
@@ -1085,3 +1087,37 @@ Un solo selector de imágenes dentro del panel: [diseño](docs/rediseno.md#4-un-
 - Abrir el selector y escribir no hace ninguna solicitud a internet.
 - Verificado en el navegador con un `REN4_HOME` temporal y `--offline`, a 1350×900 y 600 px, en claro y oscuro.
 
+## T37 · Imágenes de internet (T34, etapa 5) · *high*
+
+Iconify y GIPHY se suman al campo del selector de T36 y desaparecen las entradas viejas: [diseño](docs/rediseno.md#4-un-solo-selector-de-imágenes) y [criterios de la etapa 5](docs/rediseno.md#etapa-5--imágenes-de-internet). **No se pierde ninguna función de hoy.**
+
+**Alcance:** en `src/ReN4.Web/`, `IconEditor.razor`, `ImageResults.razor`, `OnlineIconSearch.razor`, `GiphyPicker.razor`, `GiphyDialog.razor` y los componentes nuevos, la lógica en `Editing/`, el cliente y los modelos de la API, `wwwroot/js/images.js` y los estilos; en `src/ReN4.Host/`, `Api/GiphyEndpoints.cs` (miniatura quieta), `Api/OnlineIconEndpoints.cs` y lo que use `StillThumbnails`; en `src/ReN4.Rendering/`, lo necesario para las miniaturas quietas; los tests de esos proyectos; `docs/api-local.md`, `docs/editor.md` y las casillas de la etapa 5 en `docs/rediseno.md`.
+
+1. **Un solo campo.** Escribir sigue buscando solo en el Mac. Enter y el botón «Buscar en internet» consultan las fuentes del filtro: «Todo», las dos; «Iconos», solo Iconify; «GIF», solo GIPHY. Iconify recibe el término traducido (`IconQuery`) y GIPHY, el original.
+   - Bajo el campo, un aviso dice a quién se envía: solo las fuentes que de verdad van a recibir el texto según filtro, preferencia, clave y largo.
+   - Con el campo vacío se ofrecen las sugerencias actuales (también las de iconos animados); elegir una la escribe en el campo y busca.
+2. **Qué sale a internet.** Nada al abrir, al escribir, al cambiar de filtro, al conectar GIPHY ni al activar Iconify. Solo con Enter, el botón, una sugerencia o «Ver más» (y «Reintentar», «Solo animados», que reenvía el último término enviado, y el color, que redibuja los iconos ya listados). Los resultados en línea no sobreviven al cierre del selector: reabrirlo no pide nada a GIPHY ni a Iconify.
+3. **Secciones.** Debajo de «En mis packs», primero Iconify y después GIPHY, cada una con su estado: buscando, resultados, sin resultados, error con «Reintentar», sin activar o sin clave. Cada fuente tiene su propio «gana lo último» y llega a su ritmo.
+   - Una fuente consultada reserva el alto de su primera tanda (dos filas) desde que sale la solicitud y lo mantiene con resultados, error o vacío. «Ver más» muestra más de lo ya recibido.
+   - El encabezado dice qué término se envió. Al editar el campo los resultados siguen; al vaciarlo desaparecen.
+   - Cambiar de filtro oculta o muestra secciones sin consultar nada.
+   - Junto a Iconify: color, «Solo animados» y el autor y la licencia de la colección del icono enfocado, todo sin cambiar de alto. Color y «Solo animados» se recuerdan mientras el editor esté abierto.
+   - Junto a GIPHY: el logo «Powered by GIPHY», el crédito de cada GIF y el aviso de que se guarda una copia y la guía de GIPHY lo prohíbe.
+   - Textos de la [tabla del diseño](docs/rediseno.md#4-un-solo-selector-de-imágenes) para fuente caída, sin clave («Conectar GIPHY»), desactivada («Activar») y más de 50 caracteres. Iconify tiene además su límite de 100.
+4. **«Fuentes en internet»**, plegado al final: activar o desactivar Iconify y conectar GIPHY (campo de clave, archivo `.key`, enlace para obtenerla y Llavero) o «Desactivar y borrar clave», que pide confirmación. «Conectar GIPHY» abre esta parte con el foco en la clave. Al conectar, el texto del campo sigue ahí.
+5. **Elegir.** Todo pasa por `ImageChoice`: gana lo último, un paso de deshacer y nunca en otra tecla. Un GIF de GIPHY se descarga y se copia por ese camino (`GifTransfer` se va). Mientras se copia o descarga se puede «Cancelar». «Guardar GIF en el perfil» sigue igual.
+   - La imagen pulsada no se mueve al aplicarse: nada de lo que está arriba cambia de alto por elegir (la fila actual, «En este perfil», «En mis packs»).
+6. **Miniaturas quietas** también en internet y una sola en movimiento, al pasar el puntero o enfocarla; con movimiento reducido, ninguna.
+   - GIPHY: el host entrega además la URL quieta (`*_still`), con la misma validación que la animada.
+   - Iconify animado: `?still=true` en la miniatura del host.
+   - Una miniatura quieta **nunca queda vacía**: los `line-md` empiezan en blanco, así que hay que elegir un cuadro con dibujo, también para los ya guardados en packs y perfiles.
+7. **Teclado:** ↓ pasa del campo a los resultados y las flechas recorren también las dos secciones nuevas. Los controles que desaparecen o se ocupan no pierden el foco (`aria-disabled`).
+8. **Menores de T36:** elegir en Iconify no espera a que se recargue la lista de packs, y esa recarga no vuelve a la primera página ni quita lo que estaba a la vista.
+9. **Se quita** «Buscar en internet» plegado, la ventana de GIPHY y lo que quede sin uso.
+
+**Aceptación:**
+
+- Build sin warnings y todos los tests en verde; al menos 25 tests nuevos, con proveedores simulados y sin red.
+- Los criterios de la [etapa 5](docs/rediseno.md#etapa-5--imágenes-de-internet). La lógica (qué fuente se consulta y con qué término, estados por fuente, «gana lo último», qué se avisa, cuántas se muestran) vive en clases de `Editing/` con tests.
+- Con tests: abrir, escribir, cambiar de filtro y conectar GIPHY no hacen ninguna solicitud de búsqueda ni de miniatura en línea.
+- Verificado en el navegador con un `REN4_HOME` temporal y proveedores simulados (`HostOptions.OnlineIconsHandler` y `GiphyClient`, con un lanzador temporal fuera del repo), con demoras de 0, 400 y 2500 ms, a 1350×900 y 600 px, en claro y oscuro.
