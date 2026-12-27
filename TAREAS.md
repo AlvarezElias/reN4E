@@ -6,20 +6,20 @@ Objetivo de esta etapa: **una app funcional con lo básico de la app oficial**. 
 
 Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloqueada`. «Probada» significa que el usuario la confirmó en el N4E real.
 
-## Estado actual · 2026-12-24
+## Estado actual · 2026-12-27
 
 **Léelo antes de empezar.** Manda sobre el orden que mencionen secciones más antiguas.
 
-- **Ramas:** `main` recibió `develop` el 2026-12-21 ([PR 1](https://github.com/AlvarezElias/reN4E/pull/1)) y el 2026-12-23 ([PR 2](https://github.com/AlvarezElias/reN4E/pull/2)). El 2026-12-24 sumó el [PR 3](https://github.com/AlvarezElias/reN4E/pull/3), el [PR 4](https://github.com/AlvarezElias/reN4E/pull/4) (actualización automática) y el [PR 5](https://github.com/AlvarezElias/reN4E/pull/5) (rediseño) y el [PR 6](https://github.com/AlvarezElias/reN4E/pull/6) (temas de colores). **Lo que llega a `main` se instala solo en el Mac del usuario** ([detalle](docs/app-macos.md)). El trabajo sigue en `develop`.
+- **Ramas:** `main` recibió `develop` el 2026-12-21 ([PR 1](https://github.com/AlvarezElias/reN4E/pull/1)) y el 2026-12-23 ([PR 2](https://github.com/AlvarezElias/reN4E/pull/2)). El 2026-12-24 sumó el [PR 3](https://github.com/AlvarezElias/reN4E/pull/3), el [PR 4](https://github.com/AlvarezElias/reN4E/pull/4) (actualización automática) y el [PR 5](https://github.com/AlvarezElias/reN4E/pull/5) (rediseño) y el [PR 6](https://github.com/AlvarezElias/reN4E/pull/6) (temas de colores). El 2026-12-27 sumó el [PR 7](https://github.com/AlvarezElias/reN4E/pull/7) (imágenes del Mac, T36). **Lo que llega a `main` se instala solo en el Mac del usuario** ([detalle](docs/app-macos.md)). El trabajo sigue en `develop`.
 - **Funciona y está probado en el equipo:** teclas, perillas, franja, páginas, controles comunes, orden de las dos filas, volumen con indicador de macOS, brillo del N4E y de la pantalla del Mac, traer al frente una app o recorrer sus ventanas, y GIF (unos 3 s en el equipo y 4 s en la app, estimados por el usuario).
 - **App instalada:** T09a a T09c fusionadas en `develop` e instaladas el 2026-12-23. Falta que el usuario confirme el arranque al iniciar sesión.
 - **Vista 3D del editor (T33):** fusionada. El usuario la probó el 2026-12-23, en una prueba general.
 - **Plantillas (T30):** fusionada. El usuario la probó el 2026-12-23, en una prueba general.
-- **Después:** etapas 4 a 7 del [rediseño](docs/rediseno.md), lo que este no absorbe de la [revisión del editor](docs/revision-n4e/plan.md) (parte de su etapa 5) y T25b a T25d.
+- **Después:** etapas 6 y 7 del [rediseño](docs/rediseno.md), lo que este no absorbe de la [revisión del editor](docs/revision-n4e/plan.md) (parte de su etapa 5) y T25b a T25d.
 - **Sin confirmar en el equipo:** estados al tocar y según el sistema (T27a y T27b), silencio del micrófono de la plantilla Escritorio (T31) e iconos animados de Iconify (T28b).
 - **Última prueba del proyecto, por decisión del usuario:** suspender y despertar el Mac.
 - **Sin prioridad:** las importaciones de StreamDock. El usuario ya migró; no se persiguen las acciones que quedaron sin convertir.
-- **Rediseño del editor (T34):** etapas 1 a 3 integradas en `main`. Falta probar la etapa 1 con el N4E. De la búsqueda de imágenes unificada que pidió el usuario está la etapa 4 (T36, imágenes del Mac, en `develop` desde el 2026-12-27). **Falta la etapa 5** (Iconify y GIPHY en el mismo campo).
+- **Rediseño del editor (T34):** etapas 1 a 4 integradas en `main`. Falta probar la etapa 1 con el N4E. La búsqueda de imágenes unificada que pidió el usuario está completa en `develop` con la etapa 5 (T37, Iconify y GIPHY en el mismo campo), sin probar por el usuario.
 - **Temas de colores (T35):** integrados en `main` e instalados (`3bf158a`). Lima, Medianoche y Brasa se eligen con el botón «Tema»; Lima viene puesta. Perfiles muestra miniaturas. Quedan criterios sin marcar en [docs/paleta.md](docs/paleta.md) (diálogos, pantallas angostas, Safari y N4E).
 - **A revisar:** la sesión de T35 vio en el registro que la perilla 1 (volumen) falló dos veces el 2026-12-24 a las 11:57 por falta del permiso de Accesibilidad. No se sabe si está resuelto.
 
@@ -61,10 +61,10 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T31 | [Escritorio, ventanas y micrófono](docs/escritorio.md) | Codex | T14, T17, T27b | integrada, falta confirmar el micrófono |
 | T32a | [Proteger el borrador durante el guardado](docs/revision-n4e/plan.md) | ren4-dev · high | T08, T13 | integrada |
 | T33 | [Vista 3D del N4E](docs/editor.md#vista-3d) y estado de sus puertos | Coordinador | T08 | integrada, probada en general |
-| T34 | [Rediseño del editor](docs/rediseno.md) | ren4-ux y ren4-motion (planean) | — | en curso: etapas 1 a 4 integradas (la 4 es T36, todavía solo en `develop`) |
+| T34 | [Rediseño del editor](docs/rediseno.md) | ren4-ux y ren4-motion (planean) | — | en curso: etapas 1 a 5 integradas (la 5 es T37, todavía solo en `develop`); faltan la 6 y la 7 |
 | T35 | [Paleta de colores del editor](docs/paleta.md) | ren4-ux y ren4-motion (Opus · medium) | T34 | integrada, falta probar con el N4E |
-| T36 | [Imágenes del Mac](#t36--imágenes-del-mac-t34-etapa-4): un solo buscador, subir, arrastrar y pegar | ren4-dev (Sonnet · high) | T34 | integrada en `develop`, sin probar por el usuario |
-| T37 | [Imágenes de internet](#t37--imágenes-de-internet-t34-etapa-5): Iconify y GIPHY en el mismo campo | ren4-dev (Sonnet · high) | T36 | en curso |
+| T36 | [Imágenes del Mac](#t36--imágenes-del-mac-t34-etapa-4): un solo buscador, subir, arrastrar y pegar | ren4-dev (Sonnet · high) | T34 | integrada, sin probar por el usuario |
+| T37 | [Imágenes de internet](#t37--imágenes-de-internet-t34-etapa-5): Iconify y GIPHY en el mismo campo | ren4-dev (Sonnet · high) | T36 | integrada en `develop`, sin probar por el usuario |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -84,6 +84,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 | 2026-12-27 | T36 (etapa 4 de T34) especificada y lanzada, a pedido del usuario. |
 | 2026-12-27 | T36 integrada en `develop` (`624f2eb`): 2 438 tests, 2 426 pasan y 12 manuales omitidos. La revisión con Opus pidió una ronda: tres casos en los que una copia en curso caía donde no debía (guardar un GIF de GIPHY, quitar un aspecto e intercambiar teclas). Probada en el navegador con datos temporales y sin equipo. Sin probar: arrastrar desde Finder y ⌘V reales, elegir en Iconify y GIPHY con red, Safari y VoiceOver. Menores pendientes: el icono de Iconify espera a que se recargue la lista de packs, y esa recarga vuelve a la primera página. |
 | 2026-12-27 | T37 (etapa 5 de T34) especificada y lanzada. Incluye los menores pendientes de T36. |
+| 2026-12-27 | T37 integrada en `develop` (`923c9b0`): 2 494 tests, 2 482 pasan y 12 manuales omitidos. La revisión con Opus pidió dos rondas, las dos por las miniaturas quietas: un GIF armado dejaba el host calculando durante segundos o minutos. Probada en el navegador con proveedores simulados, sin red ni equipo. Sin probar: guardar la clave de GIPHY desde el formulario y con archivo `.key` (por eso queda sin marcar un criterio), «Cancelar» con clic, Iconify y GIPHY reales, los `line-md` reales, Safari, VoiceOver, arrastre desde Finder, ⌘V y el movimiento reducido de macOS. Pendientes: `PanelAnimation.cs` pregunta `codec.FrameCount` sin contar antes (mismo costo cuadrático en el camino del equipo, anterior a T37); el aviso fijo de abajo puede tapar celdas, incluida la enfocada; «No hay nada en tu Mac…» sigue a la vista después de buscar en internet; una sugerencia común apaga «Solo animados» y una animada lo prende. Con la máquina muy cargada fallan a veces tests de tiempos que no son de T37 (`ProcessRunnerTests`, `AudioControlTests`, `OfflineWatchTests`); solos pasan. |
   - Acciones: 849 convertidas (antes 244), 48 con aviso, 450 no soportadas y 48 ignoradas. Los 63 perfiles cargan sin errores.
   - Lo que queda son sobre todo complementos y acciones del sistema sin equivalente.
   - `profile.rotate`: 65 de 94 no tienen `ProfileUUID` (¿"siguiente perfil"? reN4 no tiene esa acción) y 29 apuntan a perfiles que no están en el respaldo. Para T10. |
@@ -1089,7 +1090,7 @@ Un solo selector de imágenes dentro del panel: [diseño](docs/rediseno.md#4-un-
 
 ## T37 · Imágenes de internet (T34, etapa 5) · *high*
 
-Iconify y GIPHY se suman al campo del selector de T36 y desaparecen las entradas viejas: [diseño](docs/rediseno.md#4-un-solo-selector-de-imágenes) y [criterios de la etapa 5](docs/rediseno.md#etapa-5--imágenes-de-internet). **No se pierde ninguna función de hoy.**
+Iconify y GIPHY se suman al campo del selector de T36 y desaparecen las entradas viejas: [diseño](docs/rediseno.md#4-un-solo-selector-de-imágenes) y [criterios de la etapa 5](docs/rediseno.md#etapa-5--imágenes-de-internet-hecha). **No se pierde ninguna función de hoy.**
 
 **Alcance:** en `src/ReN4.Web/`, `IconEditor.razor`, `ImageResults.razor`, `OnlineIconSearch.razor`, `GiphyPicker.razor`, `GiphyDialog.razor` y los componentes nuevos, la lógica en `Editing/`, el cliente y los modelos de la API, `wwwroot/js/images.js` y los estilos; en `src/ReN4.Host/`, `Api/GiphyEndpoints.cs` (miniatura quieta), `Api/OnlineIconEndpoints.cs` y lo que use `StillThumbnails`; en `src/ReN4.Rendering/`, lo necesario para las miniaturas quietas; los tests de esos proyectos; `docs/api-local.md`, `docs/editor.md` y las casillas de la etapa 5 en `docs/rediseno.md`.
 
@@ -1118,6 +1119,6 @@ Iconify y GIPHY se suman al campo del selector de T36 y desaparecen las entradas
 **Aceptación:**
 
 - Build sin warnings y todos los tests en verde; al menos 25 tests nuevos, con proveedores simulados y sin red.
-- Los criterios de la [etapa 5](docs/rediseno.md#etapa-5--imágenes-de-internet). La lógica (qué fuente se consulta y con qué término, estados por fuente, «gana lo último», qué se avisa, cuántas se muestran) vive en clases de `Editing/` con tests.
+- Los criterios de la [etapa 5](docs/rediseno.md#etapa-5--imágenes-de-internet-hecha). La lógica (qué fuente se consulta y con qué término, estados por fuente, «gana lo último», qué se avisa, cuántas se muestran) vive en clases de `Editing/` con tests.
 - Con tests: abrir, escribir, cambiar de filtro y conectar GIPHY no hacen ninguna solicitud de búsqueda ni de miniatura en línea.
 - Verificado en el navegador con un `REN4_HOME` temporal y proveedores simulados (`HostOptions.OnlineIconsHandler` y `GiphyClient`, con un lanzador temporal fuera del repo), con demoras de 0, 400 y 2500 ms, a 1350×900 y 600 px, en claro y oscuro.

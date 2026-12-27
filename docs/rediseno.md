@@ -274,7 +274,7 @@ La API busca cualquier imagen en todos los packs (`GET /api/iconpacks/search`).
 - [x] Con dos segundos de demora, la tecla nunca queda vacía y las demás no parpadean.
 - [x] Todo se completa con el teclado.
 
-### Etapa 5 · Imágenes de internet
+### Etapa 5 · Imágenes de internet (hecha)
 
 Suma Iconify y GIPHY al mismo selector y elimina las entradas viejas.
 
