@@ -257,4 +257,73 @@ public class ImageSearchTests
         Assert.Equal(HttpStatusCode.BadRequest, await Status("profile.json"));
         Assert.Equal(HttpStatusCode.BadRequest, await Status("assets/.oculto.png"));
     }
+
+    private static bool TryMakeFifo(string path)
+    {
+        if (!File.Exists("/usr/bin/mkfifo")) return false;
+        using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("/usr/bin/mkfifo", [path]) { UseShellExecute = false });
+        process!.WaitForExit();
+        return process.ExitCode == 0;
+    }
+
+    /// <summary>A file just over the limit that takes no room on disk.</summary>
+    private static void WriteTooBig(string path)
+    {
+        using var stream = File.Create(path);
+        stream.SetLength(32L * 1024 * 1024 + 1);
+    }
+
+    private static async Task<(HttpStatusCode Status, string Error)> FailureAsync(ApiClient client, string path)
+    {
+        // Opening a FIFO blocks until someone writes: without the guard this would never answer.
+        using var response = await client.GetAsync(path).WaitAsync(TimeSpan.FromSeconds(20));
+        return (response.StatusCode, (await ApiClient.ReadAsync(response)).GetProperty("error").GetString()!);
+    }
+
+    [Fact]
+    public async Task Un_fifo_en_el_lugar_de_una_imagen_no_cuelga_la_miniatura_ni_la_busqueda()
+    {
+        var (host, client, source) = await StartAsync();
+        await using var _ = host;
+        using var __ = source;
+        var icons = Path.Combine(host.Db.Paths.IconPacksDirectory("owner"), "sonidos", "icons");
+        File.Delete(Path.Combine(icons, "eco.webp"));
+        if (!TryMakeFifo(Path.Combine(icons, "eco.webp"))) return;
+        host.WriteProfile("demo", Profiles.Plain());
+        var assets = Path.Combine(host.ProfilesDirectory, "demo", "assets");
+        Directory.CreateDirectory(assets);
+        Assert.True(TryMakeFifo(Path.Combine(assets, "tuberia.png")));
+
+        foreach (var path in new[] { "/api/iconpacks/sonidos/files/icons/eco.webp", "/api/profiles/demo/assets/assets/tuberia.png" })
+        {
+            var (status, error) = await FailureAsync(client, path + "?still=true");
+
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, status);
+            Assert.Equal("La imagen está vacía o no es un archivo normal.", error);
+        }
+
+        var moving = await SearchAsync(client, "?type=gifs").WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.DoesNotContain("Eco", Names(moving));
+    }
+
+    [Fact]
+    public async Task Una_imagen_de_mas_de_32_MB_no_se_lee_para_la_miniatura()
+    {
+        var (host, client, source) = await StartAsync();
+        await using var _ = host;
+        using var __ = source;
+        WriteTooBig(Path.Combine(host.Db.Paths.IconPacksDirectory("owner"), "sonidos", "icons", "grande.png"));
+        host.WriteProfile("demo", Profiles.Plain());
+        var assets = Path.Combine(host.ProfilesDirectory, "demo", "assets");
+        Directory.CreateDirectory(assets);
+        WriteTooBig(Path.Combine(assets, "enorme.png"));
+
+        foreach (var path in new[] { "/api/iconpacks/sonidos/files/icons/grande.png", "/api/profiles/demo/assets/assets/enorme.png" })
+        {
+            var (status, error) = await FailureAsync(client, path + "?still=true");
+
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, status);
+            Assert.Equal("La imagen es demasiado grande.", error);
+        }
+    }
 }
