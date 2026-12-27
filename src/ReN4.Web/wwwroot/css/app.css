@@ -492,6 +492,8 @@ body:has(.editor) .topbar { position: static; }
   .editor-bar { padding: .45rem 0; gap: .35rem; }
   .editor-bar h1 { flex: 1 1 8rem; font-size: 1rem; }
   .editor-bar .save-profile { padding: .45rem .7rem; }
+  /* Both states as wide as the longer one: the first change must not wrap the bar and push the page down. */
+  .editor-bar .save-state { min-width: 10rem; }
   .deck-keys, .deck-strip, .deck-knobs { gap: .3rem; }
 }
 @media (max-width: 600px) {
@@ -685,7 +687,8 @@ kbd {
 /* Online sections: two rows of room from the moment the search leaves, whatever comes back. */
 .online-head { flex-wrap: nowrap; }
 .online-head h3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.online-head img { flex: none; height: auto; }
+/* GIPHY's mark is white lettering: it needs a dark plate on the light theme. */
+.online-head img { flex: none; box-sizing: content-box; height: auto; padding: .3rem .5rem; border-radius: 6px; background: #121212; }
 .online-options { display: flex; align-items: center; gap: 1rem; height: 2.25rem; margin-bottom: .25rem; font-size: .85rem; }
 .online-options label { display: flex; align-items: center; gap: .35rem; white-space: nowrap; }
 .online-options input[type=color] { width: 40px; height: 30px; padding: 2px; cursor: pointer; }
