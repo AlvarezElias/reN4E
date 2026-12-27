@@ -187,6 +187,11 @@ Al reemplazar, primero se crea un paquete `.ren4` en `backups/`. Si falla el res
 - Se rechaza (400) una ruta con `..`, absoluta, con `\`, `%`, `:` ni caracteres de control, con segmentos vacíos u ocultos (que empiezan con `.`), de más de 200 caracteres, o sin extensión `png`, `jpg`, `jpeg`, `gif`, `webp` o `bmp`.
 - No se sigue ningún enlace simbólico dentro del perfil.
 - `PUT` comprueba además los primeros bytes: un archivo `.png` que no es PNG da 422. Responde 204.
+- `GET` con `?still=true` entrega la miniatura quieta de la imagen.
+
+#### Miniaturas quietas
+
+`?still=true` en la imagen de un perfil o de un pack devuelve su primer cuadro en PNG, de hasta 128 px de lado y sin agrandar. Valen las mismas reglas de rutas y la misma sesión que para la imagen. El encabezado `X-ReN4-Animated` (`true` o `false`) dice si el original se mueve. Se respetan los límites de tamaño de `ImageLimits`; una imagen vacía, demasiado grande o que no se puede leer da **422** con el motivo en `error`.
 
 ### Packs de iconos
 
@@ -196,9 +201,9 @@ Packs `.sdIconPack` de StreamDock (formato en [formato-streamdock.md](formato-st
 |---|---|
 | `POST /api/iconpacks/import` | Cuerpo `{ path }`: ruta absoluta (admite `~/`) a una carpeta `.sdIconPack` o a una carpeta que los contiene (la de StreamDock es `~/Library/Application Support/HotSpot/StreamDock/icons`). Devuelve **200** con `{ success, imported: [{ id, name, icons }], omitted: [{ pack, item, reason }], summary }`. 400 si la ruta falta o no es absoluta; 404 si no existe la carpeta. Un pack con errores no impide importar los demás: va en `omitted`. |
 | `GET /api/iconpacks` | `{ packs: [{ id, name, author, version, url, description, iconCount, iconUrl, hasLicense }], problems: [{ id, message }] }`. Un pack instalado con errores va en `problems`. `url` solo es una dirección `http` o `https`. |
-| `GET /api/iconpacks/gifs?q=&offset=&limit=` | `{ total, items: [{ packId, packName, path, name }] }`. Busca GIF en todos los packs instalados por nombre, ruta o etiquetas. Usa los primeros 200 caracteres de `q`. El editor agrega por separado los GIF del perfil. `offset` empieza en 0 y `limit` vale 24 por defecto (1 a 100). Valores fuera de rango devuelven 400. |
+| `GET /api/iconpacks/search?q=&alt=&type=&pack=&offset=&limit=` | `{ total, offset, items: [{ packId, packName, path, name, animated }] }`. Busca imágenes en todos los packs instalados, o en `pack`. Compara nombre, etiquetas, ruta y nombre del pack sin distinguir mayúsculas ni tildes: tienen que estar todas las palabras de `q` **o** todas las de `alt` (la misma búsqueda en otro idioma, para que «musica» encuentre «music»). De `q` y `alt` se usan los primeros 200 caracteres. `type` es `all` (por defecto), `gifs` (animadas: GIF y WebP animado) o `icons` (el resto). `offset` empieza en 0 y `limit` vale 24 por defecto (1 a 100). Un valor no válido da 400 y un pack que no existe, 404. Un pack con errores, o que sea un enlace simbólico, se saltea. No consulta internet. |
 | `GET /api/iconpacks/{id}/icons?q=&offset=&limit=` | `{ total, offset, icons: [{ path, name, tags }] }`. `q` busca palabras en el nombre y las etiquetas, sin distinguir mayúsculas ni tildes (todas las palabras deben aparecer). `limit` por defecto 100, máximo 500; un valor fuera de rango da 400. `path` es relativa a la carpeta del pack (por ejemplo `icons/gato.png`). |
-| `GET /api/iconpacks/{id}/files/{*ruta}` | La imagen, con su tipo. Solo sirve imágenes de la carpeta de imágenes del pack y el icono del pack; el resto (manifiesto, lista, licencia, rutas con `..`) da 404. |
+| `GET /api/iconpacks/{id}/files/{*ruta}` | La imagen, con su tipo. Solo sirve imágenes de la carpeta de imágenes del pack y el icono del pack; el resto (manifiesto, lista, licencia, rutas con `..`) da 404. Con `?still=true` entrega su [miniatura quieta](#miniaturas-quietas). |
 | `GET /api/iconpacks/{id}/license` | El texto de la licencia, siempre como `text/plain`. 404 si el pack no trae una. |
 | `DELETE /api/iconpacks/{id}` | Borra el pack del usuario. 204; 404 si no existe. |
 

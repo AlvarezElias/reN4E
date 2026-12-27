@@ -71,7 +71,7 @@ internal static class IconPackEndpoints
             await ApiHelpers.WriteJsonAsync(context, StatusCodes.Status200OK, response, HostJsonContext.Default.IconPackListResponse).ConfigureAwait(false);
         });
 
-        app.MapGet("/api/iconpacks/gifs", async (HttpContext context) =>
+        app.MapGet("/api/iconpacks/search", async (HttpContext context) =>
         {
             if (!TryInt(context, "offset", 0, 0, int.MaxValue, out var offset, out var error)
                 || !TryInt(context, "limit", 24, 1, 100, out var limit, out error))
@@ -80,9 +80,29 @@ internal static class IconPackEndpoints
                 return;
             }
 
-            var query = context.Request.Query["q"].ToString();
-            var page = Store().SearchGifs(query[..Math.Min(200, query.Length)], offset, limit, context.RequestAborted);
-            await ApiHelpers.WriteJsonAsync(context, StatusCodes.Status200OK, page, HostJsonContext.Default.GifPage).ConfigureAwait(false);
+            IconSearchType? type = context.Request.Query["type"].ToString() switch
+            {
+                "" or "all" => IconSearchType.All,
+                "icons" => IconSearchType.Icons,
+                "gifs" => IconSearchType.Gifs,
+                _ => null,
+            };
+            if (type is null)
+            {
+                await ApiHelpers.ErrorAsync(context, StatusCodes.Status400BadRequest, "El parámetro \"type\" debe ser all, icons o gifs.").ConfigureAwait(false);
+                return;
+            }
+
+            var pack = context.Request.Query["pack"].ToString();
+            var store = Store();
+            if (pack.Length > 0 && !store.Exists(pack))
+            {
+                await NotFound(context, pack).ConfigureAwait(false);
+                return;
+            }
+
+            var page = store.SearchAll(Words(context, "q"), Words(context, "alt"), type.Value, pack, offset, limit, context.RequestAborted);
+            await ApiHelpers.WriteJsonAsync(context, StatusCodes.Status200OK, page, HostJsonContext.Default.IconSearchPage).ConfigureAwait(false);
         });
 
         app.MapGet("/api/iconpacks/{id}/icons", async (HttpContext context) =>
@@ -95,13 +115,7 @@ internal static class IconPackEndpoints
                 return;
             }
 
-            var query = context.Request.Query["q"].ToString();
-            if (query.Length > 200)
-            {
-                query = query[..200];
-            }
-
-            if (Store().Search(id, query, offset, limit) is not { } page)
+            if (Store().Search(id, Words(context, "q"), offset, limit) is not { } page)
             {
                 await NotFound(context, id).ConfigureAwait(false);
                 return;
@@ -118,6 +132,12 @@ internal static class IconPackEndpoints
             if (Store().FindImage(id, path) is not { } file)
             {
                 await ApiHelpers.ErrorAsync(context, StatusCodes.Status404NotFound, "No existe esa imagen en el pack.").ConfigureAwait(false);
+                return;
+            }
+
+            if (StillThumbnails.Wanted(context))
+            {
+                await StillThumbnails.WriteAsync(context, file).ConfigureAwait(false);
                 return;
             }
 
@@ -175,6 +195,13 @@ internal static class IconPackEndpoints
 
     private static string FileUrl(string id, string relative) =>
         $"/api/iconpacks/{Uri.EscapeDataString(id)}/files/{string.Join('/', relative.Split('/').Select(Uri.EscapeDataString))}";
+
+    /// <summary>A search text, cut to a length that is still a search.</summary>
+    private static string Words(HttpContext context, string name)
+    {
+        var text = context.Request.Query[name].ToString();
+        return text[..Math.Min(200, text.Length)];
+    }
 
     private static bool TryInt(HttpContext context, string name, int fallback, int min, int max, out int value, out string? error)
     {
