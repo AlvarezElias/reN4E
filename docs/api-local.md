@@ -191,7 +191,7 @@ Al reemplazar, primero se crea un paquete `.ren4` en `backups/`. Si falla el res
 
 #### Miniaturas quietas
 
-`?still=true` en la imagen de un perfil o de un pack devuelve su primer cuadro en PNG, de hasta 128 px de lado y sin agrandar. Valen las mismas reglas de rutas y la misma sesión que para la imagen. El encabezado `X-ReN4-Animated` (`true` o `false`) dice si el original se mueve. Se respetan los límites de tamaño de `ImageLimits`; una imagen vacía, demasiado grande o que no se puede leer da **422** con el motivo en `error`.
+`?still=true` en la imagen de un perfil o de un pack devuelve un cuadro quieto en PNG, de hasta 128 px de lado y sin agrandar. Es el primero salvo que esté en blanco o casi vacío (menos de la mitad de lo dibujado en el cuadro más lleno, como en los dibujos que se trazan solos): entonces es el primero que llega al 90 %. Valen las mismas reglas de rutas y la misma sesión que para la imagen. El encabezado `X-ReN4-Animated` (`true` o `false`) dice si el original se mueve. Se respetan los límites de tamaño de `ImageLimits`; una imagen vacía, demasiado grande o que no se puede leer da **422** con el motivo en `error`.
 
 ### Packs de iconos
 
@@ -232,13 +232,13 @@ El cliente de escritorio consulta directamente la API y descarga el GIF para el 
 | --- | --- |
 | `GET /api/giphy/settings` | Devuelve `{enabled}` para el usuario activo. Por defecto está desactivado. |
 | `PUT /api/giphy/settings` | Recibe `{"key":"…"}` para activar o `{"key":null}` para desactivar y eliminar la clave del Llavero. Devuelve solo `{enabled}`. |
-| `GET /api/giphy/search?q=…` | Hasta 24 resultados en `items`, con `id`, `preview`, `credit` y `title`. Consulta de hasta 50 caracteres y clasificación G. |
+| `GET /api/giphy/search?q=…` | Hasta 24 resultados en `items`, con `id`, `preview`, `still` (miniatura quieta, con las mismas reglas de dirección que `preview`), `credit` y `title`. Los resultados sin alguna de las dos miniaturas válidas se omiten. Consulta de hasta 50 caracteres y clasificación G. |
 | `POST /api/giphy/select/{id}` | Autoriza ese identificador para el usuario local. Los perfiles solo pueden usar identificadores alfanuméricos de 1 a 64 caracteres, excluyentes con `icon.file`. |
 | `GET /api/giphy/download/{id}` | Devuelve `image/gif` para una selección autorizada del usuario activo. Requiere GIPHY habilitado. |
 
 ### Iconos desde internet (Iconify)
 
-El editor inicia una búsqueda general sin `prefix` tras una pausa de 350 ms. Convierte localmente algunas palabras comunes del español al inglés y cancela las consultas obsoletas. El host consulta hasta cuatro colecciones en paralelo por búsqueda y conserva el orden de los resultados.
+El editor busca solo cuando el usuario lo pide (Enter, **Buscar en internet** o una sugerencia), sin `prefix`; con **Solo animados** consulta `svg-spinners` y `line-md`. Convierte localmente algunas palabras comunes del español al inglés y descarta las respuestas obsoletas. El host consulta hasta cuatro colecciones en paralelo por búsqueda y conserva el orden de los resultados.
 
 Búsqueda de iconos en el catálogo público **Iconify** (`https://api.iconify.design`) para guardarlos como un pack local. Las respuestas de errores de red no son excepciones: son un mensaje en español (por ejemplo "No se pudo conectar con Iconify…") con **502**.
 
@@ -256,7 +256,7 @@ Reglas de la salida a internet (`src/ReN4.Host/OnlineIcons/`):
 | `PUT /api/icons/online/settings` | Cuerpo `{ enabled }`. Activa o desactiva la búsqueda para el usuario activo. |
 | `GET /api/icons/online/collections` | `{ collections: [{ prefix, name, author: { name, url }, license: { title, spdx, url }, total }] }`, ordenadas por nombre. |
 | `GET /api/icons/online/search?q=&prefix=&limit=` | `{ icons: [{ prefix, name, animated }] }`. `q` es obligatorio (hasta 100 caracteres); `prefix` filtra por colección (404 si no está entre las ofrecidas); `limit` por defecto 60, máximo 200. Deja fuera los iconos que no se pueden dibujar. |
-| `GET /api/icons/online/preview/{prefix}/{nombre}.png?size=&color=` | Miniatura PNG dibujada por el host. Cuando `animated` es verdadero usa la extensión `.webp` y devuelve WebP animado. `size` de 32 a 256 (por defecto 64); `color` es `RRGGBB` o `#RRGGBB` (codifica el `#` como `%23`; por defecto blanco). 404 si no existe o la colección no se ofrece; 422 si el icono no es compatible. |
+| `GET /api/icons/online/preview/{prefix}/{nombre}.png?size=&color=` | Miniatura PNG dibujada por el host. Cuando `animated` es verdadero usa la extensión `.webp` y devuelve WebP animado. `size` de 32 a 256 (por defecto 64); `color` es `RRGGBB` o `#RRGGBB` (codifica el `#` como `%23`; por defecto blanco). 404 si no existe o la colección no se ofrece; 422 si el icono no es compatible. Con `?still=true`, la variante `.webp` entrega su [miniatura quieta](#miniaturas-quietas) en PNG. |
 | `POST /api/icons/online/save` | Cuerpo `{ prefix, name, color }` (`color` opcional, blanco por defecto). Dibuja el icono a 256 px y lo guarda en el pack `iconify-<prefix>` del usuario. Devuelve `{ packId, path }`: `path` es relativa al pack (`icons/<nombre>-<rrggbb>.png` o `.webp`) y va después de `/api/iconpacks/{packId}/files/`; desde ahí el editor sigue el mismo flujo que con cualquier pack. |
 
 Con la preferencia desactivada, todos menos `settings` responden **403** con "La búsqueda de iconos en internet está desactivada." y se detienen las consultas a Iconify. GIPHY tiene su propia preferencia.
