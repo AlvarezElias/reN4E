@@ -63,6 +63,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T33 | [Vista 3D del N4E](docs/editor.md#vista-3d) y estado de sus puertos | Coordinador | T08 | integrada, probada en general |
 | T34 | [Rediseño del editor](docs/rediseno.md) | ren4-ux y ren4-motion (planean) | — | en curso: etapas 1 a 3 integradas |
 | T35 | [Paleta de colores del editor](docs/paleta.md) | ren4-ux y ren4-motion (Opus · medium) | T34 | integrada, falta probar con el N4E |
+| T36 | [Imágenes del Mac](#t36--imágenes-del-mac-t34-etapa-4): un solo buscador, subir, arrastrar y pegar | ren4-dev (Sonnet · high) | T34 | en curso |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -79,6 +80,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 | 2026-12-03 | T04 integrada (`a6db898`): 308 tests y 10 manuales omitidos. `FrontmostApp` usa `lsappinfo` (`CGWindowList` dio resultados erróneos). Pendiente con el usuario (T10): el cambio entre dos apps, la Accesibilidad concedida (atajos y multimedia) y la automatización de Terminal. `AppLauncher.OpenFile` rechaza archivos ejecutables. Ola 2 completa: T05 lanzada. |
 | 2026-12-03 | T07 integrada (`84be6e6`): 94 tests. Prueba del coordinador sobre una copia temporal del respaldo: 63 perfiles importados, todos válidos al recargarlos. Pero hay 898 acciones no soportadas, por dos causas: 282 atajos con `NativeCode` −1 (la tecla está en `VKeyCode`) y 356 teclas de perfiles hechos para rejillas más grandes. Se abre T07b. |
 | 2026-12-03 | T07b integrada (`7d562f4`): 106 tests en Interchange. Segunda prueba sobre el respaldo:
+| 2026-12-27 | T36 (etapa 4 de T34) especificada y lanzada, a pedido del usuario. |
   - Acciones: 849 convertidas (antes 244), 48 con aviso, 450 no soportadas y 48 ignoradas. Los 63 perfiles cargan sin errores.
   - Lo que queda son sobre todo complementos y acciones del sistema sin equivalente.
   - `profile.rotate`: 65 de 94 no tienen `ProfileUUID` (¿"siguiente perfil"? reN4 no tiene esa acción) y 29 apuntan a perfiles que no están en el respaldo. Para T10. |
@@ -1040,3 +1042,45 @@ Plan aprobado el 2026-12-24, con sus etapas y criterios: [docs/rediseno.md](docs
 Pedido del usuario (2026-12-24): los colores son genéricos, sin contrastes notorios, todo parece lo mismo y no resalta lo que tiene que resaltar. El modo oscuro es la prioridad. No sabe qué paleta quiere: primero se le muestran propuestas para comparar y después se aplica la que elija. El usuario eligió Lima y pidió poder alternar: las tres propuestas quedaron como temas. Evaluación, colores y etapas: [docs/paleta.md](docs/paleta.md).
 
 Orden propuesto: T23 y T24 (paridad con StreamDock, pedido del 2026-12-14) → cerrar T10 (hecho el 2026-12-16) → T13 y T14 (arreglos chicos que se notan en el uso diario) → T15 y T16 → T17 → T20 → T18 → T19 → T22. T18 → T27 → T28 (estados y GIF, pedido del 2026-12-16), T29 para analizar. T25: el usuario decide dónde entra; el diseño de T25 puede hacerse en paralelo. T21 cuando haya tiempo para investigar. T09 (empaquetado) puede ir antes o después: lo decide el usuario.
+
+## T36 · Imágenes del Mac (T34, etapa 4) · *high*
+
+Un solo selector de imágenes dentro del panel: [diseño](docs/rediseno.md#4-un-solo-selector-de-imágenes) y [criterios de la etapa 4](docs/rediseno.md#etapa-4--imágenes-del-mac). Las fuentes de internet se unifican en la etapa 5; hasta entonces **no se pierde ninguna función de hoy**.
+
+**Alcance:** en `src/ReN4.Web/`, `IconEditor.razor`, `IconPackPicker.razor`, `GifPicker.razor` y los componentes nuevos, la lógica en `Editing/`, el cliente y los modelos de la API, un módulo JS y los estilos; en `src/ReN4.Host/`, `IconPacks/`, `Api/IconPackEndpoints.cs`, `Api/ProfileEndpoints.cs` (solo la miniatura) y sus DTO; lo necesario en `src/ReN4.Rendering/`; los tests de esos proyectos; `docs/api-local.md`, `docs/editor.md` y las casillas de la etapa 4 en `docs/rediseno.md`.
+
+1. **Búsqueda en todos los packs:** `GET /api/iconpacks/search?q=&alt=&type=all|icons|gifs&pack=&offset=&limit=`.
+   - Busca en nombre, etiquetas, ruta y nombre del pack, sin distinguir mayúsculas ni tildes. Coincide si están todas las palabras de `q` **o** todas las de `alt` (la traducción que hace el editor con `IconQuery`, para que «musica» encuentre «music»).
+   - `gifs` son las imágenes animadas: GIF y WebP animado. `icons`, el resto. Cada resultado dice si es animado.
+   - Paginado, con total y `limit` máximo 100. Un pack con errores o que sea un enlace simbólico no rompe la búsqueda. Mismos límites de `q` que hoy.
+   - `/api/iconpacks/gifs` se puede reemplazar por este si nada más lo usa.
+2. **Miniaturas quietas:** el host entrega el primer cuadro, en PNG de hasta 128 px, de una imagen animada de un pack y de los assets de un perfil. Con los límites de `ImageLimits`, las mismas reglas de rutas que los endpoints actuales y la misma autenticación. Una imagen que no se puede leer da un error claro, nunca un 500.
+3. **El selector**, en la parte «Imagen» del panel (teclas, perillas, zonas y estados), con los textos del diseño (español rioplatense):
+   - la imagen actual y «Quitar imagen»;
+   - un campo (`type="search"`, con el foco al abrir) y los filtros «Todo», «Iconos» y «GIF»;
+   - «En este perfil · N» (imágenes que usa el borrador) y «En mis packs · N», con selector de pack («Todos» por defecto), «Ver más» y, al elegir un pack, su autor y licencia;
+   - zona «Arrastrá o pegá una imagen acá», «Subir archivo» e «Importar un pack» (la ventana actual queda solo para importar);
+   - los textos de «No hay nada guardado» y «Nada en el Mac»;
+   - «Cómo se ve la imagen» y la velocidad de animación siguen disponibles.
+   - El texto y el filtro se conservan al cambiar de tecla mientras el editor siga abierto.
+4. **Internet, hasta la etapa 5:** debajo, plegado, «Buscar en internet» con el buscador de Iconify actual (incluidos color, «Solo animados» y desactivarlo) y un botón «GIF de GIPHY» que abre solo GIPHY. Sin «Mis packs» ni «Buscar GIF» como entradas aparte.
+5. **Elegir:** un clic aplica al borrador y el selector sigue abierto.
+   - Mientras se copia, la tecla conserva la imagen anterior y las demás no se vuelven a cargar ni parpadean (revisar `AssetVersion`).
+   - Gana lo último elegido: si se elige B mientras A se copia, queda B. Cambiar de tecla, perfil o estado nunca aplica la imagen al control equivocado.
+   - Aviso «Imagen aplicada a … Guardá el perfil para conservarla.» con «Deshacer», que solo aparece mientras deshacer revierte esa imagen. Cada elección es un solo paso de deshacer.
+   - Mientras se aplica se usa `aria-disabled`, sin perder el foco.
+6. **Arrastrar y pegar:** mismo camino que «Subir archivo» (mismos formatos, 32 MB y mensajes).
+   - Soltar en cualquier parte del selector; se toma la primera imagen.
+   - Pegar una imagen funciona con el selector abierto; pegar texto en un campo sigue igual.
+   - Soltar un archivo fuera del selector nunca hace que el navegador lo abra ni se pierda el borrador.
+   - No rompe el arrastre de teclas y páginas. Sin scripts en línea (CSP).
+7. **Teclado:** ↓ pasa del campo a los resultados, las flechas recorren cada sección, Enter o espacio eligen y Escape vuelve al panel (con texto en el campo, primero lo borra).
+8. **GIF:** miniaturas quietas; se mueve una sola a la vez, al pasar el puntero o enfocarla.
+
+**Aceptación:**
+
+- Build sin warnings y todos los tests en verde; al menos 25 tests nuevos, con packs e imágenes generados en carpetas temporales y sin red.
+- Los criterios de la [etapa 4](docs/rediseno.md#etapa-4--imágenes-del-mac). La lógica (filtro del perfil, «gana lo último», cuándo se ofrece «Deshacer», teclado) vive en clases de `Editing/` con tests.
+- Abrir el selector y escribir no hace ninguna solicitud a internet.
+- Verificado en el navegador con un `REN4_HOME` temporal y `--offline`, a 1350×900 y 600 px, en claro y oscuro.
+
