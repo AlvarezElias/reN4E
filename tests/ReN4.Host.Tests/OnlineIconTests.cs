@@ -321,6 +321,68 @@ public class OnlineIconTests
     }
 
     [Fact]
+    public async Task La_miniatura_quieta_de_un_icono_que_se_dibuja_solo_es_un_PNG_con_dibujo()
+    {
+        var handler = new FakeIconifyHandler();
+        handler.Icons["mdi:line"] = """
+            <path fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="20" stroke-dashoffset="20" d="M2 12h20">
+              <animate fill="freeze" attributeName="stroke-dashoffset" dur="0.5s" values="20;0"/>
+            </path>
+            """;
+        await using var host = await Start(handler);
+        var client = await host.LoginAsync();
+
+        using var moving = await client.GetAsync("/api/icons/online/preview/mdi/line.webp");
+        using var still = await client.GetAsync("/api/icons/online/preview/mdi/line.webp?still=true");
+
+        Assert.Equal("image/webp", moving.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("image/png", still.Content.Headers.ContentType?.MediaType);
+        using var first = SKBitmap.Decode(await moving.Content.ReadAsByteArrayAsync());
+        using var frame = SKBitmap.Decode(await still.Content.ReadAsByteArrayAsync());
+        Assert.Equal((byte)0, first.GetPixel(32, 32).Alpha);
+        Assert.Equal((byte)255, frame.GetPixel(32, 32).Alpha);
+    }
+
+    [Fact]
+    public async Task Un_icono_que_se_dibuja_solo_tambien_se_ve_quieto_una_vez_guardado_en_el_pack_y_en_el_perfil()
+    {
+        var handler = new FakeIconifyHandler();
+        handler.Icons["mdi:line"] = """
+            <path fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="20" stroke-dashoffset="20" d="M2 12h20">
+              <animate fill="freeze" attributeName="stroke-dashoffset" dur="0.5s" values="20;0"/>
+            </path>
+            """;
+        await using var host = await Start(handler);
+        host.WriteProfile("demo", Profiles.Plain());
+        var client = await host.LoginAsync();
+        var saved = await SaveAsync(client, "mdi", "line");
+        var file = $"/api/iconpacks/{saved.GetProperty("packId").GetString()}/files/{saved.GetProperty("path").GetString()}";
+        using var original = await client.GetAsync(file);
+        const string asset = "/api/profiles/demo/assets/assets/line.webp";
+        using var put = await client.SendAsync(HttpMethod.Put, asset, ApiClient.Bytes(await original.Content.ReadAsByteArrayAsync()));
+        Assert.Equal(HttpStatusCode.NoContent, put.StatusCode);
+
+        foreach (var url in new[] { file + "?still=true", asset + "?still=true" })
+        {
+            using var response = await client.GetAsync(url);
+            using var still = SKBitmap.Decode(await response.Content.ReadAsByteArrayAsync());
+            Assert.True(still.GetPixel(still.Width / 2, still.Height / 2).Alpha == 255, url);
+        }
+    }
+
+    [Fact]
+    public async Task Pedir_quieta_una_miniatura_fija_no_la_cambia()
+    {
+        await using var host = await Start(new FakeIconifyHandler());
+        var client = await host.LoginAsync();
+
+        using var plain = await client.GetAsync("/api/icons/online/preview/mdi/circle.png");
+        using var still = await client.GetAsync("/api/icons/online/preview/mdi/circle.png?still=true");
+
+        Assert.Equal(await plain.Content.ReadAsByteArrayAsync(), await still.Content.ReadAsByteArrayAsync());
+    }
+
+    [Fact]
     public async Task La_miniatura_es_blanca_por_defecto()
     {
         var handler = new FakeIconifyHandler();
