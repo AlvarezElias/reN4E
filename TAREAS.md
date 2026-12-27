@@ -19,7 +19,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 - **Sin confirmar en el equipo:** estados al tocar y según el sistema (T27a y T27b), silencio del micrófono de la plantilla Escritorio (T31) e iconos animados de Iconify (T28b).
 - **Última prueba del proyecto, por decisión del usuario:** suspender y despertar el Mac.
 - **Sin prioridad:** las importaciones de StreamDock. El usuario ya migró; no se persiguen las acciones que quedaron sin convertir.
-- **Rediseño del editor (T34):** etapas 1 a 3 integradas en `main`. Falta probar la etapa 1 con el N4E. La búsqueda de imágenes unificada, que pidió el usuario, está en las etapas 4 y 5 y **no está hecha**.
+- **Rediseño del editor (T34):** etapas 1 a 3 integradas en `main`. Falta probar la etapa 1 con el N4E. De la búsqueda de imágenes unificada que pidió el usuario está la etapa 4 (T36, imágenes del Mac, en `develop` desde el 2026-12-27). **Falta la etapa 5** (Iconify y GIPHY en el mismo campo).
 - **Temas de colores (T35):** integrados en `main` e instalados (`3bf158a`). Lima, Medianoche y Brasa se eligen con el botón «Tema»; Lima viene puesta. Perfiles muestra miniaturas. Quedan criterios sin marcar en [docs/paleta.md](docs/paleta.md) (diálogos, pantallas angostas, Safari y N4E).
 - **A revisar:** la sesión de T35 vio en el registro que la perilla 1 (volumen) falló dos veces el 2026-12-24 a las 11:57 por falta del permiso de Accesibilidad. No se sabe si está resuelto.
 
@@ -61,9 +61,9 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T31 | [Escritorio, ventanas y micrófono](docs/escritorio.md) | Codex | T14, T17, T27b | integrada, falta confirmar el micrófono |
 | T32a | [Proteger el borrador durante el guardado](docs/revision-n4e/plan.md) | ren4-dev · high | T08, T13 | integrada |
 | T33 | [Vista 3D del N4E](docs/editor.md#vista-3d) y estado de sus puertos | Coordinador | T08 | integrada, probada en general |
-| T34 | [Rediseño del editor](docs/rediseno.md) | ren4-ux y ren4-motion (planean) | — | en curso: etapas 1 a 3 integradas |
+| T34 | [Rediseño del editor](docs/rediseno.md) | ren4-ux y ren4-motion (planean) | — | en curso: etapas 1 a 4 integradas (la 4 es T36, todavía solo en `develop`) |
 | T35 | [Paleta de colores del editor](docs/paleta.md) | ren4-ux y ren4-motion (Opus · medium) | T34 | integrada, falta probar con el N4E |
-| T36 | [Imágenes del Mac](#t36--imágenes-del-mac-t34-etapa-4): un solo buscador, subir, arrastrar y pegar | ren4-dev (Sonnet · high) | T34 | en curso |
+| T36 | [Imágenes del Mac](#t36--imágenes-del-mac-t34-etapa-4): un solo buscador, subir, arrastrar y pegar | ren4-dev (Sonnet · high) | T34 | integrada en `develop`, sin probar por el usuario |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -81,6 +81,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 | 2026-12-03 | T07 integrada (`84be6e6`): 94 tests. Prueba del coordinador sobre una copia temporal del respaldo: 63 perfiles importados, todos válidos al recargarlos. Pero hay 898 acciones no soportadas, por dos causas: 282 atajos con `NativeCode` −1 (la tecla está en `VKeyCode`) y 356 teclas de perfiles hechos para rejillas más grandes. Se abre T07b. |
 | 2026-12-03 | T07b integrada (`7d562f4`): 106 tests en Interchange. Segunda prueba sobre el respaldo:
 | 2026-12-27 | T36 (etapa 4 de T34) especificada y lanzada, a pedido del usuario. |
+| 2026-12-27 | T36 integrada en `develop` (`624f2eb`): 2 438 tests, 2 426 pasan y 12 manuales omitidos. La revisión con Opus pidió una ronda: tres casos en los que una copia en curso caía donde no debía (guardar un GIF de GIPHY, quitar un aspecto e intercambiar teclas). Probada en el navegador con datos temporales y sin equipo. Sin probar: arrastrar desde Finder y ⌘V reales, elegir en Iconify y GIPHY con red, Safari y VoiceOver. Menores pendientes: el icono de Iconify espera a que se recargue la lista de packs, y esa recarga vuelve a la primera página. |
   - Acciones: 849 convertidas (antes 244), 48 con aviso, 450 no soportadas y 48 ignoradas. Los 63 perfiles cargan sin errores.
   - Lo que queda son sobre todo complementos y acciones del sistema sin equivalente.
   - `profile.rotate`: 65 de 94 no tienen `ProfileUUID` (¿"siguiente perfil"? reN4 no tiene esa acción) y 29 apuntan a perfiles que no están en el respaldo. Para T10. |
@@ -1045,7 +1046,7 @@ Orden propuesto: T23 y T24 (paridad con StreamDock, pedido del 2026-12-14) → c
 
 ## T36 · Imágenes del Mac (T34, etapa 4) · *high*
 
-Un solo selector de imágenes dentro del panel: [diseño](docs/rediseno.md#4-un-solo-selector-de-imágenes) y [criterios de la etapa 4](docs/rediseno.md#etapa-4--imágenes-del-mac). Las fuentes de internet se unifican en la etapa 5; hasta entonces **no se pierde ninguna función de hoy**.
+Un solo selector de imágenes dentro del panel: [diseño](docs/rediseno.md#4-un-solo-selector-de-imágenes) y [criterios de la etapa 4](docs/rediseno.md#etapa-4--imágenes-del-mac-hecha). Las fuentes de internet se unifican en la etapa 5; hasta entonces **no se pierde ninguna función de hoy**.
 
 **Alcance:** en `src/ReN4.Web/`, `IconEditor.razor`, `IconPackPicker.razor`, `GifPicker.razor` y los componentes nuevos, la lógica en `Editing/`, el cliente y los modelos de la API, un módulo JS y los estilos; en `src/ReN4.Host/`, `IconPacks/`, `Api/IconPackEndpoints.cs`, `Api/ProfileEndpoints.cs` (solo la miniatura) y sus DTO; lo necesario en `src/ReN4.Rendering/`; los tests de esos proyectos; `docs/api-local.md`, `docs/editor.md` y las casillas de la etapa 4 en `docs/rediseno.md`.
 
@@ -1080,7 +1081,7 @@ Un solo selector de imágenes dentro del panel: [diseño](docs/rediseno.md#4-un-
 **Aceptación:**
 
 - Build sin warnings y todos los tests en verde; al menos 25 tests nuevos, con packs e imágenes generados en carpetas temporales y sin red.
-- Los criterios de la [etapa 4](docs/rediseno.md#etapa-4--imágenes-del-mac). La lógica (filtro del perfil, «gana lo último», cuándo se ofrece «Deshacer», teclado) vive en clases de `Editing/` con tests.
+- Los criterios de la [etapa 4](docs/rediseno.md#etapa-4--imágenes-del-mac-hecha). La lógica (filtro del perfil, «gana lo último», cuándo se ofrece «Deshacer», teclado) vive en clases de `Editing/` con tests.
 - Abrir el selector y escribir no hace ninguna solicitud a internet.
 - Verificado en el navegador con un `REN4_HOME` temporal y `--offline`, a 1350×900 y 600 px, en claro y oscuro.
 

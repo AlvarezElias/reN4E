@@ -263,7 +263,7 @@ No depende de la maqueta elegida. Corrige los problemas 1, 2, 3, 5, 11, 13 y 15.
 - [x] Un atajo se cambia apretándolo o escribiéndolo.
 - [x] Una acción a medio completar no muestra errores hasta salir de ella.
 
-### Etapa 4 · Imágenes del Mac
+### Etapa 4 · Imágenes del Mac (hecha)
 
 La API busca cualquier imagen en todos los packs (`GET /api/iconpacks/search`).
 
