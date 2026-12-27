@@ -1,0 +1,74 @@
+@* Imports icon packs from a folder of this Mac. The images are searched and chosen in the picker itself. *@
+@inject AppState App
+
+<Modal Title="Importar un pack" OnClose="OnClose" CssClass="icon-picker">
+    <ChildContent>
+        <p>Podés importar los packs de StreamDock sin modificar los originales.</p>
+        <TextField Label="Carpeta de packs (.sdIconPack)" Value="@_importPath" ValueChanged="v => _importPath = v" Mono="true"
+                   Help="Es una ruta de este Mac. Puede ser la carpeta que contiene los packs o un solo pack. Admite ~/ al principio." />
+        <div class="icon-import-actions">
+            <button type="button" class="btn primary" aria-disabled="@(_importing || string.IsNullOrWhiteSpace(_importPath) ? "true" : null)" @onclick="Import">
+                Importar
+            </button>
+        </div>
+        @if (_importing)
+        {
+            <p role="status" class="loading">Importando…</p>
+        }
+        @if (_importError is not null)
+        {
+            <p class="banner error" role="alert">@_importError</p>
+        }
+        @if (_report is not null)
+        {
+            <p class="banner @(_report.Success ? "ok" : "warn")" role="status">@_report.Summary</p>
+            @if (_report.Omitted.Count > 0)
+            {
+                <details>
+                    <summary>Ver lo que se omitió (@_report.Omitted.Count)</summary>
+                    <ul class="omitted-list">
+                        @foreach (var item in _report.Omitted.Take(50))
+                        {
+                            <li><code>@(item.Pack ?? "—")@(item.Item is null ? "" : " / " + item.Item)</code>: @item.Reason</li>
+                        }
+                    </ul>
+                    @if (_report.Omitted.Count > 50)
+                    {
+                        <p class="help">Y @(_report.Omitted.Count - 50) más.</p>
+                    }
+                </details>
+            }
+        }
+    </ChildContent>
+    <Footer>
+        <button type="button" class="btn" @onclick="OnClose">Cerrar</button>
+    </Footer>
+</Modal>
+
+@code {
+    private string _importPath = ApiClient.StreamDockIconsFolder;
+    private bool _importing;
+    private string? _importError;
+    private IconPackImportReport? _report;
+
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnImported { get; set; }
+
+    private async Task Import()
+    {
+        if (_importing || string.IsNullOrWhiteSpace(_importPath)) return;
+        _importing = true;
+        _importError = null;
+        _report = null;
+        var result = await App.Api.ImportIconPacksAsync(_importPath.Trim());
+        _importing = false;
+        if (!result.IsOk)
+        {
+            _importError = result.Message ?? "No se pudo importar.";
+            return;
+        }
+
+        _report = result.Value;
+        if (_report!.Success) await OnImported.InvokeAsync();
+    }
+}

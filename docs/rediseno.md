@@ -265,14 +265,14 @@ No depende de la maqueta elegida. Corrige los problemas 1, 2, 3, 5, 11, 13 y 15.
 
 ### Etapa 4 · Imágenes del Mac
 
-Requiere ampliar la API para buscar cualquier imagen en todos los packs; hoy solo busca GIF.
+La API busca cualquier imagen en todos los packs (`GET /api/iconpacks/search`).
 
-- [ ] Abrir y escribir no genera solicitudes a internet, comprobado con proveedores simulados.
-- [ ] «musica» encuentra «Música» y también «music» en un icono guardado desde Iconify.
-- [ ] Subir, arrastrar y pegar dan el mismo resultado. Pegar texto en el campo sigue funcionando.
-- [ ] «Deshacer» recupera la imagen anterior.
-- [ ] Con dos segundos de demora, la tecla nunca queda vacía y las demás no parpadean.
-- [ ] Todo se completa con el teclado.
+- [x] Abrir y escribir no genera solicitudes a internet, comprobado con proveedores simulados.
+- [x] «musica» encuentra «Música» y también «music» en un icono guardado desde Iconify.
+- [x] Subir, arrastrar y pegar dan el mismo resultado. Pegar texto en el campo sigue funcionando.
+- [x] «Deshacer» recupera la imagen anterior.
+- [x] Con dos segundos de demora, la tecla nunca queda vacía y las demás no parpadean.
+- [x] Todo se completa con el teclado.
 
 ### Etapa 5 · Imágenes de internet
 

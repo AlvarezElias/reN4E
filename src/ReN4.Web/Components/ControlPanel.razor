@@ -468,15 +468,13 @@
 
     private void Paste()
     {
-        var id = Main.Id;
-        if (Ctx.State.Clipboard is { } copy) Ctx.Edit(p => ProfileOps.SetKey(p, Ctx.State.PageIndex, id, copy));
+        Ctx.State.PasteKey(Main.Id);
         Ctx.State.OpenPart(null);
     }
 
     private void Clear()
     {
-        var id = Main.Id;
-        Ctx.Edit(p => ProfileOps.SetKey(p, Ctx.State.PageIndex, id, null));
+        Ctx.State.ClearKey(Main.Id);
         Ctx.State.OpenPart(null);
     }
 }

@@ -200,10 +200,10 @@ public class ApiClientTests
     }
 
     [Fact]
-    public void La_direccion_de_una_imagen_escapa_cada_segmento_y_agrega_la_version()
+    public void La_direccion_de_una_imagen_escapa_cada_segmento_y_tiene_una_quieta()
     {
         Assert.Equal("/api/profiles/demo/assets/assets/a%20b.png", ApiClient.AssetUrl("demo", "assets/a b.png"));
-        Assert.Equal("/api/profiles/demo/assets/assets/a.gif?v=3", ApiClient.AssetUrl("demo", "assets/a.gif", 3));
+        Assert.Equal("/api/profiles/demo/assets/assets/a.gif?still=true", ApiClient.AssetStillUrl("demo", "assets/a.gif"));
     }
 
     [Fact]

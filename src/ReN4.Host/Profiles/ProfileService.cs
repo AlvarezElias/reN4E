@@ -270,20 +270,28 @@ public sealed class ProfileService(HostServices services)
         return await SaveCoreAsync(parsed.Profile, expected, ct).ConfigureAwait(false);
     }
 
-    public async Task<ServiceResult<(byte[] Data, string ContentType)>> GetAssetAsync(string id, string? path, CancellationToken ct = default)
+    /// <summary>An existing image of a profile, under the path rules of the assets endpoints.</summary>
+    public ServiceResult<FileInfo> FindAsset(string id, string? path)
     {
         var resolved = ResolveAsset(id, path);
         if (!resolved.IsOk)
         {
-            return ServiceResult<(byte[], string)>.Fail(resolved.Status, resolved.Message!);
+            return ServiceResult<FileInfo>.Fail(resolved.Status, resolved.Message!);
         }
 
-        var full = resolved.Value!;
-        if (!File.Exists(full))
+        var file = new FileInfo(resolved.Value!);
+        return file.Exists ? ServiceResult<FileInfo>.Ok(file) : ServiceResult<FileInfo>.Fail(ServiceStatus.NotFound, "No existe esa imagen.");
+    }
+
+    public async Task<ServiceResult<(byte[] Data, string ContentType)>> GetAssetAsync(string id, string? path, CancellationToken ct = default)
+    {
+        var found = FindAsset(id, path);
+        if (!found.IsOk)
         {
-            return ServiceResult<(byte[], string)>.Fail(ServiceStatus.NotFound, "No existe esa imagen.");
+            return ServiceResult<(byte[], string)>.Fail(found.Status, found.Message!);
         }
 
+        var full = found.Value!.FullName;
         return ServiceResult<(byte[], string)>.Ok((await File.ReadAllBytesAsync(full, ct).ConfigureAwait(false), AssetRules.ContentType(full)));
     }
 

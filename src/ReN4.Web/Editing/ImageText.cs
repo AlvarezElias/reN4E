@@ -1,0 +1,44 @@
+namespace ReN4.Web.Editing;
+
+public enum ImageFilter
+{
+    All,
+    Icons,
+    Gifs,
+}
+
+/// <summary>How the image picker reads what was typed, and what it says when nothing comes up.</summary>
+public static class ImageText
+{
+    /// <summary>The same search in English when the editor knows it, so «musica» also finds «music». Null when it adds nothing.</summary>
+    public static string? Alternative(string query)
+    {
+        var translated = IconQuery.Translate(query);
+        return string.Equals(translated, query.Trim(), StringComparison.OrdinalIgnoreCase) ? null : translated;
+    }
+
+    /// <summary>The rule of the host's search: all the words typed, or all the words of the translation.</summary>
+    public static bool Matches(string text, string query)
+    {
+        var words = SearchText.Words(query);
+        if (words.Length == 0) return true;
+        var haystack = SearchText.Normalize(text);
+        return ContainsAll(haystack, words) || Alternative(query) is { } other && ContainsAll(haystack, SearchText.Words(other));
+
+        static bool ContainsAll(string haystack, string[] words) =>
+            words.Length > 0 && words.All(word => haystack.Contains(word, StringComparison.Ordinal));
+    }
+
+    public static string Nothing(string query, ImageFilter filter, string? packId)
+    {
+        if (!string.IsNullOrWhiteSpace(query)) return $"No hay nada en tu Mac para “{query.Trim()}”. Podés buscarlo en internet.";
+        if (packId is not null) return "Este pack no tiene imágenes de este tipo.";
+        var (what, one) = filter switch
+        {
+            ImageFilter.Gifs => ("GIF guardados", "uno"),
+            ImageFilter.Icons => ("iconos guardados", "uno"),
+            _ => ("imágenes guardadas", "una"),
+        };
+        return $"Todavía no tenés {what}. Buscá {one} en internet, arrastrá un archivo o importá un pack.";
+    }
+}

@@ -1,3 +1,5 @@
+using ReN4.Rendering;
+
 namespace ReN4.Host.IconPacks;
 
 public sealed record InstalledPack(
@@ -5,9 +7,20 @@ public sealed record InstalledPack(
 
 public sealed record PackProblem(string Id, string Message);
 
-public sealed record GifEntry(string PackId, string PackName, string Path, string Name);
+public enum IconSearchType
+{
+    All,
 
-public sealed record GifPage(int Total, IReadOnlyList<GifEntry> Items);
+    /// <summary>Still images.</summary>
+    Icons,
+
+    /// <summary>Animated images: GIF and animated WebP.</summary>
+    Gifs,
+}
+
+public sealed record FoundIcon(string PackId, string PackName, string Path, string Name, bool Animated);
+
+public sealed record IconSearchPage(int Total, int Offset, IReadOnlyList<FoundIcon> Items);
 
 public sealed record IconPage(int Total, int Offset, IReadOnlyList<PackIcon> Icons);
 
@@ -49,30 +62,74 @@ public sealed class IconPackStore(string packsDirectory)
         return (packs.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList(), problems);
     }
 
-    /// <summary>Search all installed packs without opening image files or collecting unbounded results.</summary>
-    public GifPage SearchGifs(string query, int offset, int limit, CancellationToken ct)
+    /// <summary>
+    /// Images of every installed pack, or of <paramref name="pack"/>, that have all the words of <paramref name="query"/> or
+    /// all those of <paramref name="alternative"/> (the same search in another language) in their name, tags, path or pack
+    /// name. No case, no accents. Only the header of a WebP is read, to know whether it moves.
+    /// </summary>
+    public IconSearchPage SearchAll(
+        string query, string alternative, IconSearchType type, string? pack, int offset, int limit, CancellationToken ct)
     {
-        var items = new List<GifEntry>();
-        if (!Directory.Exists(packsDirectory)) return new GifPage(0, items);
-        var words = IconPackFormat.Normalize(query).Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var count = 0;
+        var items = new List<FoundIcon>();
+        var total = 0;
+        if (!Directory.Exists(packsDirectory)) return new IconSearchPage(total, offset, items);
+        string[][] wanted = [.. new[] { query, alternative }.Select(Words).Where(words => words.Length > 0)];
+
         foreach (var directory in Directory.EnumerateDirectories(packsDirectory).Order(StringComparer.Ordinal))
         {
-            ct.ThrowIfCancellationRequested();
             var id = Path.GetFileName(directory);
-            if (!IconPackFormat.IsValidId(id) || new DirectoryInfo(directory).LinkTarget is not null) continue;
-            var contents = IconPackFormat.Read(directory);
+            if (!IconPackFormat.IsValidId(id) || !string.IsNullOrEmpty(pack) && id != pack
+                || new DirectoryInfo(directory).LinkTarget is not null) continue;
+
+            PackContents contents;
+            try
+            {
+                contents = IconPackFormat.Read(directory);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                continue;
+            }
+
             if (contents.Manifest is not { } manifest || contents.Error is not null) continue;
+            var packName = manifest.Name.Length > 0 ? manifest.Name : id;
             foreach (var icon in contents.Icons)
             {
-                if (!icon.Path.EndsWith(".gif", StringComparison.OrdinalIgnoreCase)) continue;
-                var text = IconPackFormat.Normalize($"{manifest.Name} {icon.Name} {icon.Path} {string.Join(' ', icon.Tags)}");
-                if (!words.All(word => text.Contains(word, StringComparison.Ordinal))) continue;
-                if (count++ < offset || items.Count >= limit) continue;
-                items.Add(new GifEntry(id, manifest.Name, manifest.ImagesDirectory + "/" + icon.Path, icon.Name));
+                ct.ThrowIfCancellationRequested();
+                if (wanted.Length > 0)
+                {
+                    var text = IconPackFormat.Normalize($"{packName} {icon.Name} {icon.Path} {string.Join(' ', icon.Tags)}");
+                    if (!wanted.Any(words => words.All(word => text.Contains(word, StringComparison.Ordinal)))) continue;
+                }
+
+                var path = manifest.ImagesDirectory + "/" + icon.Path;
+                bool? animated = type == IconSearchType.All ? null : IsAnimated(directory, path);
+                if (animated is { } moves && moves != (type == IconSearchType.Gifs)) continue;
+                if (total++ < offset || items.Count >= limit) continue;
+                items.Add(new FoundIcon(id, packName, path, icon.Name, animated ?? IsAnimated(directory, path)));
             }
         }
-        return new GifPage(count, items);
+
+        return new IconSearchPage(total, offset, items);
+
+        static string[] Words(string text) => IconPackFormat.Normalize(text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+    }
+
+    private static bool IsAnimated(string packRoot, string relative)
+    {
+        if (!relative.EndsWith(".webp", StringComparison.OrdinalIgnoreCase)) return StillImage.IsAnimated(relative, []);
+        try
+        {
+            if (IconPackImporter.ResolveFile(packRoot, relative) is not { Length: >= StillImage.HeaderBytes } file) return false;
+            Span<byte> header = stackalloc byte[StillImage.HeaderBytes];
+            using var stream = file.OpenRead();
+            stream.ReadExactly(header);
+            return StillImage.IsAnimated(relative, header);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     public bool Exists(string id) => IconPackFormat.IsValidId(id) && Directory.Exists(PackRoot(id));
