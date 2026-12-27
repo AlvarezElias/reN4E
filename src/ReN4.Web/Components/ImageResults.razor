@@ -1,0 +1,228 @@
+@* The search over the images of this Mac: those the profile uses and those of the installed packs. Nothing here goes to
+   the internet. *@
+@implements IDisposable
+@inject AppState App
+@inject ShortcutService Shortcuts
+@inject IJSRuntime Js
+
+@{
+    var packs = Images.Packs;
+    var mine = Mine();
+    var shown = _allMine ? mine : mine.Take(Columns).ToList();
+    var nothing = packs.Loaded && !packs.Loading && packs.Total == 0 && mine.Count == 0;
+    _counts = [nothing ? 0 : shown.Count, nothing ? 0 : packs.Items.Count];
+}
+
+<div class="image-search" @ref="_root">
+    <input type="search" class="finder-input" value="@packs.Query" maxlength="200" placeholder="Buscá una imagen: música, fuego…"
+           aria-label="Buscar imágenes en tu Mac" autocomplete="off" spellcheck="false" data-autofocus data-image-search
+           @oninput="e => packs.TypeAsync(e.Value?.ToString() ?? string.Empty)" @onkeydown="OnSearchKey" />
+    <div class="image-filters" role="group" aria-label="Tipo de imagen">
+        @foreach (var (filter, text) in Filters)
+        {
+            <button type="button" class="btn small" aria-pressed="@(packs.Filter == filter ? "true" : "false")"
+                    @onclick="() => packs.SetFilterAsync(filter)">@text</button>
+        }
+    </div>
+
+    @if (packs.Error is not null)
+    {
+        <p class="banner error" role="alert">@packs.Error <button type="button" class="link" @onclick="packs.RefreshAsync">Reintentar</button></p>
+    }
+
+    @if (nothing)
+    {
+        <p class="image-none" role="status">@ImageText.Nothing(packs.Query, packs.Filter, packs.PackId)</p>
+        @if (packs.PackId is not null)
+        {
+            <button type="button" class="link" @onclick="() => packs.SetPackAsync(null)">Buscar en todos los packs</button>
+        }
+    }
+    else
+    {
+        <section aria-label="Imágenes de este perfil">
+            <div class="image-head">
+                <h3>En este perfil · @mine.Count</h3>
+                @if (mine.Count > Columns)
+                {
+                    <button type="button" class="link" aria-expanded="@(_allMine ? "true" : "false")" @onclick="() => _allMine = !_allMine">@(_allMine ? "Ver menos" : "Ver más")</button>
+                }
+            </div>
+            @if (mine.Count == 0)
+            {
+                <p class="help image-placeholder">@(string.IsNullOrWhiteSpace(packs.Query) ? "Las imágenes que uses aparecen acá." : "Ninguna coincide.")</p>
+            }
+            else
+            {
+                <div class="icon-grid" role="group" aria-label="En este perfil">
+                    @for (var i = 0; i < shown.Count; i++)
+                    {
+                        var image = shown[i];
+                        var key = "profile:" + image.File;
+                        var moves = image.Animated != false;
+                        @Cell(0, i, key, image.Name, image.Name, image.Animated == true, image.File == CurrentFile,
+                            moves ? ApiClient.AssetStillUrl(Ctx.ProfileId, image.File) : Ctx.AssetUrl(image.File), Ctx.AssetUrl(image.File),
+                            _ => Task.FromResult(PickedImage.Reuse(image.File)))
+                    }
+                </div>
+            }
+        </section>
+
+        <section aria-label="Imágenes de tus packs">
+            <div class="image-head">
+                <h3>En mis packs@(packs.Loaded ? $" · {packs.Total}" : "")</h3>
+                @if (PackList.Count > 0)
+                {
+                    <label class="pack-select">Pack
+                        <select @onchange="e => packs.SetPackAsync(e.Value?.ToString() is { Length: > 0 } id ? id : null)">
+                            <option value="" selected="@(packs.PackId is null)">Todos</option>
+                            @foreach (var pack in PackList)
+                            {
+                                <option value="@pack.Id" selected="@(pack.Id == packs.PackId)">@pack.Name (@pack.IconCount)</option>
+                            }
+                        </select>
+                    </label>
+                }
+            </div>
+            @if (PackList.FirstOrDefault(p => p.Id == packs.PackId) is { } current)
+            {
+                <p class="icon-pack-info muted">
+                    @current.Name
+                    @if (current.Author is not null) { <text> · de @current.Author</text> }
+                    @if (current.Version is not null) { <text> · v@(current.Version)</text> }
+                    @if (current.HasLicense) { <text> · </text><a href="@ApiClient.IconPackLicenseUrl(current.Id)" target="_blank" rel="noopener noreferrer">Ver la licencia</a> }
+                    @if (current.Url is not null) { <text> · </text><a href="@current.Url" target="_blank" rel="noopener noreferrer">Sitio del pack</a> }
+                </p>
+            }
+            @if (packs.Items.Count > 0)
+            {
+                <div class="icon-grid" role="group" aria-label="En mis packs">
+                    @for (var i = 0; i < packs.Items.Count; i++)
+                    {
+                        var item = packs.Items[i];
+                        var key = $"pack:{item.PackId}/{item.Path}";
+                        var full = ApiClient.IconFileUrl(item.PackId, item.Path);
+                        @Cell(1, i, key, item.Name, $"{item.Name} · {item.PackName}", item.Animated, key == AppliedKey,
+                            item.Animated ? ApiClient.IconStillUrl(item.PackId, item.Path) : full, full, ct => Download(item, ct))
+                    }
+                </div>
+            }
+            else if (!packs.Loading && packs.Error is null)
+            {
+                <p class="help">@(PackList.Count == 0 ? "Todavía no tenés packs." : "Ninguna coincide.")</p>
+            }
+            @if (packs.Loading)
+            {
+                <p class="help" role="status">Buscando…</p>
+            }
+            @if (packs.Items.Count < packs.Total)
+            {
+                <button type="button" class="btn small" aria-disabled="@(packs.Loading ? "true" : null)" @onclick="packs.MoreAsync">Ver más</button>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    /// <summary>The grids keep this width: the arrow keys move by it.</summary>
+    private const int Columns = 4;
+
+    private static readonly (ImageFilter Filter, string Text)[] Filters =
+        [(ImageFilter.All, "Todo"), (ImageFilter.Icons, "Iconos"), (ImageFilter.Gifs, "GIF")];
+
+    private readonly MovingThumbnail _moving = new();
+    private ElementReference _root;
+    private int[] _counts = [0, 0];
+    private PickerCell _active = PickerCell.Field;
+    private bool _allMine;
+    private bool _still;
+
+    [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
+
+    [Parameter, EditorRequired] public IReadOnlyList<IconPackInfo> PackList { get; set; } = [];
+    [Parameter] public string? CurrentFile { get; set; }
+
+    /// <summary>The pack image applied last, while it is still the one in use.</summary>
+    [Parameter] public string? AppliedKey { get; set; }
+
+    [Parameter] public string? PendingKey { get; set; }
+    [Parameter] public EventCallback<ImageRequest> OnPick { get; set; }
+
+    private ImagePickerSession Images => Ctx.Images;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Images.Packs.Changed += Refresh;
+        try
+        {
+            await using var module = await Js.InvokeAsync<IJSObjectReference>("import", "./js/images.js");
+            _still = await module.InvokeAsync<bool>("reducedMotion");
+        }
+        catch (JSException)
+        {
+            // Without the module the thumbnails behave as usual.
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Only the filters need to know which WebP files move.
+        if (Images.Packs.Filter == ImageFilter.All) return;
+        var files = ProfileControls.IconFiles(Ctx.State.Profile).Where(ProfileValidator.IsSafeRelativePath);
+        if (await Images.Animations.LearnAsync(Ctx.ProfileId, files)) StateHasChanged();
+    }
+
+    public void Dispose() => Images.Packs.Changed -= Refresh;
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    /// <summary>Back to the search field, for when the control that had the focus goes away.</summary>
+    public Task FocusAsync() => Shortcuts.FocusInAsync(_root, "[data-image-search]");
+
+    private IReadOnlyList<ProfileImage> Mine() => ProfileImages.Find(
+        Ctx.State.Profile, Images.Packs.Query, Images.Packs.Filter,
+        file => Images.Animations.Of(Ctx.ProfileId, file), Images.ProfileOrder);
+
+    private RenderFragment Cell(
+        int section, int index, string key, string name, string title, bool animated, bool inUse, string still, string full,
+        Func<CancellationToken, Task<PickedImage>> load)
+    {
+        var active = _active.Section == section ? Math.Min(_active.Index, _counts[section] - 1) : 0;
+        var src = !_still && _moving.Current == key ? full : still;
+        return
+    @<button type="button" class="icon-cell" title="@title" aria-label="@(animated ? $"{title}, animada" : title)"
+             aria-pressed="@(inUse ? "true" : "false")" aria-disabled="@(PendingKey == key ? "true" : null)"
+             tabindex="@(index == active ? 0 : -1)" data-cell="@($"{section}-{index}")" @key="key"
+             @onclick="() => OnPick.InvokeAsync(new ImageRequest(key, load))"
+             @onkeydown="e => OnCellKey(e, section, index)"
+             @onfocus="() => { _active = new PickerCell(section, index); _moving.Focus(key); }" @onblur="() => _moving.Blur(key)"
+             @onmouseenter="() => _moving.Point(key)" @onmouseleave="() => _moving.Leave(key)">
+        <img src="@src" alt="" loading="lazy" decoding="async" draggable="false" />
+        <span class="icon-cell-name">@(animated ? "▶ " : "")@name</span>
+        @if (inUse)
+        {
+            <span class="in-use">✓ En uso</span>
+        }
+    </button>;
+    }
+
+    private async Task<PickedImage> Download(FoundImage item, CancellationToken ct)
+    {
+        var result = await App.Api.DownloadIconAsync(item.PackId, item.Path, ct);
+        return result.IsOk
+            ? PickedImage.Copy(item.Name + Path.GetExtension(item.Path), result.Value!)
+            : PickedImage.Failed(result.Message ?? "No se pudo traer la imagen.");
+    }
+
+    private Task OnSearchKey(KeyboardEventArgs e) =>
+        e.Key == "ArrowDown" && PickerNavigation.First(_counts) is { } cell ? MoveToAsync(cell) : Task.CompletedTask;
+
+    private Task OnCellKey(KeyboardEventArgs e, int section, int index) =>
+        PickerNavigation.Move(_counts, new PickerCell(section, index), e.Key, Columns) is { } cell ? MoveToAsync(cell) : Task.CompletedTask;
+
+    private Task MoveToAsync(PickerCell cell)
+    {
+        _active = cell;
+        return cell == PickerCell.Field ? FocusAsync() : Shortcuts.FocusInAsync(_root, $"[data-cell=\"{cell.Section}-{cell.Index}\"]");
+    }
+}

@@ -1,18 +1,25 @@
-@implements IDisposable
-@* Picks, previews and adjusts the image of a key or knob. *@
+@* The «Imagen» part of the panel: the image in use and every way of choosing another one. A choice applies to the draft
+   at once and the picker stays open. *@
+@implements IAsyncDisposable
+@inject AppState App
+@inject IJSRuntime Js
 @{
-    var url = (Icon ?? InheritedIcon)?.File is { Length: > 0 } file && ProfileValidator.IsSafeRelativePath(file) ? Ctx.AssetUrl(file) : null;
-    var remote = (Icon ?? InheritedIcon)?.GiphyId;
+    var shownIcon = Icon ?? InheritedIcon;
+    var file = shownIcon?.File is { Length: > 0 } name && ProfileValidator.IsSafeRelativePath(name) ? name : null;
+    var thumbnail = file is null ? null : IconNaming.IsAnimatable(file) ? ApiClient.AssetStillUrl(Ctx.ProfileId, file) : Ctx.AssetUrl(file);
+    var remote = shownIcon?.GiphyId;
     var issues = Ctx.IssuesAt(Path + "/file");
+    var target = ImageTarget.Of(Ctx.State);
+    var choice = Ctx.Images.Choice;
+    var pending = choice.PendingTarget == target ? choice.Pending : null;
 }
 
-<fieldset class="field icon-editor" disabled="@_busy">
-    <legend class="visually-hidden">Imagen</legend>
-    <div class="icon-row">
+<div class="icon-editor" role="group" aria-label="Imagen" @ref="_root">
+    <div class="icon-row current-image">
         <div class="icon-thumb" aria-hidden="true">
-            @if (url is not null)
+            @if (thumbnail is not null)
             {
-                <img src="@url" alt="" />
+                <img src="@thumbnail" alt="" draggable="false" />
             }
             else if (remote is null && Symbol is not null)
             {
@@ -26,16 +33,10 @@
             }
         </div>
         <div class="icon-actions">
-            @if (Symbol is not null && url is null && remote is null)
+            @if (Symbol is not null && file is null && remote is null)
             {
                 <small class="help">Icono automático de @Symbol.Name.ToLowerInvariant()</small>
             }
-            <label class="btn small file-btn">
-                Subir imagen
-                <InputFile OnChange="Upload" accept="@IconNaming.Accept" aria-label="@($"Subir imagen para {Name ?? "el control"}")" />
-            </label>
-            <button type="button" class="btn small" @onclick="() => _picker = true">Mis packs</button>
-            <button type="button" class="btn small" @onclick="() => _gifs = true">Buscar GIF</button>
             @if (Icon is null && InheritedIcon is not null)
             {
                 <small class="help">Sin una propia, usa la imagen de siempre.</small>
@@ -50,107 +51,104 @@
     {
         <a href="@($"https://giphy.com/gifs/{remote}")" target="_blank" rel="noreferrer">Ver el GIF y su autor en GIPHY</a>
     }
-    @if (_busy)
-    {
-        <small class="help" role="status">@(_progress ?? "Subiendo…")</small>
-    }
-    @if (_error is not null)
-    {
-        <small class="issue error" role="alert">@_error</small>
-    }
     @foreach (var issue in issues)
     {
         <small class="issue @(issue.Severity == IssueSeverity.Error ? "error" : "warning")" role="alert">@issue.Message</small>
     }
-    <small class="help">PNG, JPG, GIF, WebP o BMP de hasta 32 MB.</small>
 
-    <OnlineIconSearch @key="Path" OnPicked="PickedFromPack" />
+    <ImageResults @ref="_results" PackList="_packs" CurrentFile="@Icon?.File" AppliedKey="@choice.AppliedKey(target)"
+                  PendingKey="@pending" OnPick="Pick" />
+
+    <div class="drop-zone">
+        <p>Arrastrá o pegá una imagen acá</p>
+        <div class="icon-actions">
+            <label class="btn small file-btn">
+                Subir archivo
+                <InputFile OnChange="Upload" accept="@IconNaming.Accept" data-drop-target="true" aria-label="@($"Subir una imagen para {Name ?? "el control"}")" />
+            </label>
+            <button type="button" class="btn small" @onclick="() => _import = true">Importar un pack</button>
+        </div>
+        <small class="help">PNG, JPG, GIF, WebP o BMP de hasta 32 MB.</small>
+    </div>
 
     @if (Icon is { File: not null } or { GiphyId: not null })
     {
         <SelectField Label="Cómo se ve la imagen" Value="@(Icon.Fit ?? "contain")" Path="@(Path + "/fit")"
                      Options="@(new List<(string, string)> { ("contain", "Mostrar completa"), ("cover", "Llenar y recortar") })"
-                     ValueChanged="@(v => Change(Icon with { Fit = v == "contain" ? null : v }, "fit"))" />
+                     ValueChanged="@(v => Change(Icon with { Fit = v == "contain" ? null : v }))" />
         @if (Icon.GiphyId is not null || IconNaming.IsAnimatable(Icon.File!))
         {
             @if (Icon.GiphyId is not null)
             {
                 <p class="help">Este GIF todavía necesita conexión. La guía de GIPHY prohíbe guardar copias.</p>
-                <button type="button" class="btn small" @onclick="() => SaveRemote(Icon.GiphyId)">Guardar GIF en el perfil</button>
+                <button type="button" class="btn small" aria-disabled="@(_downloading is null ? null : "true")" @onclick="() => SaveRemote(Icon.GiphyId)">Guardar GIF en el perfil</button>
+                @if (_downloading is not null)
+                {
+                    <small class="help" role="status">@_downloading</small>
+                }
+                @if (_remoteError is not null)
+                {
+                    <small class="issue error" role="alert">@_remoteError</small>
+                }
             }
             <NumberField Label="Velocidad máxima (cuadros por segundo)" Value="@Icon.MaxFps" Path="@(Path + "/maxFps")" Min="1" Max="30"
                          Placeholder="15" Help="Elegí entre 1 y 30. Si lo dejás vacío, se usan 15."
-                         ValueChanged="@(v => Change(Icon with { MaxFps = v }, "maxFps"))" />
+                         ValueChanged="@(v => Change(Icon with { MaxFps = v }))" />
         }
     }
-</fieldset>
 
-@if (_gifs)
+    <button type="button" class="link fold" aria-expanded="@(Ctx.Images.Internet ? "true" : "false")" @onclick="() => Ctx.Images.Internet = !Ctx.Images.Internet">
+        <span aria-hidden="true">@(Ctx.Images.Internet ? "▾" : "▸")</span> Buscar en internet
+    </button>
+    @if (Ctx.Images.Internet)
+    {
+        <OnlineIconSearch @key="Path" PendingKey="@pending" OnPick="Pick" />
+        <button type="button" class="btn small" @onclick="() => _giphy = true">GIF de GIPHY</button>
+    }
+
+    <div class="image-status-bar">
+        <div class="image-status" role="status">
+            @if (pending is not null)
+            {
+                <span>Copiando la imagen…</span>
+            }
+            else if (choice.CanUndo(target))
+            {
+                <span>Imagen aplicada a @(target!.Label).@(Ctx.State.IsDirty ? " Guardá el perfil para conservarla." : "")</span>
+                <button type="button" class="btn small" @onclick="() => Undo(target)">Deshacer</button>
+            }
+        </div>
+        @if (choice.ErrorFor(target) is { } error)
+        {
+            <p class="banner error" role="alert">@error</p>
+        }
+    </div>
+</div>
+
+@if (_giphy)
 {
-    <GifPicker @key="Path" OnClose="() => _gifs = false" OnReuse="Reuse" OnPicked="PickedFromPack" />
+    <GiphyDialog @key="Path" OnClose="() => _giphy = false" OnChoosing="choice.Cancel" OnReady="ApplyGif" />
 }
 
-@if (_picker)
+@if (_import)
 {
-    <IconPackPicker OnClose="() => _picker = false" OnPicked="PickedFromPack" />
+    <IconPackImport OnClose="() => _import = false" OnImported="Imported" />
 }
 
 @code {
-    private bool _disposed;
+    private ElementReference _root;
+    private ImageResults? _results;
+    private IReadOnlyList<IconPackInfo> _packs = [];
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _drop;
     private GifTransfer? _remoteTransfer;
     private string? _transferPath;
-    private string? _progress;
-
-    protected override void OnParametersSet()
-    {
-        if (_transferPath != Path)
-        {
-            _remoteTransfer?.Cancel();
-            _gifs = false;
-            _transferPath = Path;
-        }
-    }
-
-    public void Dispose()
-    {
-        _disposed = true;
-        _remoteTransfer?.Dispose();
-    }
-
-    private bool _busy;
-    private bool _picker;
-    private bool _gifs;
-
-    [Inject] private AppState App { get; set; } = null!;
-
-    private async Task SaveRemote(string id)
-    {
-        _busy = true;
-        _error = null;
-        _progress = "Descargando el GIF…";
-        _remoteTransfer ??= new GifTransfer(Ctx.Session, App.Api);
-        try
-        {
-            await _remoteTransfer.RunAsync(id, () =>
-            {
-                _progress = "Copiando el GIF al perfil…";
-                StateHasChanged();
-            }, Reuse, error => _error = error);
-        }
-        finally
-        {
-            _busy = false;
-            _progress = null;
-        }
-    }
-
-    private async Task Reuse(string file)
-    {
-        _gifs = false;
-        _error = null;
-        await IconChanged.InvokeAsync((Icon ?? new IconSpec()) with { GiphyId = null, File = file });
-    }
-    private string? _error;
+    private string? _downloading;
+    private string? _remoteError;
+    private bool _import;
+    private bool _giphy;
+    private bool _disposed;
+    private int _uploads;
 
     [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
     [Parameter] public IconSpec? InheritedIcon { get; set; }
@@ -162,59 +160,154 @@
     [Parameter] public string? Name { get; set; }
     [Parameter] public EventCallback<IconSpec?> IconChanged { get; set; }
 
-    private Task Change(IconSpec icon, string field) => IconChanged.InvokeAsync(ProfileOps.TidyIcon(icon));
-
-    private Task Clear() => IconChanged.InvokeAsync(null);
-
-    // The chosen icon goes into the profile's assets with the same upload as any image, so the profile stays self-contained.
-    private async Task PickedFromPack((string FileName, byte[] Data) picked)
+    protected override async Task OnInitializedAsync()
     {
-        if (_disposed || _busy) return;
-        _error = null;
-        _busy = true;
+        Ctx.Images.Choice.Changed += Refresh;
+        await Task.WhenAll(LoadPacks(), Ctx.Images.Packs.RefreshAsync());
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (_transferPath != Path)
+        {
+            _remoteTransfer?.Cancel();
+            _giphy = false;
+            _remoteError = null;
+            _transferPath = Path;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
         try
         {
-            await Store(picked.FileName, picked.Data);
+            _module = await Js.InvokeAsync<IJSObjectReference>("import", "./js/images.js");
+            if (!_disposed) _drop = await _module.InvokeAsync<IJSObjectReference>("attach", _root);
         }
-        finally
+        catch (JSException)
         {
-            _busy = false;
-            // Closed even on failure: the error shows in the editor, where the dialog would hide it.
-            _picker = false;
-            _gifs = false;
+            // Without the module only dropping and pasting are lost: «Subir archivo» still works.
         }
     }
 
-    private async Task Store(string fileName, byte[] data)
+    public async ValueTask DisposeAsync()
     {
-        if (_disposed) return;
-        var target = Path;
-        var (path, error) = await Ctx.Session.UploadIconAsync(fileName, data);
-        if (_disposed || Path != target) return;
-        if (path is null) _error = error;
-        else await IconChanged.InvokeAsync(ProfileOps.TidyIcon((Icon ?? new IconSpec()) with { GiphyId = null, File = path }));
+        _disposed = true;
+        Ctx.Images.Choice.Changed -= Refresh;
+        _remoteTransfer?.Dispose();
+        try
+        {
+            if (_drop is not null)
+            {
+                await _drop.InvokeVoidAsync("dispose");
+                await _drop.DisposeAsync();
+            }
+
+            if (_module is not null) await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
     }
 
-    private async Task Upload(InputFileChangeEventArgs e)
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    private async Task LoadPacks()
     {
-        _error = null;
+        var result = await App.Api.GetIconPacksAsync();
+        if (!result.IsOk) return;
+        _packs = result.Value!.Packs;
+        if (Ctx.Images.Packs.PackId is { } id && _packs.All(p => p.Id != id)) await Ctx.Images.Packs.SetPackAsync(null);
+    }
+
+    private async Task Imported()
+    {
+        await LoadPacks();
+        await Ctx.Images.Packs.RefreshAsync();
+    }
+
+    // Every source ends here, so they all behave the same: latest wins, one undo step, never another control.
+    private Task Pick(ImageRequest request) =>
+        ImageTarget.Of(Ctx.State) is { } target
+            ? Ctx.Images.Choice.PickAsync(target, request.Key, request.Load, Preload(Ctx))
+            : Task.CompletedTask;
+
+    // The picker may be closed by the time the copy ends, so this does not depend on the component.
+    private Func<string, Task> Preload(EditorContext ctx)
+    {
+        var js = Js;
+        return async file =>
+        {
+            try
+            {
+                await using var module = await js.InvokeAsync<IJSObjectReference>("import", "./js/images.js");
+                await module.InvokeVoidAsync("preload", ctx.AssetUrl(file));
+            }
+            catch (JSException)
+            {
+            }
+        };
+    }
+
+    private Task Upload(InputFileChangeEventArgs e)
+    {
+        if (e.FileCount == 0) return Task.CompletedTask;
         var file = e.File;
-        if (file is null) return;
-        _busy = true;
+        return Pick(new ImageRequest($"upload:{++_uploads}", async ct =>
+        {
+            try
+            {
+                using var stream = file.OpenReadStream(maxAllowedSize: 32L * 1024 * 1024, ct);
+                using var buffer = new MemoryStream();
+                await stream.CopyToAsync(buffer, ct);
+                return PickedImage.Copy(file.Name, buffer.ToArray());
+            }
+            catch (Exception error) when (error is IOException or JSException)
+            {
+                return PickedImage.Failed("La imagen supera los 32 MB o no se pudo leer.");
+            }
+        }));
+    }
+
+    private async Task ApplyGif(string file)
+    {
+        _giphy = false;
+        await Pick(new ImageRequest("giphy:" + file, _ => Task.FromResult(PickedImage.Reuse(file))));
+    }
+
+    private async Task SaveRemote(string id)
+    {
+        if (_downloading is not null) return;
+        Ctx.Images.Choice.Cancel();
+        _remoteError = null;
+        _downloading = "Descargando el GIF…";
+        _remoteTransfer ??= new GifTransfer(Ctx.Session, App.Api);
         try
         {
-            using var stream = file.OpenReadStream(maxAllowedSize: 32L * 1024 * 1024);
-            using var buffer = new MemoryStream();
-            await stream.CopyToAsync(buffer);
-            await Store(file.Name, buffer.ToArray());
-        }
-        catch (IOException)
-        {
-            _error = "La imagen supera los 32 MB o no se pudo leer.";
+            await _remoteTransfer.RunAsync(id, () =>
+            {
+                _downloading = "Copiando el GIF al perfil…";
+                StateHasChanged();
+            }, ApplyGif, error => _remoteError = error);
         }
         finally
         {
-            _busy = false;
+            _downloading = null;
         }
+    }
+
+    private async Task Undo(ImageTarget? target)
+    {
+        if (Ctx.Images.Choice.Undo(target) && _results is not null) await _results.FocusAsync();
+    }
+
+    private Task Change(IconSpec icon) => IconChanged.InvokeAsync(ProfileOps.TidyIcon(icon));
+
+    private async Task Clear()
+    {
+        Ctx.Images.Choice.Cancel();
+        await IconChanged.InvokeAsync(null);
+        if (_results is not null) await _results.FocusAsync();
     }
 }

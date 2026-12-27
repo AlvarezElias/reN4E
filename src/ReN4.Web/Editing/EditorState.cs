@@ -57,6 +57,9 @@ public sealed class EditorState
 
     public bool IsDirty => _current.Id != _savedId;
 
+    /// <summary>Changes with every edit, undo or redo: equal values mean the same draft.</summary>
+    public object Version => _current;
+
     public bool CanUndo => _undo.Count > 0;
 
     public bool CanRedo => _redo.Count > 0;

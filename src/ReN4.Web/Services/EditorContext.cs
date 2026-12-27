@@ -27,7 +27,9 @@ public sealed class EditorContext(ProfileSession session, AppState app)
 
     public IReadOnlyList<ValidationIssue> IssuesAt(string path) => State.Issues.At(path);
 
-    public string AssetUrl(string file) => ApiClient.AssetUrl(ProfileId, file, Session.AssetVersion);
+    public string AssetUrl(string file) => ApiClient.AssetUrl(ProfileId, file);
+
+    public ImagePickerSession Images { get; } = new(session, app.Api);
 
     public ApprovalItem? ApprovalFor(string pointer) => Session.Approvals.FirstOrDefault(a => a.Path == pointer);
 

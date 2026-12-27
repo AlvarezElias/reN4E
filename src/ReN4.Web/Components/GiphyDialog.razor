@@ -1,0 +1,16 @@
+<Modal Title="GIF de GIPHY" OnClose="OnClose" CssClass="wide icon-picker">
+    <ChildContent>
+        <GiphyPicker OnReady="OnReady" OnChoosing="OnChoosing" />
+    </ChildContent>
+    <Footer>
+        <button type="button" class="btn" @onclick="OnClose">Cerrar</button>
+    </Footer>
+</Modal>
+
+@code {
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<string> OnReady { get; set; }
+
+    /// <summary>The user picked a GIF, which is about to be downloaded.</summary>
+    [Parameter] public EventCallback OnChoosing { get; set; }
+}

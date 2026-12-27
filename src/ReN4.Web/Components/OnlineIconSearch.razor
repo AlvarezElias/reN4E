@@ -1,5 +1,5 @@
 @implements IDisposable
-@* Searches icons in a public catalogue (Iconify) through the host. Saving one copies it into a local pack and hands its bytes to the caller. *@
+@* Searches icons in a public catalogue (Iconify) through the host. Choosing one copies it into a local pack and hands its bytes to the picker. *@
 @using ReN4.Web.Editing
 @inject AppState App
 
@@ -26,12 +26,12 @@
         <form class="icon-search-bar" @onsubmit="() => Search(_query)" @onsubmit:preventDefault>
             <TextField Label="Buscar iconos en internet" Value="@_query" ValueChanged="EditQuery" MaxLength="100"
                        Placeholder="Micrófono, brillo, Spotify…" />
-            <button type="submit" class="btn primary" disabled="@(_searching || _picking || string.IsNullOrWhiteSpace(_query))">Buscar</button>
+            <button type="submit" class="btn primary" disabled="@(_searching || string.IsNullOrWhiteSpace(_query))">Buscar</button>
         </form>
         <div class="icon-options">
             <label><input type="checkbox" checked="@_animated" @onchange="ToggleMotion" /> Solo animados</label>
             <label>Color<input type="color" value="@_color" @oninput="e => ColorChanged(e.Value?.ToString())" /></label>
-            <button type="button" class="btn small" disabled="@(_busy || _picking)" @onclick="() => SetEnabled(false)">Desactivar búsqueda web</button>
+            <button type="button" class="btn small" disabled="@_busy" @onclick="() => SetEnabled(false)">Desactivar búsqueda web</button>
         </div>
         <small class="help">Iconify recibe la consulta y los nombres de los iconos al buscar.</small>
         @if (string.IsNullOrWhiteSpace(_query))
@@ -68,7 +68,7 @@
         else if (_icons.Count > 0)
         {
             <div class="icon-results">
-                <span role="status" class="help">@(_picking ? "Aplicando icono…" : $"{_icons.Count} resultados. Elegí uno para aplicarlo.")</span>
+                <span role="status" class="help">@_icons.Count resultados. Elegí uno para aplicarlo.</span>
                 <button type="button" class="btn small" @onclick="() => EditQuery(string.Empty)">Cerrar resultados</button>
             </div>
             <div class="icon-grid" role="listbox" aria-label="Iconos encontrados" @onkeydown="OnGridKey">
@@ -79,9 +79,9 @@
                     var title = $"{icon.Name} ({CollectionName(icon.Prefix)})";
                     <button type="button" role="option" class="icon-cell" aria-selected="@(index == _active ? "true" : "false")"
                             tabindex="@(index == _active ? 0 : -1)" title="@title" aria-label="@title"
-                            disabled="@_picking" @key="@($"{icon.Prefix}:{icon.Name}:{_color}")" @ref="_cells[index]"
+                            aria-disabled="@(PendingKey == Key(icon) ? "true" : null)" @key="Key(icon)" @ref="_cells[index]"
                             @onfocus="() => _active = index" @onclick="() => Choose(icon)">
-                        <img src="@ApiClient.OnlinePreviewUrl(icon.Prefix, icon.Name, _color, animated: icon.Animated)" alt="" loading="lazy" decoding="async" />
+                        <img src="@ApiClient.OnlinePreviewUrl(icon.Prefix, icon.Name, _color, animated: icon.Animated)" alt="" loading="lazy" decoding="async" draggable="false" />
                         <span class="icon-cell-name">@(icon.Animated ? "▶ " : "")@icon.Name</span>
                     </button>
                 }
@@ -91,11 +91,6 @@
         {
             <p role="status" class="loading">Buscando…</p>
         }
-        @if (_pickError is not null)
-        {
-            <p class="banner error" role="alert">@_pickError</p>
-        }
-
         @if (_settingsError is not null)
         {
             <p class="banner error" role="alert">@_settingsError</p>
@@ -125,11 +120,8 @@
     private int _active;
     private int _focusRequest = -1;
 
-    private bool _picking;
-    private string? _pickError;
-
-    /// <summary>File name (with extension) and bytes of the icon the user picked.</summary>
-    [Parameter] public EventCallback<(string FileName, byte[] Data)> OnPicked { get; set; }
+    [Parameter] public string? PendingKey { get; set; }
+    [Parameter] public EventCallback<ImageRequest> OnPick { get; set; }
 
     private OnlineCollection? ActiveCollection =>
         _collections.FirstOrDefault(c => c.Prefix == _icons.ElementAtOrDefault(_active)?.Prefix);
@@ -187,7 +179,7 @@
         _query = value;
         _icons = [];
         _searched = false;
-        _error = _pickError = null;
+        _error = null;
         _focusRequest = -1;
         _searchVersion++;
         _searching = false;
@@ -195,7 +187,7 @@
 
     private async Task Search(string value)
     {
-        if (_enabled != true || _busy || _picking || string.IsNullOrWhiteSpace(value)) return;
+        if (_enabled != true || _busy || string.IsNullOrWhiteSpace(value)) return;
         EditQuery(value);
         var version = _searchVersion;
         _searching = true;
@@ -249,29 +241,19 @@
         _focusRequest = target;
     }
 
-    private async Task Choose(OnlineIconRef icon)
+    private string Key(OnlineIconRef icon) => $"iconify:{icon.Prefix}:{icon.Name}:{_color}";
+
+    private Task Choose(OnlineIconRef icon)
     {
-        if (_picking) return;
-        _picking = true;
-        _pickError = null;
         var color = _color;
-        var saved = await App.Api.SaveOnlineIconAsync(icon.Prefix, icon.Name, color);
-        if (!saved.IsOk)
+        return OnPick.InvokeAsync(new ImageRequest(Key(icon), async ct =>
         {
-            _picking = false;
-            _pickError = saved.Message ?? "No se pudo guardar el icono.";
-            return;
-        }
-
-        var bytes = await App.Api.DownloadIconAsync(saved.Value!.PackId, saved.Value.Path);
-        _picking = false;
-        if (!bytes.IsOk)
-        {
-            _pickError = bytes.Message ?? "No se pudo traer el icono.";
-            return;
-        }
-
-        EditQuery("");
-        await OnPicked.InvokeAsync((ApiClient.OnlineIconFileName(icon.Name, color, icon.Animated), bytes.Value!));
+            var saved = await App.Api.SaveOnlineIconAsync(icon.Prefix, icon.Name, color, ct);
+            if (!saved.IsOk) return PickedImage.Failed(saved.Message ?? "No se pudo guardar el icono.");
+            var bytes = await App.Api.DownloadIconAsync(saved.Value!.PackId, saved.Value.Path, ct);
+            return bytes.IsOk
+                ? PickedImage.Copy(ApiClient.OnlineIconFileName(icon.Name, color, icon.Animated), bytes.Value!)
+                : PickedImage.Failed(bytes.Message ?? "No se pudo traer el icono.");
+        }));
     }
 }

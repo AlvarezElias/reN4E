@@ -428,7 +428,6 @@ public class ProfileSessionTests
         late.SetResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("GIF89a") });
         await first;
         Assert.StartsWith("assets/giphy-second-", Assert.Single(paths));
-        Assert.Equal(1, session.AssetVersion);
     }
 
     [Theory]
@@ -454,8 +453,8 @@ public class ProfileSessionTests
             case "reload": Load(handler); await session.LoadAsync("demo"); break;
         }
         late.SetResult(new HttpResponseMessage(HttpStatusCode.NoContent));
+        // The callback would throw if the GIF were applied to the other draft.
         await pending;
-        Assert.Equal(0, session.AssetVersion);
     }
 
     [Fact]
@@ -476,14 +475,13 @@ public class ProfileSessionTests
         await Pick();
         Assert.Equal(2, errors.Count);
         Assert.Equal("original.gif", path);
-        Assert.Equal(0, session.AssetVersion);
         DownloadGif(handler).Status(HttpStatusCode.NoContent);
         await Pick();
         Assert.StartsWith("assets/giphy-abc-", path);
     }
 
     [Fact]
-    public async Task Subir_un_icono_devuelve_la_ruta_y_cambia_la_version_de_la_vista_previa()
+    public async Task Subir_un_icono_devuelve_una_ruta_que_depende_del_contenido()
     {
         var (session, handler) = Make();
         Load(handler);
@@ -495,7 +493,9 @@ public class ProfileSessionTests
         Assert.Null(error);
         Assert.StartsWith("assets/mi-logo-", path);
         Assert.EndsWith(".png", path);
-        Assert.Equal(1, session.AssetVersion);
+        handler.Status(HttpStatusCode.NoContent);
+        var (other, _) = await session.UploadIconAsync("Mi Logo.PNG", [4, 5, 6]);
+        Assert.NotEqual(path, other);
     }
 
     [Fact]

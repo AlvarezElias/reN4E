@@ -86,9 +86,6 @@ public sealed class ProfileSession(ApiClient api, TimeProvider? clock = null)
 
     public bool Saving { get; private set; }
 
-    /// <summary>Bumped after every icon upload so previews reload the image.</summary>
-    public int AssetVersion { get; private set; }
-
     internal event Action? Loading;
     public event Action? Changed;
 
@@ -270,7 +267,10 @@ public sealed class ProfileSession(ApiClient api, TimeProvider? clock = null)
         return result;
     }
 
-    /// <summary>Uploads an image into the profile and returns the relative path to use in <c>icon.file</c>.</summary>
+    /// <summary>
+    /// Uploads an image into the profile and returns the relative path to use in <c>icon.file</c>. The path carries a hash
+    /// of the content, so no address ever changes its picture and nothing else has to be loaded again.
+    /// </summary>
     public async Task<(string? Path, string? Error)> UploadIconAsync(string fileName, byte[] data, CancellationToken ct = default)
     {
         if (ProfileId is not { } id) return (null, "No hay un perfil abierto.");
@@ -279,8 +279,6 @@ public sealed class ProfileSession(ApiClient api, TimeProvider? clock = null)
         var result = await api.UploadAssetAsync(id, path, data, ct).ConfigureAwait(false);
         if (!result.IsOk) return (null, result.Message);
         ct.ThrowIfCancellationRequested();
-        AssetVersion++;
-        Changed?.Invoke();
         return (path, null);
     }
 
