@@ -10,6 +10,10 @@ internal static class AnimationFrames
 {
     private const byte Extension = 0x21;
     private const byte ImageDescriptor = 0x2C;
+    private const byte ApplicationLabel = 0xFF;
+
+    // Its size, 11, and the name of the application.
+    private const int NameSubBlock = 12;
 
     /// <summary>
     /// The frames of the file, never fewer than the codec would find, giving up at <paramref name="limit"/> + 1. Zero for a
@@ -38,7 +42,16 @@ internal static class AnimationFrames
                 // Descriptor, local palette and the LZW code size.
                 at += 9 + Palette(data[(int)at + 8]) + 1;
             }
-            else if (block == Extension) at++;
+            else if (block == Extension)
+            {
+                // The label.
+                if (++at <= data.Length && data[(int)at - 1] == ApplicationLabel && NamesLoop(data[(int)at..]))
+                {
+                    // The decoder takes the sub-block after the name even when it measures zero: that zero ends nothing.
+                    at += NameSubBlock;
+                    if (at < data.Length) at += data[(int)at] + 1;
+                }
+            }
             // The trailer, or a byte at which the decoder stops too.
             else break;
 
@@ -48,6 +61,10 @@ internal static class AnimationFrames
 
         return frames;
     }
+
+    private static bool NamesLoop(ReadOnlySpan<byte> extension) =>
+        extension.Length >= NameSubBlock && extension[0] == NameSubBlock - 1
+        && extension[1..NameSubBlock] is var name && (name.SequenceEqual("NETSCAPE2.0"u8) || name.SequenceEqual("ANIMEXTS1.0"u8));
 
     private static int Palette(byte flags) => (flags & 0x80) != 0 ? 3 << ((flags & 7) + 1) : 0;
 
