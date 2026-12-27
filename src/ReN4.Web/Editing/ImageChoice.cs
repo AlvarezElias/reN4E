@@ -76,9 +76,11 @@ public sealed class ImageChoice(ProfileSession session)
         PendingTarget = target;
         _error = null;
         var before = target.Read(state.Profile);
+        var layout = state.Layout;
         void CheckTarget()
         {
-            if (!target.IsOpenIn(state)) Cancel();
+            // A place is told by coordinate and index, so anything moved around means it may now hold something else.
+            if (!target.IsOpenIn(state) || state.Layout != layout) Cancel();
         }
 
         state.Changed += CheckTarget;

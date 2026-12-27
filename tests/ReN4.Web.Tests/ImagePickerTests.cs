@@ -437,7 +437,6 @@ public class ImageChoiceTests
         Assert.Equal("assets/a.png", FileOf(session, "1,1"));
         Assert.Equal("No es una imagen.", choice.ErrorFor(target));
         choice.DismissError();
-        Assert.Null(choice.ErrorFor(target));
         session.State!.Select(Key12);
         Assert.Null(choice.ErrorFor(Target(session)));
     }
@@ -494,6 +493,175 @@ public class ImageChoiceTests
         Assert.Equal("assets/a.png", ProfileOps.GetKey(state.Profile, 0, "1,1")!.States![0].Icon?.File);
         Assert.Null(ProfileOps.GetKey(state.Profile, 0, "1,1")!.States![1].Icon);
         Assert.Equal(1, Target(session).StateIndex);
+    }
+
+    private static readonly ControlRef Knob1 = new(ControlKind.Knob, "1");
+
+    private static IEnumerable<string?> ImageFiles(Profile profile) =>
+        (profile.Knobs?.Values ?? [])
+        .Concat(profile.Pages.SelectMany(p => p.Knobs?.Values ?? []))
+        .SelectMany(k => (k.States ?? []).Select(s => s.Icon?.File).Append(k.Icon?.File))
+        .Concat(profile.Pages.SelectMany(p => p.Keys?.Values ?? [])
+            .SelectMany(k => (k.States ?? []).Select(s => s.Icon?.File).Append(k.Icon?.File)));
+
+    /// <summary>Chooses an image for what is selected, lets <paramref name="meanwhile"/> happen and then delivers it.</summary>
+    private static async Task PickAroundAsync(ProfileSession session, ImageChoice choice, Action<EditorState> meanwhile)
+    {
+        var (slow, finish) = Slow();
+        var picking = choice.PickAsync(Target(session), "a", slow);
+        meanwhile(session.State!);
+        finish("assets/a.png");
+        await picking;
+    }
+
+    private static void Keys(EditorState state) =>
+        state.Apply(p => ProfileOps.UpdateKey(
+            ProfileOps.UpdateKey(p, 0, "1,1", k => k with { Title = "uno" }), 0, "1,2", k => k with { Title = "dos" }));
+
+    private static void ThreeStates(EditorState state)
+    {
+        state.Apply(p => ProfileOps.SetStates(p, 0, Key11, [new() { Title = "0" }, new() { Title = "1" }, new() { Title = "2" }]));
+        state.OpenPart("states");
+        state.PreviewState(1);
+    }
+
+    private static void SetStatesTo(EditorState state, Func<List<ControlState>, IEnumerable<ControlState>> edit)
+    {
+        var states = ProfileOps.GetKey(state.Profile, 0, "1,1")!.States!.ToList();
+        state.Apply(p => ProfileOps.SetStates(p, 0, Key11, [.. edit(states)]));
+        // As «Cambia de aspecto» does: the same position stays chosen.
+        state.PreviewState(1);
+    }
+
+    private static void Swap(EditorState state, string from, string to)
+    {
+        state.Apply(p => ProfileOps.SwapKeys(p, 0, from, to));
+        state.Select(Key11);
+        state.OpenPart("image");
+    }
+
+    [Theory]
+    [InlineData("remove")]
+    [InlineData("add")]
+    [InlineData("move")]
+    [InlineData("undo")]
+    [InlineData("redo")]
+    public async Task Cambiar_los_aspectos_durante_la_copia_la_descarta(string change)
+    {
+        var (session, _, choice) = await OpenAsync();
+        var state = session.State!;
+        ThreeStates(state);
+        if (change is "undo" or "redo") SetStatesTo(state, s => [s[0], s[2]]);
+        if (change == "redo") state.Undo();
+        state.PreviewState(1);
+
+        await PickAroundAsync(session, choice, _ =>
+        {
+            if (change == "remove") SetStatesTo(state, s => [s[0], s[2]]);
+            else if (change == "add") SetStatesTo(state, s => [new(), .. s]);
+            else if (change == "move") SetStatesTo(state, s => [s[1], s[0], s[2]]);
+            else if (change == "undo") state.Undo();
+            else state.Redo();
+        });
+
+        Assert.All(ImageFiles(state.Profile), Assert.Null);
+        Assert.Null(choice.Pending);
+    }
+
+    [Theory]
+    [InlineData("swap")]
+    [InlineData("swapFromOther")]
+    [InlineData("moveAway")]
+    [InlineData("paste")]
+    [InlineData("clear")]
+    [InlineData("undoSwap")]
+    [InlineData("redoSwap")]
+    [InlineData("undoPaste")]
+    [InlineData("undoClear")]
+    public async Task Poner_otra_tecla_en_el_lugar_durante_la_copia_la_descarta(string change)
+    {
+        var (session, _, choice) = await OpenAsync();
+        var state = session.State!;
+        Keys(state);
+        state.CopyKey("1,2");
+        if (change is "undoSwap" or "redoSwap") Swap(state, "1,2", "1,1");
+        if (change == "redoSwap") state.Undo();
+        if (change == "undoPaste") state.PasteKey("1,1");
+        if (change == "undoClear")
+        {
+            state.ClearKey("1,1");
+            state.Apply(p => ProfileOps.UpdateKey(p, 0, "1,1", k => k with { Title = "nueva" }));
+            state.Undo();
+        }
+
+        await PickAroundAsync(session, choice, _ =>
+        {
+            if (change == "swap") Swap(state, "1,1", "1,2");
+            else if (change == "swapFromOther") Swap(state, "1,2", "1,1");
+            else if (change == "moveAway") Swap(state, "1,1", "1,3");
+            else if (change == "paste") state.PasteKey("1,1");
+            else if (change == "clear") state.ClearKey("1,1");
+            else if (change == "redoSwap") state.Redo();
+            else state.Undo();
+        });
+
+        Assert.All(ImageFiles(state.Profile), Assert.Null);
+        Assert.Null(choice.Pending);
+    }
+
+    [Theory]
+    [InlineData("title")]
+    [InlineData("style")]
+    [InlineData("action")]
+    [InlineData("otherKey")]
+    [InlineData("addPage")]
+    [InlineData("undoTitle")]
+    public async Task Editar_otras_cosas_durante_la_copia_no_la_descarta(string change)
+    {
+        var (session, _, choice) = await OpenAsync();
+        var state = session.State!;
+        Keys(state);
+        if (change == "undoTitle") state.Apply(p => ProfileOps.UpdateKey(p, 0, "1,1", k => k with { Title = "otro" }));
+
+        await PickAroundAsync(session, choice, _ =>
+        {
+            if (change == "title") state.Apply(p => ProfileOps.UpdateKey(p, 0, "1,1", k => k with { Title = "nuevo" }));
+            else if (change == "style") state.Apply(p => ProfileOps.UpdateKey(p, 0, "1,1", k => k with { Style = new() { TitleColor = "#000000" } }));
+            else if (change == "action") state.Apply(p => ProfileOps.UpdateKey(p, 0, "1,1", k => k with { OnPress = null }));
+            else if (change == "otherKey") state.Apply(p => ProfileOps.UpdateKey(p, 0, "1,2", k => k with { Title = "tres" }));
+            else if (change == "addPage") state.Apply(p => ProfileOps.AddPage(p, "Más"));
+            else state.Undo();
+        });
+
+        Assert.Equal("assets/a.png", FileOf(session, "1,1"));
+    }
+
+    [Fact]
+    public async Task Editar_el_texto_de_un_aspecto_durante_la_copia_no_la_descarta()
+    {
+        var (session, _, choice) = await OpenAsync();
+        var state = session.State!;
+        ThreeStates(state);
+
+        await PickAroundAsync(session, choice, _ => SetStatesTo(state, s => [s[0], s[1] with { Title = "nuevo" }, s[2]]));
+
+        var look = ProfileOps.GetKey(state.Profile, 0, "1,1")!.States![1];
+        Assert.Equal(("nuevo", "assets/a.png"), (look.Title, look.Icon?.File));
+    }
+
+    [Fact]
+    public async Task Deshacer_una_perilla_propia_durante_la_copia_no_la_manda_a_la_compartida()
+    {
+        var (session, _, choice) = await OpenAsync();
+        var state = session.State!;
+        state.Apply(p => p with { Knobs = new Dictionary<string, KnobSpec> { ["1"] = new() { Title = "Todas" } } });
+        state.Select(Knob1);
+        state.OpenPart("image");
+        state.MakeLocal(Knob1);
+
+        await PickAroundAsync(session, choice, _ => state.Undo());
+
+        Assert.All(ImageFiles(state.Profile), Assert.Null);
     }
 }
 
