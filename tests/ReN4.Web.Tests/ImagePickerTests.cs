@@ -720,27 +720,90 @@ public class ImageChoiceTests
     }
 
     [Fact]
-    public async Task Elegir_en_Iconify_actualiza_la_lista_de_packs_y_lo_guardado()
+    public async Task Elegir_en_Iconify_no_espera_a_la_lista_de_packs_ni_cambia_lo_que_esta_a_la_vista()
     {
+        var late = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
         var handler = new FakeHandler()
+            .Json(HttpStatusCode.OK, """{"total":30,"offset":0,"items":[{"packId":"p","packName":"P","path":"icons/x.png","name":"x","animated":false}]}""")
             .Json(HttpStatusCode.OK, Csrf)
             .Json(HttpStatusCode.OK, """{"packId":"iconify","path":"icons/a.png"}""")
-            .Json(HttpStatusCode.OK, """{"packs":[{"id":"iconify","name":"Iconify","count":1,"hasLicense":false}],"problems":[]}""")
-            .Json(HttpStatusCode.OK, """{"total":1,"offset":0,"items":[{"packId":"iconify","packName":"Iconify","path":"icons/a.png","name":"a","animated":false}]}""")
+            .DelayResponse(late.Task)
             .Json(HttpStatusCode.OK, "PNG");
         var api = Api(handler);
         var search = new PackSearch(api, TimeSpan.Zero);
         var library = new PackLibrary(api, search);
-        var changes = 0;
-        library.Changed += () => changes++;
+        await search.RefreshAsync();
+        var version = search.Version;
         var request = ImageRequests.OnlineIcon(api, library, new OnlineIconRef("mdi", "a"), "#ffffff");
 
         var picked = await request.Load(CancellationToken.None);
 
         Assert.Equal("a-ffffff.png", picked.FileName);
+        Assert.Empty(library.Packs);
+        late.SetResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("""{"packs":[{"id":"iconify","name":"Iconify","count":1,"hasLicense":false}],"problems":[]}"""),
+        });
+        for (var i = 0; i < 100 && library.Packs.Count == 0; i++) await Task.Delay(10);
+
         Assert.Equal("iconify", Assert.Single(library.Packs).Id);
-        Assert.Equal(1, search.Total);
-        Assert.Equal(1, changes);
+        Assert.Equal((version, 30, "x"), (search.Version, search.Total, Assert.Single(search.Items).Name));
+        Assert.Single(handler.Requests, r => r.Url.Contains("/api/iconpacks/search", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Reintentar_vuelve_a_pedir_la_imagen_que_no_llego()
+    {
+        var (session, _, choice) = await OpenAsync();
+        var target = Target(session);
+        var tries = 0;
+        await choice.PickAsync(target, "a", _ => Task.FromResult(++tries == 1 ? PickedImage.Failed("No llegó.") : PickedImage.Reuse("assets/a.png")));
+        Assert.Equal("No llegó.", choice.ErrorFor(target));
+
+        await choice.RetryAsync(target);
+
+        Assert.Equal("assets/a.png", FileOf(session, "1,1"));
+        Assert.Null(choice.ErrorFor(target));
+    }
+
+    [Fact]
+    public async Task Reintentar_no_pone_la_imagen_en_otra_tecla_que_haya_quedado_en_el_lugar()
+    {
+        var (session, _, choice) = await OpenAsync();
+        var state = session.State!;
+        Keys(state);
+        var target = Target(session);
+        var tries = 0;
+        await choice.PickAsync(target, "a", _ => Task.FromResult(++tries == 1 ? PickedImage.Failed("No llegó.") : PickedImage.Reuse("assets/a.png")));
+
+        Swap(state, "1,1", "1,2");
+        await choice.RetryAsync(Target(session));
+
+        Assert.Equal(1, tries);
+        Assert.All(ImageFiles(state.Profile), Assert.Null);
+    }
+
+    [Fact]
+    public async Task Un_GIF_de_GIPHY_entra_por_el_mismo_camino_y_elegir_otro_enseguida_gana()
+    {
+        var (session, handler, choice) = await OpenAsync();
+        var target = Target(session);
+        var late = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        handler.Json(HttpStatusCode.OK, Csrf).Json(HttpStatusCode.OK, """{"enabled":true}""").DelayResponse(late.Task)
+            .Json(HttpStatusCode.OK, """{"enabled":true}""").Json(HttpStatusCode.OK, "GIF89a")
+            .Json(HttpStatusCode.OK, Csrf).Status(HttpStatusCode.NoContent);
+        var api = Api(handler);
+        var first = ImageRequests.Giphy(api, "uno");
+        var second = ImageRequests.Giphy(api, "dos");
+
+        var slow = choice.PickAsync(target, first.Key, first.Load);
+        await choice.PickAsync(target, second.Key, second.Load);
+        late.SetResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("GIF89a") });
+        await slow;
+
+        Assert.Equal("giphy:dos", second.Key);
+        Assert.StartsWith("assets/giphy-dos-", FileOf(session, "1,1"));
+        Assert.Equal(1, session.State!.UndoDepth);
     }
 
     [Fact]
@@ -759,6 +822,23 @@ public class ImageChoiceTests
         await library.ReloadAsync();
 
         Assert.Equal("No se pudieron leer los packs.", library.Error);
+        Assert.Single(library.Packs);
+    }
+
+    [Fact]
+    public async Task La_recarga_que_sigue_a_elegir_en_Iconify_no_avisa_si_falla()
+    {
+        var handler = new FakeHandler()
+            .Json(HttpStatusCode.OK, """{"packs":[{"id":"p","name":"P","count":1,"hasLicense":false}],"problems":[]}""")
+            .Json(HttpStatusCode.OK, """{"total":0,"offset":0,"items":[]}""")
+            .Json(HttpStatusCode.InternalServerError, """{"error":"No se pudieron leer los packs."}""");
+        var api = Api(handler);
+        var library = new PackLibrary(api, new PackSearch(api, TimeSpan.Zero));
+        await library.ReloadAsync();
+
+        await library.ReloadListAsync();
+
+        Assert.Null(library.Error);
         Assert.Single(library.Packs);
     }
 
@@ -811,5 +891,96 @@ public class PickerNavigationTests
         moving.Point("c");
         moving.Leave("c");
         Assert.Null(moving.Current);
+    }
+}
+
+public class ProfileShelfTests
+{
+    private static ProfileImage[] Images(params string[] names) => [.. names.Select(n => new ProfileImage($"assets/{n}.png", n, false))];
+
+    private static IEnumerable<string> Names(ProfileShelf shelf) => shelf.Images.Select(i => i.Name);
+
+    [Fact]
+    public void Elegir_no_mueve_las_imagenes_que_ya_estaban_ni_agrega_filas()
+    {
+        var shelf = new ProfileShelf();
+        shelf.Update("a", Images("uno", "dos", "tres", "cuatro"), packsEmpty: false, expanded: true, columns: 4);
+
+        // «dos» was replaced by «cinco»: it keeps its place until the next search.
+        shelf.Update("a", Images("uno", "tres", "cuatro", "cinco"), false, true, 4);
+
+        Assert.Equal(["uno", "dos", "tres", "cuatro", "cinco"], Names(shelf));
+        Assert.Equal(1, shelf.Rows);
+    }
+
+    [Fact]
+    public void Una_busqueda_nueva_arma_la_lista_y_sus_filas_de_nuevo()
+    {
+        var shelf = new ProfileShelf();
+        shelf.Update("a", Images("uno", "dos"), false, false, 4);
+
+        shelf.Update("b", Images("dos", "tres", "cuatro", "cinco", "seis"), false, true, 4);
+
+        Assert.Equal(["dos", "tres", "cuatro", "cinco", "seis"], Names(shelf));
+        Assert.Equal(2, shelf.Rows);
+    }
+
+    [Fact]
+    public void Mientras_el_filtro_no_sabe_que_imagenes_se_mueven_la_lista_no_queda_fija()
+    {
+        var shelf = new ProfileShelf();
+        shelf.Update("gif", [], packsEmpty: true, expanded: false, columns: 4, settled: false);
+        Assert.True(shelf.Nothing);
+
+        shelf.Update("gif", Images("animada"), true, false, 4);
+        Assert.False(shelf.Nothing);
+        Assert.Equal(["animada"], Names(shelf));
+
+        shelf.Update("gif", Images("otra"), true, false, 4, settled: false);
+        Assert.Equal(["animada", "otra"], Names(shelf));
+    }
+
+    [Fact]
+    public void El_aviso_de_que_no_hay_nada_no_desaparece_por_elegir_una_imagen()
+    {
+        var shelf = new ProfileShelf();
+        shelf.Update("a", [], packsEmpty: true, expanded: false, columns: 4);
+        Assert.True(shelf.Nothing);
+
+        shelf.Update("a", Images("nueva"), true, false, 4);
+        Assert.True(shelf.Nothing);
+
+        shelf.Update("b", Images("nueva"), true, false, 4);
+        Assert.False(shelf.Nothing);
+    }
+
+    [Fact]
+    public async Task Ver_mas_no_repite_lo_que_se_corrio_por_un_pack_que_crecio()
+    {
+        static string Page(int total, params string[] names) =>
+            $$"""{"total":{{total}},"offset":0,"items":[{{string.Join(',', names.Select(n => $$"""{"packId":"p","packName":"P","path":"icons/{{n}}.png","name":"{{n}}","animated":false}"""))}}]}""";
+        var handler = new FakeHandler().Json(HttpStatusCode.OK, Page(3, "b", "c")).Json(HttpStatusCode.OK, Page(4, "c", "d"));
+        var search = new PackSearch(new ApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://127.0.0.1:1/") }), TimeSpan.Zero);
+        await search.RefreshAsync();
+
+        await search.MoreAsync();
+
+        Assert.Equal(["b", "c", "d"], search.Items.Select(i => i.Name));
+        Assert.False(search.HasMore);
+    }
+
+    [Fact]
+    public async Task Buscar_en_internet_adelanta_la_busqueda_local_que_esperaba_una_pausa()
+    {
+        var handler = new FakeHandler().Json(HttpStatusCode.OK, """{"total":0,"offset":0,"items":[]}""");
+        var search = new PackSearch(new ApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://127.0.0.1:1/") }), TimeSpan.FromSeconds(30));
+        var typing = search.TypeAsync("gato");
+
+        await search.FlushAsync();
+        await typing;
+        await search.FlushAsync();
+
+        Assert.True(search.Loaded);
+        Assert.Single(handler.Requests);
     }
 }

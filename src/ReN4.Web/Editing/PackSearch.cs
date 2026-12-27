@@ -13,6 +13,8 @@ public sealed class PackSearch(ApiClient api, TimeSpan? pause = null)
     private readonly TimeSpan _pause = pause ?? TimeSpan.FromMilliseconds(200);
     private readonly List<FoundImage> _items = [];
     private CancellationTokenSource? _current;
+    private int _read;
+    private bool _waiting;
 
     public string Query { get; private set; } = "";
 
@@ -26,6 +28,11 @@ public sealed class PackSearch(ApiClient api, TimeSpan? pause = null)
     public int Total { get; private set; }
 
     public bool Loading { get; private set; }
+
+    public bool HasMore => _read < Total;
+
+    /// <summary>Counts the changes of <see cref="Items"/>, so a view can tell one set of results from the next.</summary>
+    public int Version { get; private set; }
 
     /// <summary>The results answer the current criteria.</summary>
     public bool Loaded { get; private set; }
@@ -59,7 +66,17 @@ public sealed class PackSearch(ApiClient api, TimeSpan? pause = null)
 
     public Task RefreshAsync() => LoadAsync(reset: true, TimeSpan.Zero);
 
-    public Task MoreAsync() => Loading || _items.Count >= Total ? Task.CompletedTask : LoadAsync(reset: false, TimeSpan.Zero);
+    /// <summary>Searches without the pause, for a text that was not typed letter by letter.</summary>
+    public Task SubmitAsync(string query)
+    {
+        Query = query;
+        return RefreshAsync();
+    }
+
+    /// <summary>Searches at once what is still waiting for a pause in the typing.</summary>
+    public Task FlushAsync() => _waiting ? RefreshAsync() : Task.CompletedTask;
+
+    public Task MoreAsync() => Loading || !HasMore ? Task.CompletedTask : LoadAsync(reset: false, TimeSpan.Zero);
 
     public void Cancel()
     {
@@ -67,12 +84,15 @@ public sealed class PackSearch(ApiClient api, TimeSpan? pause = null)
         _current = null;
         old?.Cancel();
         Loading = false;
+        _waiting = false;
     }
 
     private void Clear()
     {
         _items.Clear();
         Total = 0;
+        _read = 0;
+        Version++;
     }
 
     private async Task LoadAsync(bool reset, TimeSpan pause)
@@ -84,19 +104,25 @@ public sealed class PackSearch(ApiClient api, TimeSpan? pause = null)
         Loading = true;
         Error = null;
         if (reset) Loaded = false;
+        _waiting = pause > TimeSpan.Zero;
         Changed?.Invoke();
         try
         {
             if (pause > TimeSpan.Zero) await Task.Delay(pause, ct);
+            _waiting = false;
             var result = await api.SearchImagesAsync(
-                Query.Trim(), ImageText.Alternative(Query), Filter, PackId, reset ? 0 : _items.Count, PageSize, ct);
+                Query.Trim(), ImageText.Alternative(Query), Filter, PackId, reset ? 0 : _read, PageSize, ct);
             if (ct.IsCancellationRequested) return;
             if (reset) Clear();
             if (result.IsOk)
             {
-                _items.AddRange(result.Value!.Items);
+                // A pack may have grown since the page before, so an image already listed can come again.
+                var listed = _items.Select(i => (i.PackId, i.Path)).ToHashSet();
+                _items.AddRange(result.Value!.Items.Where(i => !listed.Contains((i.PackId, i.Path))));
+                _read += result.Value.Items.Count;
                 Total = result.Value.Total;
                 Loaded = true;
+                Version++;
             }
             else
             {

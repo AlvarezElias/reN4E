@@ -278,13 +278,13 @@ La API busca cualquier imagen en todos los packs (`GET /api/iconpacks/search`).
 
 Suma Iconify y GIPHY al mismo selector y elimina las entradas viejas.
 
-- [ ] Con «Todo», una búsqueda de «fuego» muestra las secciones de Iconify y GIPHY.
-- [ ] «Iconos» no consulta GIPHY y «GIF» no consulta Iconify.
-- [ ] Con GIPHY caído, los iconos se pueden elegir.
+- [x] Con «Todo», una búsqueda de «fuego» muestra las secciones de Iconify y GIPHY.
+- [x] «Iconos» no consulta GIPHY y «GIF» no consulta Iconify.
+- [x] Con GIPHY caído, los iconos se pueden elegir.
 - [ ] Conectar GIPHY conserva el texto. Su logo queda visible junto a sus resultados.
-- [ ] Con respuestas a 0, 400 y 2500 ms, la imagen bajo el puntero no se mueve y el foco no cambia.
-- [ ] Nunca se mueve más de una miniatura a la vez.
-- [ ] Elegir A y enseguida B termina en B.
+- [x] Con respuestas a 0, 400 y 2500 ms, la imagen bajo el puntero no se mueve y el foco no cambia.
+- [x] Nunca se mueve más de una miniatura a la vez.
+- [x] Elegir A y enseguida B termina en B.
 
 ### Etapa 6 · Barra, avisos y Perfiles
 

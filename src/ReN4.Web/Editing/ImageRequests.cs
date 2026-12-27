@@ -10,8 +10,15 @@ public static class ImageRequests
 {
     public static string RemoteGifKey(string giphyId) => "remote:" + giphyId;
 
+    public static string GiphyKey(string giphyId) => "giphy:" + giphyId;
+
+    /// <summary>A GIF found on GIPHY: it is downloaded and copied into the profile.</summary>
+    public static ImageRequest Giphy(ApiClient api, string giphyId) => Download(api, giphyId, GiphyKey(giphyId));
+
     /// <summary>A GIF the profile still shows from the internet, copied into it.</summary>
-    public static ImageRequest RemoteGif(ApiClient api, string giphyId) => new(RemoteGifKey(giphyId), async ct =>
+    public static ImageRequest RemoteGif(ApiClient api, string giphyId) => Download(api, giphyId, RemoteGifKey(giphyId));
+
+    private static ImageRequest Download(ApiClient api, string giphyId, string key) => new(key, async ct =>
     {
         var download = await api.DownloadGiphyAsync(giphyId, ct);
         return download.IsOk
@@ -25,13 +32,13 @@ public static class ImageRequests
     public static ImageRequest OnlineIcon(ApiClient api, PackLibrary library, OnlineIconRef icon, string color) =>
         new(OnlineIconKey(icon, color), async ct =>
         {
-            // Not dropped halfway: once the pack has the icon, the picker has to list it.
+            // Not dropped halfway: once the pack has the icon, the picker has to list the pack.
             var saved = await api.SaveOnlineIconAsync(icon.Prefix, icon.Name, color, CancellationToken.None);
             if (!saved.IsOk) return PickedImage.Failed(saved.Message ?? "No se pudo guardar el icono.");
-            var listed = library.ReloadAsync();
+            // Only the list of packs, and without waiting for it: what is on screen must not move.
+            _ = library.ReloadListAsync();
             ct.ThrowIfCancellationRequested();
             var bytes = await api.DownloadIconAsync(saved.Value!.PackId, saved.Value.Path, ct);
-            await listed;
             return bytes.IsOk
                 ? PickedImage.Copy(ApiClient.OnlineIconFileName(icon.Name, color, icon.Animated), bytes.Value!)
                 : PickedImage.Failed(bytes.Message ?? "No se pudo traer el icono.");

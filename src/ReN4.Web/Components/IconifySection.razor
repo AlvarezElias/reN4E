@@ -1,0 +1,41 @@
+@* The icons of the public catalogue. Colour, «Solo animados» and the credit of the collection never change its height. *@
+<section class="online-section" aria-labelledby="online-iconify-title">
+    <div class="image-head online-head">
+        <h3 id="online-iconify-title" tabindex="-1">Iconify@(Source.Sent ? $" · «{Source.Term}»" : "")</h3>
+    </div>
+    <div class="online-options">
+        <label>Color <input type="color" value="@Online.Options.Color" @oninput="e => Online.SetColor(e.Value?.ToString())" /></label>
+        <label><input type="checkbox" checked="@Online.Options.Animated" @onchange="e => Online.SetAnimatedAsync(e.Value is true)" /> Solo animados</label>
+    </div>
+    <OnlineBox Name="Iconify" State="Source.State" MaxLength="Source.MaxLength" Count="Source.Shown.Count" HasMore="Source.HasMore"
+               Detail="@Source.Detail" EmptyText="No encontramos iconos. Probá con otra palabra o con el nombre en inglés."
+               OffText="La búsqueda en Iconify está desactivada." OffAction="Activar" OffError="@Online.IconifyError" OnRetry="OnRetry" OnOff="OnActivate" OnMore="OnMore">
+        @ChildContent
+    </OnlineBox>
+    <p class="help online-credit">
+        @if (Source.State == OnlineState.Results && Collection is { } collection)
+        {
+            @collection.Name
+            @if (collection.Author.Name is not null) { <text> · de @collection.Author.Name</text> }
+            @if (collection.License.Title is not null || collection.License.Spdx is not null)
+            {
+                <text> · Licencia @(collection.License.Title ?? collection.License.Spdx)</text>
+                @if (collection.License.Url is not null) { <text> (</text><a href="@collection.License.Url" target="_blank" rel="noopener noreferrer">ver texto</a><text>)</text> }
+            }
+        }
+    </p>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public OnlineImageSearch Online { get; set; } = null!;
+
+    /// <summary>The collection of the icon in focus.</summary>
+    [Parameter] public OnlineCollection? Collection { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public EventCallback OnRetry { get; set; }
+    [Parameter] public EventCallback OnActivate { get; set; }
+    [Parameter] public EventCallback OnMore { get; set; }
+
+    private OnlineSource<OnlineIconRef> Source => Online.Iconify;
+}

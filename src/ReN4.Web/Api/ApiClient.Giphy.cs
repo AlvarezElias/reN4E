@@ -3,7 +3,9 @@ using System.Text.Json.Serialization;
 namespace ReN4.Web.Api;
 
 public sealed record GiphyKey([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] string? Key);
-public sealed record GiphyItem(string Id, string Preview, string Credit, string Title);
+/// <param name="Preview">A small animation, loaded by the browser from GIPHY.</param>
+/// <param name="Still">The same image without moving.</param>
+public sealed record GiphyItem(string Id, string Preview, string Still, string Credit, string Title);
 public sealed record GiphyResults(List<GiphyItem> Items);
 [JsonSerializable(typeof(GiphyKey))]
 [JsonSerializable(typeof(GiphyResults))]

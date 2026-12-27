@@ -149,9 +149,22 @@ internal static class OnlineIconEndpoints
                 await ApiHelpers.ErrorAsync(context, 400, "La extensión no corresponde al icono.").ConfigureAwait(false);
                 return;
             }
-            context.Response.ContentType = webp ? "image/webp" : "image/png";
-            context.Response.ContentLength = rendered.Data.Length;
-            await context.Response.Body.WriteAsync(rendered.Data, context.RequestAborted).ConfigureAwait(false);
+            var (type, data) = (webp ? "image/webp" : "image/png", rendered.Data);
+            if (webp && StillThumbnails.Wanted(context))
+            {
+                var still = StillImage.Png(data);
+                if (!still.IsSuccess)
+                {
+                    await ApiHelpers.ErrorAsync(context, StatusCodes.Status422UnprocessableEntity, still.Error!).ConfigureAwait(false);
+                    return;
+                }
+
+                (type, data) = ("image/png", still.Value!);
+            }
+
+            context.Response.ContentType = type;
+            context.Response.ContentLength = data.Length;
+            await context.Response.Body.WriteAsync(data, context.RequestAborted).ConfigureAwait(false);
         });
 
         app.MapPost("/api/icons/online/save", async context =>
