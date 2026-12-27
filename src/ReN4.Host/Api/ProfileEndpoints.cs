@@ -116,6 +116,19 @@ internal static class ProfileEndpoints
 
         app.MapGet("/api/profiles/{id}/assets/{*path}", async (HttpContext context) =>
         {
+            if (StillThumbnails.Wanted(context))
+            {
+                var found = Profiles().FindAsset(ApiHelpers.RouteValue(context, "id")!, ApiHelpers.RouteValue(context, "path"));
+                if (!found.IsOk)
+                {
+                    await Fail(context, found).ConfigureAwait(false);
+                    return;
+                }
+
+                await StillThumbnails.WriteAsync(context, found.Value!).ConfigureAwait(false);
+                return;
+            }
+
             var result = await Profiles().GetAssetAsync(
                 ApiHelpers.RouteValue(context, "id")!, ApiHelpers.RouteValue(context, "path"), context.RequestAborted).ConfigureAwait(false);
             if (!result.IsOk)

@@ -36,18 +36,19 @@ public class IconPackTests
     }
 
     [Fact]
-    public async Task Pide_los_iconos_escapando_la_busqueda_y_paginando()
+    public async Task Busca_en_todos_los_packs_escapando_y_paginando()
     {
         var (api, handler) = Make();
-        handler.Json(HttpStatusCode.OK, """{"total":1,"offset":200,"icons":[{"path":"icons/gato.png","name":"Gato","tags":["animal"]}]}""");
+        handler.Json(HttpStatusCode.OK, """{"total":25,"offset":24,"items":[{"packId":"mio","packName":"Mío","path":"icons/gato.gif","name":"Gato","animated":true}]}""");
 
-        var result = await api.GetIconsAsync("mi pack", "cámara & foto", 200);
+        var result = await api.SearchImagesAsync("cámara & foto", "camera & photo", ImageFilter.Gifs, "mi pack", 24, 24);
 
         Assert.True(result.IsOk);
-        Assert.Equal("Gato", result.Value!.Icons[0].Name);
-        Assert.Equal(["animal"], result.Value.Icons[0].Tags);
+        Assert.Equal(25, result.Value!.Total);
+        var image = Assert.Single(result.Value.Items);
+        Assert.Equal(("mio", "Mío", "Gato", true), (image.PackId, image.PackName, image.Name, image.Animated));
         Assert.Equal(
-            "/api/iconpacks/mi%20pack/icons?q=c%C3%A1mara%20%26%20foto&offset=200&limit=200",
+            "/api/iconpacks/search?q=c%C3%A1mara%20%26%20foto&alt=camera%20%26%20photo&type=gifs&pack=mi%20pack&offset=24&limit=24",
             new Uri(handler.Requests[0].Url).PathAndQuery);
     }
 
@@ -57,6 +58,7 @@ public class IconPackTests
         Assert.Equal("/api/iconpacks/animales/files/icons/gato%20negro.png", ApiClient.IconFileUrl("animales", "icons/gato negro.png"));
         Assert.Equal("/api/iconpacks/a%2Fb/files/icons/x.png", ApiClient.IconFileUrl("a/b", "icons/x.png"));
         Assert.Equal("/api/iconpacks/animales/license", ApiClient.IconPackLicenseUrl("animales"));
+        Assert.Equal("/api/iconpacks/animales/files/icons/x.gif?still=true", ApiClient.IconStillUrl("animales", "icons/x.gif"));
     }
 
     [Fact]

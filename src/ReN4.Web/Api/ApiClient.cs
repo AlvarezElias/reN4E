@@ -117,10 +117,25 @@ public sealed partial class ApiClient(HttpClient http)
 
     // ---- images ----
 
-    /// <summary>The address the browser can load an icon from. <paramref name="version"/> busts the cache after an upload.</summary>
-    public static string AssetUrl(string profileId, string path, int version = 0) =>
-        $"/api/profiles/{Uri.EscapeDataString(profileId)}/assets/{string.Join('/', path.Split('/').Select(Uri.EscapeDataString))}"
-        + (version > 0 ? $"?v={version}" : "");
+    /// <summary>The address the browser can load an icon from.</summary>
+    public static string AssetUrl(string profileId, string path) =>
+        $"/api/profiles/{Uri.EscapeDataString(profileId)}/assets/{string.Join('/', path.Split('/').Select(Uri.EscapeDataString))}";
+
+    /// <summary>The first frame of the image, small.</summary>
+    public static string AssetStillUrl(string profileId, string path) => AssetUrl(profileId, path) + "?still=true";
+
+    /// <summary>Whether the image moves, as the host says with its still thumbnail.</summary>
+    public async Task<ApiResult<bool>> IsAssetAnimatedAsync(string profileId, string path, CancellationToken ct = default)
+    {
+        var (response, failure) = await SendCoreAsync(AssetStillUrl(profileId, path), HttpMethod.Get, null, ct, null).ConfigureAwait(false);
+        if (response is null) return failure!.Fail<bool>();
+        using (response)
+        {
+            return response.IsSuccessStatusCode
+                ? ApiResult<bool>.Ok(response.Headers.TryGetValues("X-ReN4-Animated", out var values) && values.FirstOrDefault() == "true")
+                : Notify(await FailureAsync<bool>(response, ct).ConfigureAwait(false));
+        }
+    }
 
     public Task<ApiResult<Empty>> UploadAssetAsync(string profileId, string path, byte[] data, CancellationToken ct = default) =>
         SendNoContentAsync(

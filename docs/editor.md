@@ -85,9 +85,17 @@ La lista es local y el permiso se guarda por usuario de reN4. Para revocarlo, ab
 
 **Alternar una app.** Marcá **Si ya está al frente, ocultarla** si querés ocultarla cuando ya esté al frente. La siguiente pulsación vuelve a mostrarla. Si no está marcada, las pulsaciones siguientes mantienen la app al frente.
 
-**Buscar iconos.** En **Imagen**, escribí en **Buscar iconos en internet** y presioná Enter o elegí una sugerencia. La búsqueda incluye todas las colecciones compatibles de Iconify. Se reconocen términos frecuentes como «micrófono», «brillo», «volumen» y «silencio». También puedes buscar en inglés. Elige el color y pulsa el resultado para guardarlo localmente. El botón **Mis packs** conserva los iconos locales.
+**Imágenes.** La parte **Imagen** de una tecla, perilla, zona o estado reúne todo en un solo selector. Arriba está la imagen actual, con **Quitar imagen**. El campo recibe el foco al abrir y busca solo en tu Mac, sin consultar internet: **En este perfil** lista las imágenes que ya usa el perfil y **En mis packs** las de todos los packs instalados. Compara nombre, etiquetas y nombre del pack sin mayúsculas ni tildes, y en español o en inglés («musica» encuentra «Música» y «music»). Se puede filtrar por **Todo**, **Iconos** o **GIF** (las que se mueven) y por pack; al elegir un pack se ven su autor y su licencia. **Ver más** muestra el resto. El texto y los filtros se conservan al pasar a otra tecla.
 
-**Iconos animados.** En **Imagen**, activa **Solo animados**. Prueba «anillo» para ver giros de SVG Spinners o «casa» para ver trazos de Line MD. También aparecen en la búsqueda general con ▶. Elige el color antes de seleccionar el icono. Los giros se repiten y algunos dibujos se completan una sola vez. El editor guarda un WebP transparente en el pack y en el perfil. Sigue funcionando sin conexión y se puede reutilizar desde **Mis packs**. Los iconos que dependen de efectos incompatibles se omiten. Para impedir consultas a Iconify, pulsá **Desactivar búsqueda web**.
+Un clic aplica la imagen y el selector queda abierto. Mientras se copia, la tecla conserva la anterior; si elegís otra, gana la última. La copia se cancela si cambiás de tecla, página o estado, o si movés, intercambiás, pegás o vaciás una tecla o agregás, quitás o reordenás aspectos (también con Deshacer y Rehacer); escribir el texto o cambiar otra propiedad no la cancela. **Guardar GIF en el perfil** sigue las mismas reglas. El aviso de abajo ofrece **Deshacer** mientras sea el último cambio. Las miniaturas de animaciones están quietas: se mueve solo la que tiene el puntero o el foco (ninguna si macOS pide reducir el movimiento).
+
+**Archivos propios.** Arrastrá una imagen sobre el selector, pegala con ⌘V o usá **Subir archivo**: las tres hacen lo mismo (PNG, JPG, GIF, WebP o BMP de hasta 32 MB). Un archivo soltado fuera del selector no abre nada ni cambia el borrador. **Importar un pack** instala packs `.sdIconPack`.
+
+**Teclado.** La flecha abajo pasa del campo a los resultados, las flechas los recorren (también de una sección a la otra), Enter o espacio eligen, Tab sale de la cuadrícula y Escape vuelve al resumen. Con texto en el campo, el primer Escape lo borra.
+
+**Buscar en internet.** Está plegado debajo del selector. Escribí en **Buscar iconos en internet** y presioná Enter o elegí una sugerencia. La búsqueda incluye todas las colecciones compatibles de Iconify. Se reconocen términos frecuentes como «micrófono», «brillo», «volumen» y «silencio». También puedes buscar en inglés. Elige el color y pulsa el resultado: se guarda en un pack local y se aplica. Para impedir consultas a Iconify, pulsá **Desactivar búsqueda web**. Ahí mismo está **GIF de GIPHY**.
+
+**Iconos animados.** En **Buscar en internet**, activa **Solo animados**. Prueba «anillo» para ver giros de SVG Spinners o «casa» para ver trazos de Line MD. También aparecen en la búsqueda general con ▶. Elige el color antes de seleccionar el icono. Los giros se repiten y algunos dibujos se completan una sola vez. El editor guarda un WebP transparente en el pack y en el perfil. Sigue funcionando sin conexión y se puede volver a elegir desde el selector. Los iconos que dependen de efectos incompatibles se omiten.
 
 **Páginas.** Un clic abre la página. En la que está abierta, `⋯` permite cambiarle el nombre, moverla, duplicarla y borrarla (con confirmación). También se renombra con doble clic o F2, y se ordenan arrastrando. `+` agrega una.
 
@@ -184,13 +192,13 @@ Los botones del editor previsualizan cada aspecto. En el equipo, una pulsación 
 
 ### GIF de GIPHY
 
-En **Imagen → Buscar GIF → GIPHY**, pega una [clave de API](https://developers.giphy.com/dashboard/) o usa **Elegir archivo .key…** con un archivo de texto que contenga solo la clave. Pulsa **Guardar y activar**. Se guarda en el Llavero de macOS para el usuario actual de reN4. Escribe una búsqueda, pulsa **Buscar**, elige el GIF y guarda el perfil. **Desactivar y borrar clave** detiene la reproducción en línea y elimina la clave.
+En **Imagen → Buscar en internet → GIF de GIPHY**, pega una [clave de API](https://developers.giphy.com/dashboard/) o usa **Elegir archivo .key…** con un archivo de texto que contenga solo la clave. Pulsa **Guardar y activar**. Se guarda en el Llavero de macOS para el usuario actual de reN4. Escribe una búsqueda, pulsa **Buscar**, elige el GIF y guarda el perfil. **Desactivar y borrar clave** detiene la reproducción en línea y elimina la clave.
 
 La miniatura elegida aparece en el selector mientras reN4 descarga el GIF y lo copia al perfil. Podés elegir otro, cancelar o cerrar el selector. Si falla la transferencia, pulsá **Reintentar**. La tecla o la zona conserva su imagen hasta que la copia esté lista. Al terminar, la réplica muestra el archivo local. Guardá el perfil para conservar la asignación. Desactivar GIPHY no borra estas copias. Si una tecla todavía usa una referencia en línea, pulsá **Guardar GIF en el perfil** y guardá los cambios. GIPHY recibe las búsquedas, consultas y descargas. Su [guía de integración](https://developers.giphy.com/docs/api/) prohíbe almacenar copias. Tené en cuenta que los archivos locales viajan con el perfil al exportarlo como paquete.
 
 ### GIF en teclas y zonas
 
-Elegí una tecla, una zona o una perilla. Con **Subir imagen** puedes cargar un archivo. Con **Buscar GIF** puedes explorar sin conexión los GIF del perfil y de todos los packs instalados. Prueba con «musica» para encontrar «Música». En los packs también puedes buscar por etiquetas.
+Elegí una tecla, una zona o una perilla y abrí **Imagen**. El filtro **GIF** muestra sin conexión los GIF y WebP animados del perfil y de todos los packs instalados; para sumar uno, subilo o arrastralo.
 
 Al elegir un GIF del perfil se reutiliza el archivo. Si viene de un pack, se copia al perfil para que siga disponible aunque desinstales el pack. Guarda el perfil después de elegirlo.
 
@@ -224,7 +232,7 @@ Ver la [revisión de interfaz y accesibilidad](revision-editor.md) con las prueb
 - Todo el texto está en español.
 - Se maneja con teclado: enlace "Saltar al contenido", foco visible, diálogos que reciben el foco al abrirse y se cierran con Escape, estados con `aria-pressed`, `aria-selected` y `role="alert"`.
 - Tema **claro u oscuro** según el sistema (`prefers-color-scheme`), con contraste suficiente.
-- Sin estilos en línea ni scripts en línea (la política de seguridad solo permite `style-src 'self'`): los colores de las vistas previas van en atributos SVG. El único JavaScript propio es `wwwroot/js/shortcuts.js`, para los atajos y la apertura de diálogos modales. Al abrir un diálogo se suspenden los atajos del editor.
+- Sin estilos en línea ni scripts en línea (la política de seguridad solo permite `style-src 'self'`): los colores de las vistas previas van en atributos SVG. El JavaScript propio está en archivos de `wwwroot/js/`: `shortcuts.js` (atajos, foco y diálogos modales), `images.js` (arrastrar, pegar y teclas del selector de imágenes), `drop-guard.js` (que un archivo soltado no saque al navegador del editor) y los de la vista 3D y el tema. Al abrir un diálogo se suspenden los atajos del editor.
 
 ## Cómo está hecho
 

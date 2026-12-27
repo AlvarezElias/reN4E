@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using ReN4.Web.Editing;
 
 namespace ReN4.Web.Api;
 
@@ -8,23 +9,26 @@ public sealed partial class ApiClient
     /// <summary>Where StreamDock keeps its packs; offered as the starting point of an import.</summary>
     public const string StreamDockIconsFolder = "~/Library/Application Support/HotSpot/StreamDock/icons";
 
-    public const int IconPageSize = 200;
-
     public static string IconFileUrl(string packId, string path) =>
         $"/api/iconpacks/{Uri.EscapeDataString(packId)}/files/{string.Join('/', path.Split('/').Select(Uri.EscapeDataString))}";
+
+    public static string IconStillUrl(string packId, string path) => IconFileUrl(packId, path) + "?still=true";
 
     public static string IconPackLicenseUrl(string packId) => $"/api/iconpacks/{Uri.EscapeDataString(packId)}/license";
 
     public Task<ApiResult<IconPackList>> GetIconPacksAsync(CancellationToken ct = default) =>
         GetAsync("/api/iconpacks", WebJsonContext.Default.IconPackList, ct);
 
-    public Task<ApiResult<GifPage>> SearchGifsAsync(string query, int offset, CancellationToken ct) =>
-        GetAsync($"/api/iconpacks/gifs?q={Uri.EscapeDataString(query)}&offset={offset}", WebJsonContext.Default.GifPage, ct);
-
-    public Task<ApiResult<IconPage>> GetIconsAsync(string packId, string? query, int offset, int limit = IconPageSize, CancellationToken ct = default) =>
+    /// <param name="alternative">The same search in another language; a result may match either.</param>
+    public Task<ApiResult<ImageSearchPage>> SearchImagesAsync(
+        string query, string? alternative, ImageFilter filter, string? packId, int offset, int limit, CancellationToken ct = default) =>
         GetAsync(
-            $"/api/iconpacks/{Uri.EscapeDataString(packId)}/icons?q={Uri.EscapeDataString(query ?? "")}&offset={offset}&limit={limit}",
-            WebJsonContext.Default.IconPage,
+            $"/api/iconpacks/search?q={Uri.EscapeDataString(query)}"
+            + (alternative is null ? "" : $"&alt={Uri.EscapeDataString(alternative)}")
+            + (filter == ImageFilter.All ? "" : $"&type={(filter == ImageFilter.Gifs ? "gifs" : "icons")}")
+            + (packId is null ? "" : $"&pack={Uri.EscapeDataString(packId)}")
+            + $"&offset={offset}&limit={limit}",
+            WebJsonContext.Default.ImageSearchPage,
             ct);
 
     public Task<ApiResult<IconPackImportReport>> ImportIconPacksAsync(string path, CancellationToken ct = default) =>

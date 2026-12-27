@@ -16,9 +16,10 @@ public sealed class EditorState
 
     public sealed class Snapshot
     {
-        internal Snapshot(long id, Profile profile) => (Id, Profile) = (id, profile);
+        internal Snapshot(long id, Profile profile, long layout) => (Id, Profile, Layout) = (id, profile, layout);
 
         internal long Id { get; }
+        internal long Layout { get; }
         public Profile Profile { get; }
     }
 
@@ -39,7 +40,7 @@ public sealed class EditorState
     public EditorState(Profile profile, string? revision, TimeProvider? clock = null)
     {
         _clock = clock ?? TimeProvider.System;
-        _current = new Snapshot(_nextId++, profile);
+        _current = Fresh(profile);
         _savedId = _current.Id;
         Saved = profile;
         Revision = revision;
@@ -56,6 +57,15 @@ public sealed class EditorState
     public string? Revision { get; private set; }
 
     public bool IsDirty => _current.Id != _savedId;
+
+    /// <summary>Changes with every edit, undo or redo: equal values mean the same draft.</summary>
+    public object Version => _current;
+
+    /// <summary>
+    /// Equal values mean that every key, knob and look is still where it was: nothing was swapped, pasted, cleared, added,
+    /// removed or reordered in between, also through undo and redo. See <see cref="ProfileLayout"/>.
+    /// </summary>
+    public long Layout => _current.Layout;
 
     public bool CanUndo => _undo.Count > 0;
 
@@ -85,7 +95,8 @@ public sealed class EditorState
     // ---- edits ----
 
     /// <summary>Applies an edit. Returns false (and records nothing) when it changed nothing.</summary>
-    public bool Apply(Func<Profile, Profile> edit, string? coalesceKey = null)
+    /// <param name="replaces">The edit puts something else in a place, in a way the two profiles alone do not show.</param>
+    public bool Apply(Func<Profile, Profile> edit, string? coalesceKey = null, bool replaces = false)
     {
         var page = CurrentPage?.Id;
         var next = edit(_current.Profile);
@@ -103,7 +114,8 @@ public sealed class EditorState
             if (_undo.Count > MaxHistory) _undo.RemoveAt(0);
         }
 
-        _current = new Snapshot(_nextId++, next);
+        var id = _nextId++;
+        _current = new Snapshot(id, next, replaces || ProfileLayout.Changed(_current.Profile, next) ? id : _current.Layout);
         _redo.Clear();
         _lastKey = coalesceKey;
         _lastEditAt = now;
@@ -172,7 +184,7 @@ public sealed class EditorState
         // A copied key could carry an action from a version that never reached the history (for example, two
         // external edits in a row); pasting it later must not look like something typed in the editor.
         Clipboard = null;
-        _current = new Snapshot(_nextId++, profile);
+        _current = Fresh(profile);
         _savedId = _current.Id;
         Saved = profile;
         Revision = revision;
@@ -307,6 +319,19 @@ public sealed class EditorState
         Changed?.Invoke();
     }
 
+    public bool PasteKey(string coordinate) =>
+        Clipboard is { } copy && Apply(p => ProfileOps.SetKey(p, PageIndex, coordinate, copy), replaces: true);
+
+    public bool ClearKey(string coordinate) => Apply(p => ProfileOps.SetKey(p, PageIndex, coordinate, null), replaces: true);
+
+    // ---- shared controls that give way to another one ----
+
+    public bool UseCommon(ControlRef control) => Apply(p => ProfileOps.UseCommon(p, PageIndex, control), replaces: true);
+
+    public bool BlankHere(ControlRef control) => Apply(p => ProfileOps.BlankHere(p, PageIndex, control), replaces: true);
+
+    public bool MakeLocal(ControlRef control) => Apply(p => ProfileOps.MakeLocal(p, PageIndex, control), replaces: true);
+
     // ---- page edits keep the selection valid ----
 
     public bool AddPage(string name)
@@ -339,6 +364,12 @@ public sealed class EditorState
         }
 
         return changed;
+    }
+
+    private Snapshot Fresh(Profile profile)
+    {
+        var id = _nextId++;
+        return new Snapshot(id, profile, id);
     }
 
     private void AfterProfileChange(string? pageId)

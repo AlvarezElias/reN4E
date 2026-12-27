@@ -419,6 +419,7 @@ else
         Shortcuts.RedoRequested -= OnRedoShortcut;
         Shortcuts.BackRequested -= OnBackShortcut;
         Watch(null);
+        _ctx.Images.Cancel();
         return ValueTask.CompletedTask;
     }
 }

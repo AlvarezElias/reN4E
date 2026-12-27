@@ -134,6 +134,22 @@ public class OnlineIconTests
     }
 
     [Fact]
+    public async Task Un_icono_guardado_desde_Iconify_aparece_al_buscar_en_espanol_sin_volver_a_consultar()
+    {
+        var handler = new FakeIconifyHandler();
+        handler.Icons["mdi:music"] = """<circle cx="12" cy="12" r="8"/>""";
+        await using var host = await Start(handler);
+        var client = await host.LoginAsync();
+        await SaveAsync(client, "mdi", "music");
+        var asked = handler.Requests.Count;
+
+        var page = await GetAsync(client, "/api/iconpacks/search?q=musica&alt=music");
+
+        Assert.Equal("music", Assert.Single(page.GetProperty("items").EnumerateArray()).GetProperty("name").GetString());
+        Assert.Equal(asked, handler.Requests.Count);
+    }
+
+    [Fact]
     public async Task Motion_search_preview_and_pack_use_animated_webp()
     {
         var handler = new FakeIconifyHandler();
