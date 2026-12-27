@@ -909,6 +909,21 @@ public class ProfileShelfTests
     }
 
     [Fact]
+    public void Mientras_el_filtro_no_sabe_que_imagenes_se_mueven_la_lista_no_queda_fija()
+    {
+        var shelf = new ProfileShelf();
+        shelf.Update("gif", [], packsEmpty: true, expanded: false, columns: 4, settled: false);
+        Assert.True(shelf.Nothing);
+
+        shelf.Update("gif", Images("animada"), true, false, 4);
+        Assert.False(shelf.Nothing);
+        Assert.Equal(["animada"], Names(shelf));
+
+        shelf.Update("gif", Images("otra"), true, false, 4, settled: false);
+        Assert.Equal(["animada", "otra"], Names(shelf));
+    }
+
+    [Fact]
     public void El_aviso_de_que_no_hay_nada_no_desaparece_por_elegir_una_imagen()
     {
         var shelf = new ProfileShelf();

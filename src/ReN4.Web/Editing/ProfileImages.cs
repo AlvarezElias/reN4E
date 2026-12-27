@@ -53,6 +53,7 @@ public sealed class ProfileShelf
 {
     private readonly List<ProfileImage> _images = [];
     private object? _criteria;
+    private bool _settled;
 
     public IReadOnlyList<ProfileImage> Images => _images;
 
@@ -64,11 +65,13 @@ public sealed class ProfileShelf
 
     /// <param name="criteria">What was searched; compared with the one of the call before.</param>
     /// <param name="found">The images of the draft that match now.</param>
-    public void Update(object criteria, IReadOnlyList<ProfileImage> found, bool packsEmpty, bool expanded, int columns)
+    /// <param name="settled">False while the filter still does not know which images move: the shelf is not fixed yet.</param>
+    public void Update(object criteria, IReadOnlyList<ProfileImage> found, bool packsEmpty, bool expanded, int columns, bool settled = true)
     {
-        if (!criteria.Equals(_criteria))
+        if (!criteria.Equals(_criteria) || !_settled)
         {
             _criteria = criteria;
+            _settled = settled;
             _images.Clear();
             _images.AddRange(found);
             Rows = expanded ? Math.Max(1, (found.Count + columns - 1) / columns) : 1;
@@ -92,9 +95,6 @@ public sealed class AssetAnimations(ApiClient api)
     private readonly Dictionary<(string Profile, string File), bool> _known = [];
     private readonly HashSet<(string Profile, string File)> _asked = [];
 
-    /// <summary>Counts what was learned.</summary>
-    public int Version { get; private set; }
-
     public bool? Of(string profileId, string file) =>
         IconNaming.IsGif(file) ? true
         : !IconNaming.IsAnimatable(file) ? false
@@ -117,7 +117,6 @@ public sealed class AssetAnimations(ApiClient api)
             // An image that cannot be read does not move.
             _known[(profileId, file)] = result.IsOk && result.Value;
             learned = true;
-            Version++;
         }
 
         return learned;
