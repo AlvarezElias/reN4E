@@ -825,6 +825,23 @@ public class ImageChoiceTests
         Assert.Single(library.Packs);
     }
 
+    [Fact]
+    public async Task La_recarga_que_sigue_a_elegir_en_Iconify_no_avisa_si_falla()
+    {
+        var handler = new FakeHandler()
+            .Json(HttpStatusCode.OK, """{"packs":[{"id":"p","name":"P","count":1,"hasLicense":false}],"problems":[]}""")
+            .Json(HttpStatusCode.OK, """{"total":0,"offset":0,"items":[]}""")
+            .Json(HttpStatusCode.InternalServerError, """{"error":"No se pudieron leer los packs."}""");
+        var api = Api(handler);
+        var library = new PackLibrary(api, new PackSearch(api, TimeSpan.Zero));
+        await library.ReloadAsync();
+
+        await library.ReloadListAsync();
+
+        Assert.Null(library.Error);
+        Assert.Single(library.Packs);
+    }
+
     private static ApiClient Api(FakeHandler handler) => new(new HttpClient(handler) { BaseAddress = new Uri("http://127.0.0.1:1/") });
 }
 
