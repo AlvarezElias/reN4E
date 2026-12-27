@@ -52,6 +52,16 @@
                 <button type="button" class="btn small" @onclick="Clear">Quitar imagen</button>
             }
         </div>
+        @* Next to the image and no taller than it: choosing another one takes them away without moving anything. *@
+        @if (issues.Count > 0)
+        {
+            <div class="image-issues">
+                @foreach (var issue in issues)
+                {
+                    <small class="issue @(issue.Severity == IssueSeverity.Error ? "error" : "warning")" role="alert">@issue.Message</small>
+                }
+            </div>
+        }
     </div>
 
     <ImageResults @ref="_results" Online="_online" CurrentFile="@Icon?.File" AppliedKey="@choice.AppliedKey(target)"
@@ -89,10 +99,6 @@
                              Placeholder="15" Help="Elegí entre 1 y 30. Si lo dejás vacío, se usan 15."
                              ValueChanged="@(v => Change(Icon with { MaxFps = v }))" />
             }
-        }
-        @foreach (var issue in issues)
-        {
-            <small class="issue @(issue.Severity == IssueSeverity.Error ? "error" : "warning")" role="alert">@issue.Message</small>
         }
     </div>
 
