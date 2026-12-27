@@ -58,8 +58,10 @@ public static class StillImage
     {
         // A frame that already covers a good part of the image is a drawing: the rest of the frames are not even decoded.
         if (Ink(first) >= first.Width * first.Height / 4) return null;
+        // With a single frame there is nothing else to choose.
+        if (AnimationFrames.Count(data, (limits ?? ImageLimits.Default).MaxFrames) is not > 1) return null;
         var decoded = AnimatedImage.Decode(data, limits);
-        // Too large to decode whole: the first frame is still better than no thumbnail.
+        // Too large or too long to decode whole: the first frame is still better than no thumbnail.
         if (!decoded.IsSuccess) return null;
         using var animation = decoded.Value!;
         var ink = animation.Frames.Select(Ink).ToArray();

@@ -11,7 +11,8 @@ internal static class StillThumbnails
     /// <summary>Tells the editor whether the original moves: a browser cannot know that about a WebP without reading it.</summary>
     public const string AnimatedHeader = "X-ReN4-Animated";
 
-    // A decoded image can take 64 MB and a grid asks for many at once.
+    // A grid asks for many at once and each can hold some 200 MB: the file and the codec's copy of it (32 MB each), the
+    // first frame (32 MB), the whole animation (64 MB) and a copy of the chosen frame (32 MB). Two at a time.
     private static readonly SemaphoreSlim Gate = new(2);
 
     public static bool Wanted(HttpContext context) =>

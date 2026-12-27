@@ -191,7 +191,7 @@ Al reemplazar, primero se crea un paquete `.ren4` en `backups/`. Si falla el res
 
 #### Miniaturas quietas
 
-`?still=true` en la imagen de un perfil o de un pack devuelve un cuadro quieto en PNG, de hasta 128 px de lado y sin agrandar. Es el primero salvo que esté en blanco o casi vacío (menos de la mitad de lo dibujado en el cuadro más lleno, como en los dibujos que se trazan solos): entonces es el primero que llega al 90 %. Valen las mismas reglas de rutas y la misma sesión que para la imagen. El encabezado `X-ReN4-Animated` (`true` o `false`) dice si el original se mueve. Se respetan los límites de tamaño de `ImageLimits`; una imagen vacía, demasiado grande o que no se puede leer da **422** con el motivo en `error`.
+`?still=true` en la imagen de un perfil o de un pack devuelve un cuadro quieto en PNG, de hasta 128 px de lado y sin agrandar. Es el primero salvo que esté en blanco o casi vacío (menos de la mitad de lo dibujado en el cuadro más lleno, como en los dibujos que se trazan solos): entonces es el primero que llega al 90 %. Si la animación supera los límites para decodificarla entera (300 cuadros o 64 MB), se entrega el primer cuadro aunque esté en blanco: la miniatura queda vacía. Valen las mismas reglas de rutas y la misma sesión que para la imagen. El encabezado `X-ReN4-Animated` (`true` o `false`) dice si el original se mueve. Se respetan los límites de tamaño de `ImageLimits`; una imagen vacía, demasiado grande o que no se puede leer da **422** con el motivo en `error`.
 
 ### Packs de iconos
 
