@@ -437,6 +437,7 @@ public class ImageChoiceTests
         Assert.Equal("assets/a.png", FileOf(session, "1,1"));
         Assert.Equal("No es una imagen.", choice.ErrorFor(target));
         choice.DismissError();
+        Assert.Null(choice.ErrorFor(target));
         session.State!.Select(Key12);
         Assert.Null(choice.ErrorFor(Target(session)));
     }
