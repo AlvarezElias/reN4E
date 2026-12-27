@@ -12,6 +12,7 @@
     var target = ImageTarget.Of(Ctx.State);
     var choice = Ctx.Images.Choice;
     var pending = choice.PendingTarget == target ? choice.Pending : null;
+    var saving = remote is not null && pending == ImageRequests.RemoteGifKey(remote);
 }
 
 <div class="icon-editor" role="group" aria-label="Imagen" @ref="_root">
@@ -56,7 +57,7 @@
         <small class="issue @(issue.Severity == IssueSeverity.Error ? "error" : "warning")" role="alert">@issue.Message</small>
     }
 
-    <ImageResults @ref="_results" PackList="_packs" CurrentFile="@Icon?.File" AppliedKey="@choice.AppliedKey(target)"
+    <ImageResults @ref="_results" CurrentFile="@Icon?.File" AppliedKey="@choice.AppliedKey(target)"
                   PendingKey="@pending" OnPick="Pick" />
 
     <div class="drop-zone">
@@ -81,15 +82,7 @@
             @if (Icon.GiphyId is not null)
             {
                 <p class="help">Este GIF todavía necesita conexión. La guía de GIPHY prohíbe guardar copias.</p>
-                <button type="button" class="btn small" aria-disabled="@(_downloading is null ? null : "true")" @onclick="() => SaveRemote(Icon.GiphyId)">Guardar GIF en el perfil</button>
-                @if (_downloading is not null)
-                {
-                    <small class="help" role="status">@_downloading</small>
-                }
-                @if (_remoteError is not null)
-                {
-                    <small class="issue error" role="alert">@_remoteError</small>
-                }
+                <button type="button" class="btn small" aria-disabled="@(saving ? "true" : null)" @onclick="() => SaveRemote(Icon.GiphyId)">Guardar GIF en el perfil</button>
             }
             <NumberField Label="Velocidad máxima (cuadros por segundo)" Value="@Icon.MaxFps" Path="@(Path + "/maxFps")" Min="1" Max="30"
                          Placeholder="15" Help="Elegí entre 1 y 30. Si lo dejás vacío, se usan 15."
@@ -110,7 +103,7 @@
         <div class="image-status" role="status">
             @if (pending is not null)
             {
-                <span>Copiando la imagen…</span>
+                <span>@(saving ? "Descargando el GIF…" : "Copiando la imagen…")</span>
             }
             else if (choice.CanUndo(target))
             {
@@ -132,19 +125,15 @@
 
 @if (_import)
 {
-    <IconPackImport OnClose="() => _import = false" OnImported="Imported" />
+    <IconPackImport OnClose="() => _import = false" OnImported="Ctx.Images.Library.ReloadAsync" />
 }
 
 @code {
     private ElementReference _root;
     private ImageResults? _results;
-    private IReadOnlyList<IconPackInfo> _packs = [];
     private IJSObjectReference? _module;
     private IJSObjectReference? _drop;
-    private GifTransfer? _remoteTransfer;
-    private string? _transferPath;
-    private string? _downloading;
-    private string? _remoteError;
+    private string? _path;
     private bool _import;
     private bool _giphy;
     private bool _disposed;
@@ -163,17 +152,15 @@
     protected override async Task OnInitializedAsync()
     {
         Ctx.Images.Choice.Changed += Refresh;
-        await Task.WhenAll(LoadPacks(), Ctx.Images.Packs.RefreshAsync());
+        await Ctx.Images.Library.ReloadAsync();
     }
 
     protected override void OnParametersSet()
     {
-        if (_transferPath != Path)
+        if (_path != Path)
         {
-            _remoteTransfer?.Cancel();
             _giphy = false;
-            _remoteError = null;
-            _transferPath = Path;
+            _path = Path;
         }
     }
 
@@ -183,7 +170,11 @@
         try
         {
             _module = await Js.InvokeAsync<IJSObjectReference>("import", "./js/images.js");
-            if (!_disposed) _drop = await _module.InvokeAsync<IJSObjectReference>("attach", _root);
+            if (_disposed) return;
+            var drop = await _module.InvokeAsync<IJSObjectReference>("attach", _root);
+            // The part may have closed while attaching; its listeners on the document must not stay.
+            if (_disposed) await ReleaseAsync(drop);
+            else _drop = drop;
         }
         catch (JSException)
         {
@@ -195,15 +186,9 @@
     {
         _disposed = true;
         Ctx.Images.Choice.Changed -= Refresh;
-        _remoteTransfer?.Dispose();
+        if (_drop is not null) await ReleaseAsync(_drop);
         try
         {
-            if (_drop is not null)
-            {
-                await _drop.InvokeVoidAsync("dispose");
-                await _drop.DisposeAsync();
-            }
-
             if (_module is not null) await _module.DisposeAsync();
         }
         catch (JSDisconnectedException)
@@ -211,21 +196,19 @@
         }
     }
 
+    private static async Task ReleaseAsync(IJSObjectReference drop)
+    {
+        try
+        {
+            await drop.InvokeVoidAsync("dispose");
+            await drop.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
     private void Refresh() => InvokeAsync(StateHasChanged);
-
-    private async Task LoadPacks()
-    {
-        var result = await App.Api.GetIconPacksAsync();
-        if (!result.IsOk) return;
-        _packs = result.Value!.Packs;
-        if (Ctx.Images.Packs.PackId is { } id && _packs.All(p => p.Id != id)) await Ctx.Images.Packs.SetPackAsync(null);
-    }
-
-    private async Task Imported()
-    {
-        await LoadPacks();
-        await Ctx.Images.Packs.RefreshAsync();
-    }
 
     // Every source ends here, so they all behave the same: latest wins, one undo step, never another control.
     private Task Pick(ImageRequest request) =>
@@ -276,26 +259,7 @@
         await Pick(new ImageRequest("giphy:" + file, _ => Task.FromResult(PickedImage.Reuse(file))));
     }
 
-    private async Task SaveRemote(string id)
-    {
-        if (_downloading is not null) return;
-        Ctx.Images.Choice.Cancel();
-        _remoteError = null;
-        _downloading = "Descargando el GIF…";
-        _remoteTransfer ??= new GifTransfer(Ctx.Session, App.Api);
-        try
-        {
-            await _remoteTransfer.RunAsync(id, () =>
-            {
-                _downloading = "Copiando el GIF al perfil…";
-                StateHasChanged();
-            }, ApplyGif, error => _remoteError = error);
-        }
-        finally
-        {
-            _downloading = null;
-        }
-    }
+    private Task SaveRemote(string id) => Pick(ImageRequests.RemoteGif(App.Api, id));
 
     private async Task Undo(ImageTarget? target)
     {

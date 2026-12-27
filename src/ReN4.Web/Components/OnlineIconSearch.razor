@@ -120,6 +120,7 @@
     private int _active;
     private int _focusRequest = -1;
 
+    [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
     [Parameter] public string? PendingKey { get; set; }
     [Parameter] public EventCallback<ImageRequest> OnPick { get; set; }
 
@@ -241,19 +242,7 @@
         _focusRequest = target;
     }
 
-    private string Key(OnlineIconRef icon) => $"iconify:{icon.Prefix}:{icon.Name}:{_color}";
+    private string Key(OnlineIconRef icon) => ImageRequests.OnlineIconKey(icon, _color);
 
-    private Task Choose(OnlineIconRef icon)
-    {
-        var color = _color;
-        return OnPick.InvokeAsync(new ImageRequest(Key(icon), async ct =>
-        {
-            var saved = await App.Api.SaveOnlineIconAsync(icon.Prefix, icon.Name, color, ct);
-            if (!saved.IsOk) return PickedImage.Failed(saved.Message ?? "No se pudo guardar el icono.");
-            var bytes = await App.Api.DownloadIconAsync(saved.Value!.PackId, saved.Value.Path, ct);
-            return bytes.IsOk
-                ? PickedImage.Copy(ApiClient.OnlineIconFileName(icon.Name, color, icon.Animated), bytes.Value!)
-                : PickedImage.Failed(bytes.Message ?? "No se pudo traer el icono.");
-        }));
-    }
+    private Task Choose(OnlineIconRef icon) => OnPick.InvokeAsync(ImageRequests.OnlineIcon(App.Api, Ctx.Images.Library, icon, _color));
 }

@@ -7,6 +7,8 @@
 
 @{
     var packs = Images.Packs;
+    var library = Images.Library;
+    var packList = library.Packs;
     var mine = Mine();
     var shown = _allMine ? mine : mine.Take(Columns).ToList();
     var nothing = packs.Loaded && !packs.Loading && packs.Total == 0 && mine.Count == 0;
@@ -25,9 +27,9 @@
         }
     </div>
 
-    @if (packs.Error is not null)
+    @if ((packs.Error ?? library.Error) is { } failure)
     {
-        <p class="banner error" role="alert">@packs.Error <button type="button" class="link" @onclick="packs.RefreshAsync">Reintentar</button></p>
+        <p class="banner error" role="alert">@failure <button type="button" class="link" @onclick="library.ReloadAsync">Reintentar</button></p>
     }
 
     @if (nothing)
@@ -71,12 +73,12 @@
         <section aria-label="Imágenes de tus packs">
             <div class="image-head">
                 <h3>En mis packs@(packs.Loaded ? $" · {packs.Total}" : "")</h3>
-                @if (PackList.Count > 0)
+                @if (packList.Count > 0)
                 {
                     <label class="pack-select">Pack
                         <select @onchange="e => packs.SetPackAsync(e.Value?.ToString() is { Length: > 0 } id ? id : null)">
                             <option value="" selected="@(packs.PackId is null)">Todos</option>
-                            @foreach (var pack in PackList)
+                            @foreach (var pack in packList)
                             {
                                 <option value="@pack.Id" selected="@(pack.Id == packs.PackId)">@pack.Name (@pack.IconCount)</option>
                             }
@@ -84,7 +86,7 @@
                     </label>
                 }
             </div>
-            @if (PackList.FirstOrDefault(p => p.Id == packs.PackId) is { } current)
+            @if (packList.FirstOrDefault(p => p.Id == packs.PackId) is { } current)
             {
                 <p class="icon-pack-info muted">
                     @current.Name
@@ -109,7 +111,7 @@
             }
             else if (!packs.Loading && packs.Error is null)
             {
-                <p class="help">@(PackList.Count == 0 ? "Todavía no tenés packs." : "Ninguna coincide.")</p>
+                <p class="help">@(packList.Count == 0 && library.Error is null ? "Todavía no tenés packs." : "Ninguna coincide.")</p>
             }
             @if (packs.Loading)
             {
@@ -139,7 +141,6 @@
 
     [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
 
-    [Parameter, EditorRequired] public IReadOnlyList<IconPackInfo> PackList { get; set; } = [];
     [Parameter] public string? CurrentFile { get; set; }
 
     /// <summary>The pack image applied last, while it is still the one in use.</summary>
@@ -153,6 +154,7 @@
     protected override async Task OnInitializedAsync()
     {
         Images.Packs.Changed += Refresh;
+        Images.Library.Changed += Refresh;
         try
         {
             await using var module = await Js.InvokeAsync<IJSObjectReference>("import", "./js/images.js");
@@ -172,7 +174,11 @@
         if (await Images.Animations.LearnAsync(Ctx.ProfileId, files)) StateHasChanged();
     }
 
-    public void Dispose() => Images.Packs.Changed -= Refresh;
+    public void Dispose()
+    {
+        Images.Packs.Changed -= Refresh;
+        Images.Library.Changed -= Refresh;
+    }
 
     private void Refresh() => InvokeAsync(StateHasChanged);
 

@@ -8,6 +8,8 @@ export function attach(root) {
   const incoming = (event) => !inside && event.dataTransfer?.types.includes('Files');
 
   const give = (files) => {
+    // A dialog on top is its own task: an image brought meanwhile must not compete with what it is about to apply.
+    if (document.querySelector('dialog[open]')) return;
     const file = [...files].find((f) => f.type.startsWith('image/')) ?? files[0];
     const input = root.querySelector('input[type=file][data-drop-target]');
     if (!file || !input) return;

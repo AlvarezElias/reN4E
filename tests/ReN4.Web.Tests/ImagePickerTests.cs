@@ -663,6 +663,105 @@ public class ImageChoiceTests
 
         Assert.All(ImageFiles(state.Profile), Assert.Null);
     }
+
+    [Fact]
+    public async Task Guardar_un_GIF_no_pisa_una_eleccion_posterior()
+    {
+        var (session, handler, choice) = await OpenAsync();
+        var target = Target(session);
+        var late = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        handler.Json(HttpStatusCode.OK, Csrf).Json(HttpStatusCode.OK, """{"enabled":true}""").DelayResponse(late.Task);
+        var gif = ImageRequests.RemoteGif(Api(handler), "abc");
+        var (slow, finish) = Slow();
+
+        var saving = choice.PickAsync(target, gif.Key, gif.Load);
+        var other = choice.PickAsync(target, "b", slow);
+        late.SetResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("GIF89a") });
+        await saving;
+        finish("assets/b.png");
+        await other;
+
+        Assert.Equal("assets/b.png", FileOf(session, "1,1"));
+        Assert.DoesNotContain(handler.Requests, r => r.Method == "PUT");
+    }
+
+    [Fact]
+    public async Task Guardar_un_GIF_lo_copia_al_perfil_y_deja_de_usar_GIPHY()
+    {
+        var (session, handler, choice) = await OpenAsync();
+        session.State!.Apply(p => ProfileOps.UpdateKey(p, 0, "1,1", k => k with { Icon = new() { GiphyId = "abc" } }));
+        var target = Target(session);
+        handler.Json(HttpStatusCode.OK, Csrf).Json(HttpStatusCode.OK, """{"enabled":true}""")
+            .Json(HttpStatusCode.OK, "GIF89a").Json(HttpStatusCode.OK, Csrf).Status(HttpStatusCode.NoContent);
+        var gif = ImageRequests.RemoteGif(Api(handler), "abc");
+
+        await choice.PickAsync(target, gif.Key, gif.Load);
+
+        var icon = ProfileOps.GetKey(session.State.Profile, 0, "1,1")!.Icon!;
+        Assert.Null(icon.GiphyId);
+        Assert.StartsWith("assets/giphy-abc", icon.File);
+        Assert.True(choice.CanUndo(target));
+    }
+
+    [Fact]
+    public async Task Un_GIF_que_no_se_puede_bajar_avisa_y_no_cambia_nada()
+    {
+        var (session, handler, choice) = await OpenAsync();
+        var target = Target(session);
+        handler.Json(HttpStatusCode.OK, Csrf).Json(HttpStatusCode.OK, """{"enabled":true}""")
+            .Json(HttpStatusCode.BadGateway, """{"error":"GIPHY no respondió."}""");
+        var gif = ImageRequests.RemoteGif(Api(handler), "abc");
+
+        await choice.PickAsync(target, gif.Key, gif.Load);
+
+        Assert.Equal("GIPHY no respondió.", choice.ErrorFor(target));
+        Assert.Null(FileOf(session, "1,1"));
+    }
+
+    [Fact]
+    public async Task Elegir_en_Iconify_actualiza_la_lista_de_packs_y_lo_guardado()
+    {
+        var handler = new FakeHandler()
+            .Json(HttpStatusCode.OK, Csrf)
+            .Json(HttpStatusCode.OK, """{"packId":"iconify","path":"icons/a.png"}""")
+            .Json(HttpStatusCode.OK, """{"packs":[{"id":"iconify","name":"Iconify","count":1,"hasLicense":false}],"problems":[]}""")
+            .Json(HttpStatusCode.OK, """{"total":1,"offset":0,"items":[{"packId":"iconify","packName":"Iconify","path":"icons/a.png","name":"a","animated":false}]}""")
+            .Json(HttpStatusCode.OK, "PNG");
+        var api = Api(handler);
+        var search = new PackSearch(api, TimeSpan.Zero);
+        var library = new PackLibrary(api, search);
+        var changes = 0;
+        library.Changed += () => changes++;
+        var request = ImageRequests.OnlineIcon(api, library, new OnlineIconRef("mdi", "a"), "#ffffff");
+
+        var picked = await request.Load(CancellationToken.None);
+
+        Assert.Equal("a-ffffff.png", picked.FileName);
+        Assert.Equal("iconify", Assert.Single(library.Packs).Id);
+        Assert.Equal(1, search.Total);
+        Assert.Equal(1, changes);
+    }
+
+    [Fact]
+    public async Task Si_la_lista_de_packs_falla_lo_dice_y_conserva_la_anterior()
+    {
+        var handler = new FakeHandler()
+            .Json(HttpStatusCode.OK, """{"packs":[{"id":"p","name":"P","count":1,"hasLicense":false}],"problems":[]}""")
+            .Json(HttpStatusCode.OK, """{"total":0,"offset":0,"items":[]}""")
+            .Json(HttpStatusCode.InternalServerError, """{"error":"No se pudieron leer los packs."}""")
+            .Json(HttpStatusCode.OK, """{"total":0,"offset":0,"items":[]}""");
+        var api = Api(handler);
+        var library = new PackLibrary(api, new PackSearch(api, TimeSpan.Zero));
+
+        await library.ReloadAsync();
+        Assert.Null(library.Error);
+        await library.ReloadAsync();
+
+        Assert.Equal("No se pudieron leer los packs.", library.Error);
+        Assert.Single(library.Packs);
+    }
+
+    private static ApiClient Api(FakeHandler handler) => new(new HttpClient(handler) { BaseAddress = new Uri("http://127.0.0.1:1/") });
 }
 
 public class PickerNavigationTests
