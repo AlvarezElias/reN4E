@@ -1,0 +1,65 @@
+@* The part of an online section that changes on its own: it keeps the height of two rows from the moment the search
+   leaves, with results, empty or failed, so nothing below it jumps. *@
+<div class="online-box">
+    @switch (State)
+    {
+        case OnlineState.Searching:
+            <p class="help">Buscando…</p>
+            break;
+        case OnlineState.Results:
+            @ChildContent
+            break;
+        case OnlineState.Empty:
+            <p class="help">@EmptyText</p>
+            break;
+        case OnlineState.Failed:
+            <p>@Name no respondió. Los demás resultados siguen disponibles.</p>
+            @if (Detail is not null)
+            {
+                <p class="help">@Detail</p>
+            }
+            <button type="button" class="btn small" @onclick="OnRetry">Reintentar</button>
+            break;
+        case OnlineState.Off:
+            <p>@OffText</p>
+            <button type="button" class="btn small" @onclick="OnOff">@OffAction</button>
+            break;
+        case OnlineState.TooLong:
+            <p>@Name acepta hasta @MaxLength caracteres. Acortá el texto para incluirlo.</p>
+            break;
+    }
+</div>
+<div class="online-foot">
+    @if (State == OnlineState.Results && HasMore)
+    {
+        <button type="button" class="btn small" @onclick="OnMore">Ver más</button>
+    }
+</div>
+<span class="visually-hidden" role="status">@Announcement</span>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public OnlineState State { get; set; }
+    [Parameter] public int MaxLength { get; set; }
+    [Parameter] public int Count { get; set; }
+    [Parameter] public bool HasMore { get; set; }
+    [Parameter] public string? Detail { get; set; }
+    [Parameter] public string EmptyText { get; set; } = "";
+    [Parameter] public string OffText { get; set; } = "";
+    [Parameter] public string OffAction { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public EventCallback OnRetry { get; set; }
+    [Parameter] public EventCallback OnOff { get; set; }
+    [Parameter] public EventCallback OnMore { get; set; }
+
+    private string Announcement => State switch
+    {
+        OnlineState.Searching => $"Buscando en {Name}…",
+        OnlineState.Results => $"{Name}: {Count} a la vista.",
+        OnlineState.Empty => $"{Name}: sin resultados.",
+        OnlineState.Failed => $"{Name} no respondió.",
+        OnlineState.Off => OffText,
+        OnlineState.TooLong => $"El texto es demasiado largo para {Name}.",
+        _ => "",
+    };
+}

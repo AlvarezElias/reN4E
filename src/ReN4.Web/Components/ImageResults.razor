@@ -1,5 +1,5 @@
-@* The search over the images of this Mac: those the profile uses and those of the installed packs. Nothing here goes to
-   the internet. *@
+@* The one search of the picker. Typing looks only at this Mac: the images the profile uses and those of the installed
+   packs. Enter or «Buscar en internet» also asks the sources of the filter. *@
 @implements IDisposable
 @inject AppState App
 @inject ShortcutService Shortcuts
@@ -9,16 +9,24 @@
     var packs = Images.Packs;
     var library = Images.Library;
     var packList = library.Packs;
-    var mine = Mine();
-    var shown = _allMine ? mine : mine.Take(Columns).ToList();
-    var nothing = packs.Loaded && !packs.Loading && packs.Total == 0 && mine.Count == 0;
-    _counts = [nothing ? 0 : shown.Count, nothing ? 0 : packs.Items.Count];
+    _shelf.Update((packs.Query, packs.Filter, packs.PackId, _allMine, packs.Version, packs.Loading), Mine(),
+        packs.Loaded && !packs.Loading && packs.Total == 0, _allMine, Columns);
+    var mine = _shelf.Images;
+    var shown = mine.Take(_shelf.Rows * Columns).ToList();
+    var nothing = _shelf.Nothing;
+    var typed = !string.IsNullOrWhiteSpace(packs.Query);
+    var icons = packs.Filter != ImageFilter.Gifs && Online.Iconify.State != OnlineState.Idle ? Online.Iconify.Shown : null;
+    var gifs = packs.Filter != ImageFilter.Icons && Online.Giphy.State != OnlineState.Idle ? Online.Giphy.Shown : null;
+    _counts = [nothing ? 0 : shown.Count, nothing ? 0 : packs.Items.Count, icons?.Count ?? 0, gifs?.Count ?? 0];
 }
 
 <div class="image-search" @ref="_root">
-    <input type="search" class="finder-input" value="@packs.Query" maxlength="200" placeholder="Buscá una imagen: música, fuego…"
-           aria-label="Buscar imágenes en tu Mac" autocomplete="off" spellcheck="false" data-autofocus data-image-search
-           @oninput="e => packs.TypeAsync(e.Value?.ToString() ?? string.Empty)" @onkeydown="OnSearchKey" />
+    <form class="image-query" role="search" @onsubmit="SearchOnline" @onsubmit:preventDefault>
+        <input type="search" class="finder-input" value="@packs.Query" maxlength="200" placeholder="Buscá una imagen: música, fuego…"
+               aria-label="Buscar imágenes" aria-describedby="image-search-notice" autocomplete="off" spellcheck="false" data-autofocus data-image-search
+               @oninput="e => Type(e.Value?.ToString() ?? string.Empty)" @onkeydown="OnSearchKey" />
+        <button type="submit" class="btn primary" aria-disabled="@(typed ? null : "true")">Buscar en internet</button>
+    </form>
     <div class="image-filters" role="group" aria-label="Tipo de imagen">
         @foreach (var (filter, text) in Filters)
         {
@@ -26,6 +34,25 @@
                     @onclick="() => packs.SetFilterAsync(filter)">@text</button>
         }
     </div>
+    <p class="help search-notice" id="image-search-notice">@Online.Notice(packs.Query, packs.Filter)</p>
+    @if (!typed)
+    {
+        <div class="suggestions" role="group" aria-label="Buscar en internet una sugerencia">
+            <span class="help">Probá:</span>
+            @foreach (var term in Suggestions)
+            {
+                <button type="button" class="btn small" @onclick="() => Suggest(term, false)">@term</button>
+            }
+            @if (packs.Filter != ImageFilter.Gifs)
+            {
+                <span class="help">Animados:</span>
+                @foreach (var term in AnimatedSuggestions)
+                {
+                    <button type="button" class="btn small" @onclick="() => Suggest(term, true)">@term</button>
+                }
+            }
+        </div>
+    }
 
     @if ((packs.Error ?? library.Error) is { } failure)
     {
@@ -50,29 +77,33 @@
                     <button type="button" class="link" aria-expanded="@(_allMine ? "true" : "false")" @onclick="() => _allMine = !_allMine">@(_allMine ? "Ver menos" : "Ver más")</button>
                 }
             </div>
-            @if (mine.Count == 0)
-            {
-                <p class="help image-placeholder">@(string.IsNullOrWhiteSpace(packs.Query) ? "Las imágenes que uses aparecen acá." : "Ninguna coincide.")</p>
-            }
-            else
-            {
+            <div class="image-shelf">
                 <div class="icon-grid" role="group" aria-label="En este perfil">
                     @for (var i = 0; i < shown.Count; i++)
                     {
                         var image = shown[i];
                         var key = "profile:" + image.File;
                         var moves = image.Animated != false;
-                        @Cell(0, i, key, image.Name, image.Name, image.Animated == true, image.File == CurrentFile,
+                        @Cell(0, i, new(key, image.Name, image.Name, image.Animated == true, image.File == CurrentFile,
                             moves ? ApiClient.AssetStillUrl(Ctx.ProfileId, image.File) : Ctx.AssetUrl(image.File), Ctx.AssetUrl(image.File),
-                            _ => Task.FromResult(PickedImage.Reuse(image.File)))
+                            _ => Task.FromResult(PickedImage.Reuse(image.File))))
+                    }
+                    @* Empty places keep the height, so an image that is added does not push the ones below. *@
+                    @for (var i = shown.Count; i < _shelf.Rows * Columns; i++)
+                    {
+                        <span class="icon-cell ghost" aria-hidden="true"></span>
                     }
                 </div>
-            }
+                @if (mine.Count == 0)
+                {
+                    <p class="help image-placeholder">@(typed ? "Ninguna coincide." : "Las imágenes que uses aparecen acá.")</p>
+                }
+            </div>
         </section>
 
         <section aria-label="Imágenes de tus packs">
             <div class="image-head">
-                <h3>En mis packs@(packs.Loaded ? $" · {packs.Total}" : "")</h3>
+                <h3 id="packs-title" tabindex="-1">En mis packs@(packs.Loaded ? $" · {packs.Total}" : "")</h3>
                 @if (packList.Count > 0)
                 {
                     <label class="pack-select">Pack
@@ -104,8 +135,8 @@
                         var item = packs.Items[i];
                         var key = $"pack:{item.PackId}/{item.Path}";
                         var full = ApiClient.IconFileUrl(item.PackId, item.Path);
-                        @Cell(1, i, key, item.Name, $"{item.Name} · {item.PackName}", item.Animated, key == AppliedKey,
-                            item.Animated ? ApiClient.IconStillUrl(item.PackId, item.Path) : full, full, ct => Download(item, ct))
+                        @Cell(1, i, new(key, item.Name, $"{item.Name} · {item.PackName}", item.Animated, key == AppliedKey,
+                            item.Animated ? ApiClient.IconStillUrl(item.PackId, item.Path) : full, full, ct => Download(item, ct)))
                     }
                 </div>
             }
@@ -117,11 +148,44 @@
             {
                 <p class="help" role="status">Buscando…</p>
             }
-            @if (packs.Items.Count < packs.Total)
+            @if (packs.HasMore)
             {
-                <button type="button" class="btn small" aria-disabled="@(packs.Loading ? "true" : null)" @onclick="packs.MoreAsync">Ver más</button>
+                <button type="button" class="btn small" aria-disabled="@(packs.Loading ? "true" : null)" @onclick="MorePacks">Ver más</button>
             }
         </section>
+    }
+
+    @if (icons is not null)
+    {
+        <IconifySection Online="Online" Collection="FocusedCollection(icons)" OnRetry="RetryIcons" OnActivate="ActivateIcons" OnMore="MoreIcons">
+            <div class="icon-grid" role="group" aria-label="Iconos de Iconify">
+                @for (var i = 0; i < icons.Count; i++)
+                {
+                    var icon = icons[i];
+                    var color = Online.Options.Color;
+                    var key = ImageRequests.OnlineIconKey(icon, color);
+                    var title = $"{icon.Name} ({Online.Collections.FirstOrDefault(c => c.Prefix == icon.Prefix)?.Name ?? icon.Prefix})";
+                    @Cell(2, i, new(key, icon.Name, title, icon.Animated, key == AppliedKey,
+                        ApiClient.OnlinePreviewUrl(icon.Prefix, icon.Name, color, animated: icon.Animated, still: true),
+                        ApiClient.OnlinePreviewUrl(icon.Prefix, icon.Name, color, animated: icon.Animated),
+                        ImageRequests.OnlineIcon(App.Api, Images.Library, icon, color).Load))
+                }
+            </div>
+        </IconifySection>
+    }
+    @if (gifs is not null)
+    {
+        <GiphySection Source="Online.Giphy" OnRetry="RetryGifs" OnConnect="OnConnectGiphy" OnMore="MoreGifs">
+            <div class="icon-grid" role="group" aria-label="GIF de GIPHY">
+                @for (var i = 0; i < gifs.Count; i++)
+                {
+                    var gif = gifs[i];
+                    var key = ImageRequests.GiphyKey(gif.Id);
+                    @Cell(3, i, new(key, gif.Credit, $"{gif.Title}, de {gif.Credit}", true, key == AppliedKey,
+                        gif.Still, gif.Preview, ImageRequests.Giphy(App.Api, gif.Id).Load, "no-referrer"))
+                }
+            </div>
+        </GiphySection>
     }
 </div>
 
@@ -132,22 +196,35 @@
     private static readonly (ImageFilter Filter, string Text)[] Filters =
         [(ImageFilter.All, "Todo"), (ImageFilter.Icons, "Iconos"), (ImageFilter.Gifs, "GIF")];
 
+    private static readonly string[] Suggestions = ["Volumen", "Brillo", "Micrófono"];
+    private static readonly string[] AnimatedSuggestions = ["Anillo", "Cargando", "Casa"];
+
+    /// <param name="Still">What is shown until the cell is pointed at or focused.</param>
+    private sealed record CellView(
+        string Key, string Name, string Title, bool Animated, bool InUse, string Still, string Full,
+        Func<CancellationToken, Task<PickedImage>> Load, string? Referrer = null);
+
     private readonly MovingThumbnail _moving = new();
+    private readonly ProfileShelf _shelf = new();
     private ElementReference _root;
-    private int[] _counts = [0, 0];
+    private int[] _counts = [0, 0, 0, 0];
     private PickerCell _active = PickerCell.Field;
+    private PickerCell? _focusAfterRender;
+    private int _focusedIcon;
     private bool _allMine;
     private bool _still;
 
     [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
 
+    [Parameter, EditorRequired] public OnlineImageSearch Online { get; set; } = null!;
     [Parameter] public string? CurrentFile { get; set; }
 
-    /// <summary>The pack image applied last, while it is still the one in use.</summary>
+    /// <summary>The image applied last, while it is still the one in use.</summary>
     [Parameter] public string? AppliedKey { get; set; }
 
     [Parameter] public string? PendingKey { get; set; }
     [Parameter] public EventCallback<ImageRequest> OnPick { get; set; }
+    [Parameter] public EventCallback OnConnectGiphy { get; set; }
 
     private ImagePickerSession Images => Ctx.Images;
 
@@ -155,6 +232,7 @@
     {
         Images.Packs.Changed += Refresh;
         Images.Library.Changed += Refresh;
+        Online.Changed += Refresh;
         try
         {
             await using var module = await Js.InvokeAsync<IJSObjectReference>("import", "./js/images.js");
@@ -168,16 +246,26 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_focusAfterRender is { } cell)
+        {
+            _focusAfterRender = null;
+            await MoveToAsync(cell);
+        }
+
         // Only the filters need to know which WebP files move.
         if (Images.Packs.Filter == ImageFilter.All) return;
         var files = ProfileControls.IconFiles(Ctx.State.Profile).Where(ProfileValidator.IsSafeRelativePath);
-        if (await Images.Animations.LearnAsync(Ctx.ProfileId, files)) StateHasChanged();
+        if (await Images.Animations.LearnAsync(Ctx.ProfileId, files))
+        {
+            StateHasChanged();
+        }
     }
 
     public void Dispose()
     {
         Images.Packs.Changed -= Refresh;
         Images.Library.Changed -= Refresh;
+        Online.Changed -= Refresh;
     }
 
     private void Refresh() => InvokeAsync(StateHasChanged);
@@ -189,27 +277,99 @@
         Ctx.State.Profile, Images.Packs.Query, Images.Packs.Filter,
         file => Images.Animations.Of(Ctx.ProfileId, file), Images.ProfileOrder);
 
-    private RenderFragment Cell(
-        int section, int index, string key, string name, string title, bool animated, bool inUse, string still, string full,
-        Func<CancellationToken, Task<PickedImage>> load)
+    private Task Type(string query)
+    {
+        if (string.IsNullOrWhiteSpace(query)) Online.Clear();
+        return Images.Packs.TypeAsync(query);
+    }
+
+    private async Task SearchOnline()
+    {
+        var packs = Images.Packs;
+        if (string.IsNullOrWhiteSpace(packs.Query)) return;
+        // What is above the online results must be in place before they arrive.
+        var local = packs.FlushAsync();
+        await Task.WhenAll(local, Online.SearchAsync(packs.Query, packs.Filter));
+    }
+
+    private async Task Suggest(string term, bool animated)
+    {
+        Online.Options.Animated = animated;
+        // The suggestions go away with the text: the focus stays in the field.
+        await FocusAsync();
+        var local = Images.Packs.SubmitAsync(term);
+        await Task.WhenAll(local, Online.SearchAsync(term, Images.Packs.Filter));
+    }
+
+    // The button that asked goes away: the focus stays on the heading of its section.
+    private async Task RetryIcons()
+    {
+        await Shortcuts.FocusInAsync(_root, "#online-iconify-title");
+        await Online.RetryIconifyAsync();
+    }
+
+    private async Task RetryGifs()
+    {
+        await Shortcuts.FocusInAsync(_root, "#online-giphy-title");
+        await Online.RetryGiphyAsync();
+    }
+
+    private async Task ActivateIcons()
+    {
+        await FocusAsync();
+        await Online.SetIconifyAsync(true);
+    }
+
+    private void MoreIcons() => More(2, Online.Iconify.Shown.Count, Online.Iconify.More, () => Online.Iconify.HasMore);
+
+    private void MoreGifs() => More(3, Online.Giphy.Shown.Count, Online.Giphy.More, () => Online.Giphy.HasMore);
+
+    // With nothing left to show the button goes away: the focus moves to the first image it added.
+    private void More(int section, int shown, Action more, Func<bool> remaining)
+    {
+        more();
+        if (!remaining()) _focusAfterRender = new PickerCell(section, shown);
+    }
+
+    private async Task MorePacks()
+    {
+        var packs = Images.Packs;
+        var shown = packs.Items.Count;
+        await packs.MoreAsync();
+        if (!packs.HasMore && packs.Items.Count > shown) _focusAfterRender = new PickerCell(1, shown);
+    }
+
+    private OnlineCollection? FocusedCollection(IReadOnlyList<OnlineIconRef> icons) =>
+        icons.ElementAtOrDefault(_focusedIcon < icons.Count ? _focusedIcon : 0) is { } icon
+            ? Online.Collections.FirstOrDefault(c => c.Prefix == icon.Prefix)
+            : null;
+
+    private RenderFragment Cell(int section, int index, CellView view)
     {
         var active = _active.Section == section ? Math.Min(_active.Index, _counts[section] - 1) : 0;
-        var src = !_still && _moving.Current == key ? full : still;
+        var src = !_still && _moving.Current == view.Key ? view.Full : view.Still;
         return
-    @<button type="button" class="icon-cell" title="@title" aria-label="@(animated ? $"{title}, animada" : title)"
-             aria-pressed="@(inUse ? "true" : "false")" aria-disabled="@(PendingKey == key ? "true" : null)"
-             tabindex="@(index == active ? 0 : -1)" data-cell="@($"{section}-{index}")" @key="key"
-             @onclick="() => OnPick.InvokeAsync(new ImageRequest(key, load))"
+    @<button type="button" class="icon-cell" title="@view.Title" aria-label="@(view.Animated ? $"{view.Title}, animada" : view.Title)"
+             aria-pressed="@(view.InUse ? "true" : "false")" aria-disabled="@(PendingKey == view.Key ? "true" : null)"
+             tabindex="@(index == active ? 0 : -1)" data-cell="@($"{section}-{index}")" @key="view.Key"
+             @onclick="() => OnPick.InvokeAsync(new ImageRequest(view.Key, view.Load))"
              @onkeydown="e => OnCellKey(e, section, index)"
-             @onfocus="() => { _active = new PickerCell(section, index); _moving.Focus(key); }" @onblur="() => _moving.Blur(key)"
-             @onmouseenter="() => _moving.Point(key)" @onmouseleave="() => _moving.Leave(key)">
-        <img src="@src" alt="" loading="lazy" decoding="async" draggable="false" />
-        <span class="icon-cell-name">@(animated ? "▶ " : "")@name</span>
-        @if (inUse)
+             @onfocus="() => Focused(section, index, view.Key)" @onblur="() => _moving.Blur(view.Key)"
+             @onmouseenter="() => _moving.Point(view.Key)" @onmouseleave="() => _moving.Leave(view.Key)">
+        <img src="@src" alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="@view.Referrer" />
+        <span class="icon-cell-name">@(view.Animated ? "▶ " : "")@view.Name</span>
+        @if (view.InUse)
         {
             <span class="in-use">✓ En uso</span>
         }
     </button>;
+    }
+
+    private void Focused(int section, int index, string key)
+    {
+        _active = new PickerCell(section, index);
+        if (section == 2) _focusedIcon = index;
+        _moving.Focus(key);
     }
 
     private async Task<PickedImage> Download(FoundImage item, CancellationToken ct)

@@ -19,8 +19,11 @@ export function attach(root) {
     input.dispatchEvent(new Event('change', { bubbles: true }));
   };
 
+  // The input of the GIPHY key file takes its own drops.
+  const otherInput = (event) => event.target.matches?.('input[type=file]:not([data-drop-target])');
+
   const over = (event) => {
-    if (!incoming(event)) return;
+    if (!incoming(event) || otherInput(event)) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = 'copy';
     root.dataset.dropping = '';
@@ -30,7 +33,7 @@ export function attach(root) {
   };
   const drop = (event) => {
     delete root.dataset.dropping;
-    if (!incoming(event)) return;
+    if (!incoming(event) || otherInput(event)) return;
     event.preventDefault();
     give(event.dataTransfer.files);
   };

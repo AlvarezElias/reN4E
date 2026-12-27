@@ -1,0 +1,22 @@
+@* The GIFs of GIPHY, with its mark next to them as its rules ask. *@
+<section class="online-section" aria-labelledby="online-giphy-title">
+    <div class="image-head online-head">
+        <h3 id="online-giphy-title" tabindex="-1">GIPHY@(Source.Sent ? $" · «{Source.Term}»" : "")</h3>
+        <img src="powered-by-giphy.png" width="144" height="19" alt="Powered by GIPHY" />
+    </div>
+    <OnlineBox Name="GIPHY" State="Source.State" MaxLength="Source.MaxLength" Count="Source.Shown.Count" HasMore="Source.HasMore"
+               Detail="@Source.Detail" EmptyText="No se encontraron GIF."
+               OffText="Para buscar GIF en internet, conectá GIPHY con tu clave." OffAction="Conectar GIPHY"
+               OnRetry="OnRetry" OnOff="OnConnect" OnMore="OnMore">
+        @ChildContent
+    </OnlineBox>
+    <p class="help">Al elegir un GIF se guarda una copia en el perfil, que viaja al exportarlo. La guía de GIPHY prohíbe guardar copias.</p>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public OnlineSource<GiphyItem> Source { get; set; } = null!;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public EventCallback OnRetry { get; set; }
+    [Parameter] public EventCallback OnConnect { get; set; }
+    [Parameter] public EventCallback OnMore { get; set; }
+}

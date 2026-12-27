@@ -45,11 +45,55 @@ public static class ProfileImages
     }
 }
 
+/// <summary>
+/// What «En este perfil» keeps on screen. It takes a new shape only when what was searched changes, never because an image
+/// was chosen: nothing under the pointer may move.
+/// </summary>
+public sealed class ProfileShelf
+{
+    private readonly List<ProfileImage> _images = [];
+    private object? _criteria;
+
+    public IReadOnlyList<ProfileImage> Images => _images;
+
+    /// <summary>Rows of the grid, filled or not.</summary>
+    public int Rows { get; private set; } = 1;
+
+    /// <summary>Neither the profile nor the packs had anything when the search was made.</summary>
+    public bool Nothing { get; private set; }
+
+    /// <param name="criteria">What was searched; compared with the one of the call before.</param>
+    /// <param name="found">The images of the draft that match now.</param>
+    public void Update(object criteria, IReadOnlyList<ProfileImage> found, bool packsEmpty, bool expanded, int columns)
+    {
+        if (!criteria.Equals(_criteria))
+        {
+            _criteria = criteria;
+            _images.Clear();
+            _images.AddRange(found);
+            Rows = expanded ? Math.Max(1, (found.Count + columns - 1) / columns) : 1;
+            Nothing = packsEmpty && found.Count == 0;
+            return;
+        }
+
+        // An image replaced by this choice keeps its place; a new one joins at the end.
+        foreach (var image in found)
+        {
+            var at = _images.FindIndex(i => i.File == image.File);
+            if (at < 0) _images.Add(image);
+            else _images[at] = image;
+        }
+    }
+}
+
 /// <summary>Whether each image of a profile moves. Only a WebP needs asking the host; the rest follows from the extension.</summary>
 public sealed class AssetAnimations(ApiClient api)
 {
     private readonly Dictionary<(string Profile, string File), bool> _known = [];
     private readonly HashSet<(string Profile, string File)> _asked = [];
+
+    /// <summary>Counts what was learned.</summary>
+    public int Version { get; private set; }
 
     public bool? Of(string profileId, string file) =>
         IconNaming.IsGif(file) ? true
@@ -73,6 +117,7 @@ public sealed class AssetAnimations(ApiClient api)
             // An image that cannot be read does not move.
             _known[(profileId, file)] = result.IsOk && result.Value;
             learned = true;
+            Version++;
         }
 
         return learned;

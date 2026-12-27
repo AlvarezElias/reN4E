@@ -13,6 +13,7 @@
     var choice = Ctx.Images.Choice;
     var pending = choice.PendingTarget == target ? choice.Pending : null;
     var saving = remote is not null && pending == ImageRequests.RemoteGifKey(remote);
+    var downloading = saving || pending?.StartsWith(ImageRequests.GiphyKey(""), StringComparison.Ordinal) == true;
 }
 
 <div class="icon-editor" role="group" aria-label="Imagen" @ref="_root">
@@ -42,23 +43,19 @@
             {
                 <small class="help">Sin una propia, usa la imagen de siempre.</small>
             }
+            @if (remote is not null && IconSpec.ValidGiphyId(remote))
+            {
+                <a href="@($"https://giphy.com/gifs/{remote}")" target="_blank" rel="noreferrer">Ver el GIF y su autor en GIPHY</a>
+            }
             @if (Icon is { File: not null } or { GiphyId: not null })
             {
                 <button type="button" class="btn small" @onclick="Clear">Quitar imagen</button>
             }
         </div>
     </div>
-    @if (remote is not null && IconSpec.ValidGiphyId(remote))
-    {
-        <a href="@($"https://giphy.com/gifs/{remote}")" target="_blank" rel="noreferrer">Ver el GIF y su autor en GIPHY</a>
-    }
-    @foreach (var issue in issues)
-    {
-        <small class="issue @(issue.Severity == IssueSeverity.Error ? "error" : "warning")" role="alert">@issue.Message</small>
-    }
 
-    <ImageResults @ref="_results" CurrentFile="@Icon?.File" AppliedKey="@choice.AppliedKey(target)"
-                  PendingKey="@pending" OnPick="Pick" />
+    <ImageResults @ref="_results" Online="_online" CurrentFile="@Icon?.File" AppliedKey="@choice.AppliedKey(target)"
+                  PendingKey="@pending" OnPick="Pick" OnConnectGiphy="() => _sources?.OpenForKey()" />
 
     <div class="drop-zone">
         <p>Arrastrá o pegá una imagen acá</p>
@@ -72,38 +69,39 @@
         <small class="help">PNG, JPG, GIF, WebP o BMP de hasta 32 MB.</small>
     </div>
 
-    @if (Icon is { File: not null } or { GiphyId: not null })
-    {
-        <SelectField Label="Cómo se ve la imagen" Value="@(Icon.Fit ?? "contain")" Path="@(Path + "/fit")"
-                     Options="@(new List<(string, string)> { ("contain", "Mostrar completa"), ("cover", "Llenar y recortar") })"
-                     ValueChanged="@(v => Change(Icon with { Fit = v == "contain" ? null : v }))" />
-        @if (Icon.GiphyId is not null || IconNaming.IsAnimatable(Icon.File!))
-        {
-            @if (Icon.GiphyId is not null)
-            {
-                <p class="help">Este GIF todavía necesita conexión. La guía de GIPHY prohíbe guardar copias.</p>
-                <button type="button" class="btn small" aria-disabled="@(saving ? "true" : null)" @onclick="() => SaveRemote(Icon.GiphyId)">Guardar GIF en el perfil</button>
-            }
-            <NumberField Label="Velocidad máxima (cuadros por segundo)" Value="@Icon.MaxFps" Path="@(Path + "/maxFps")" Min="1" Max="30"
-                         Placeholder="15" Help="Elegí entre 1 y 30. Si lo dejás vacío, se usan 15."
-                         ValueChanged="@(v => Change(Icon with { MaxFps = v }))" />
-        }
-    }
+    <ImageSources @ref="_sources" Online="_online" OnEnabled="FocusSearch" />
 
-    <button type="button" class="link fold" aria-expanded="@(Ctx.Images.Internet ? "true" : "false")" @onclick="() => Ctx.Images.Internet = !Ctx.Images.Internet">
-        <span aria-hidden="true">@(Ctx.Images.Internet ? "▾" : "▸")</span> Buscar en internet
-    </button>
-    @if (Ctx.Images.Internet)
-    {
-        <OnlineIconSearch @key="Path" PendingKey="@pending" OnPick="Pick" />
-        <button type="button" class="btn small" @onclick="() => _giphy = true">GIF de GIPHY</button>
-    }
+    @* Below the images and with its room taken, so choosing one never moves them. *@
+    <div class="image-settings">
+        @if (Icon is { File: not null } or { GiphyId: not null })
+        {
+            <SelectField Label="Cómo se ve la imagen" Value="@(Icon.Fit ?? "contain")" Path="@(Path + "/fit")"
+                         Options="@(new List<(string, string)> { ("contain", "Mostrar completa"), ("cover", "Llenar y recortar") })"
+                         ValueChanged="@(v => Change(Icon with { Fit = v == "contain" ? null : v }))" />
+            @if (Icon.GiphyId is not null || IconNaming.IsAnimatable(Icon.File!))
+            {
+                @if (Icon.GiphyId is not null)
+                {
+                    <p class="help">Este GIF todavía necesita conexión. La guía de GIPHY prohíbe guardar copias.</p>
+                    <button type="button" class="btn small" aria-disabled="@(saving ? "true" : null)" @onclick="() => SaveRemote(Icon.GiphyId)">Guardar GIF en el perfil</button>
+                }
+                <NumberField Label="Velocidad máxima (cuadros por segundo)" Value="@Icon.MaxFps" Path="@(Path + "/maxFps")" Min="1" Max="30"
+                             Placeholder="15" Help="Elegí entre 1 y 30. Si lo dejás vacío, se usan 15."
+                             ValueChanged="@(v => Change(Icon with { MaxFps = v }))" />
+            }
+        }
+        @foreach (var issue in issues)
+        {
+            <small class="issue @(issue.Severity == IssueSeverity.Error ? "error" : "warning")" role="alert">@issue.Message</small>
+        }
+    </div>
 
     <div class="image-status-bar">
         <div class="image-status" role="status">
             @if (pending is not null)
             {
-                <span>@(saving ? "Descargando el GIF…" : "Copiando la imagen…")</span>
+                <span>@(downloading ? "Descargando el GIF…" : "Copiando la imagen…")</span>
+                <button type="button" class="btn small" @onclick="CancelChoice">Cancelar</button>
             }
             else if (choice.CanUndo(target))
             {
@@ -113,15 +111,14 @@
         </div>
         @if (choice.ErrorFor(target) is { } error)
         {
-            <p class="banner error" role="alert">@error <button type="button" class="link" @onclick="choice.DismissError">Cerrar</button></p>
+            <p class="banner error" role="alert">
+                @error
+                <button type="button" class="link" @onclick="() => Retry(target)">Reintentar</button>
+                <button type="button" class="link" @onclick="DismissError">Cerrar</button>
+            </p>
         }
     </div>
 </div>
-
-@if (_giphy)
-{
-    <GiphyDialog @key="Path" OnClose="() => _giphy = false" OnChoosing="choice.Cancel" OnReady="ApplyGif" />
-}
 
 @if (_import)
 {
@@ -131,11 +128,11 @@
 @code {
     private ElementReference _root;
     private ImageResults? _results;
+    private ImageSources? _sources;
+    private OnlineImageSearch _online = null!;
     private IJSObjectReference? _module;
     private IJSObjectReference? _drop;
-    private string? _path;
     private bool _import;
-    private bool _giphy;
     private bool _disposed;
     private int _uploads;
 
@@ -151,17 +148,10 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _online = new OnlineImageSearch(App.Api, Ctx.Images.Online);
+        _online.Changed += Refresh;
         Ctx.Images.Choice.Changed += Refresh;
-        await Ctx.Images.Library.ReloadAsync();
-    }
-
-    protected override void OnParametersSet()
-    {
-        if (_path != Path)
-        {
-            _giphy = false;
-            _path = Path;
-        }
+        await Task.WhenAll(Ctx.Images.Library.ReloadAsync(), _online.LoadSettingsAsync());
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -186,6 +176,8 @@
     {
         _disposed = true;
         Ctx.Images.Choice.Changed -= Refresh;
+        _online.Changed -= Refresh;
+        _online.Dispose();
         if (_drop is not null) await ReleaseAsync(_drop);
         try
         {
@@ -253,13 +245,27 @@
         }));
     }
 
-    private async Task ApplyGif(string file)
+    private Task SaveRemote(string id) => Pick(ImageRequests.RemoteGif(App.Api, id));
+
+    private Task FocusSearch() => _results?.FocusAsync() ?? Task.CompletedTask;
+
+    private Task CancelChoice()
     {
-        _giphy = false;
-        await Pick(new ImageRequest("giphy:" + file, _ => Task.FromResult(PickedImage.Reuse(file))));
+        Ctx.Images.Choice.Cancel();
+        return FocusSearch();
     }
 
-    private Task SaveRemote(string id) => Pick(ImageRequests.RemoteGif(App.Api, id));
+    private async Task Retry(ImageTarget? target)
+    {
+        await FocusSearch();
+        await Ctx.Images.Choice.RetryAsync(target);
+    }
+
+    private Task DismissError()
+    {
+        Ctx.Images.Choice.DismissError();
+        return FocusSearch();
+    }
 
     private async Task Undo(ImageTarget? target)
     {

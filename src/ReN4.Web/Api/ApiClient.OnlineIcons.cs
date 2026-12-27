@@ -7,8 +7,9 @@ public sealed partial class ApiClient
     public const string OnlineDefaultColor = "#ffffff";
 
     /// <summary>Address of the thumbnail the host draws. <paramref name="color"/> is <c>#RRGGBB</c>.</summary>
-    public static string OnlinePreviewUrl(string prefix, string name, string color, int size = 64, bool animated = false) =>
-        $"/api/icons/online/preview/{Uri.EscapeDataString(prefix)}/{Uri.EscapeDataString(name)}.{(animated ? "webp" : "png")}?size={size}&color={Uri.EscapeDataString(color)}";
+    /// <param name="still">Of an animated icon, one frame with its drawing instead of the animation.</param>
+    public static string OnlinePreviewUrl(string prefix, string name, string color, int size = 64, bool animated = false, bool still = false) =>
+        $"/api/icons/online/preview/{Uri.EscapeDataString(prefix)}/{Uri.EscapeDataString(name)}.{(animated ? "webp" : "png")}?size={size}&color={Uri.EscapeDataString(color)}{(animated && still ? "&still=true" : "")}";
 
     /// <summary>The name the picked icon gets in the profile's assets, for example <c>arrow-left-ffffff.png</c>.</summary>
     public static string OnlineIconFileName(string name, string color, bool animated = false) =>
