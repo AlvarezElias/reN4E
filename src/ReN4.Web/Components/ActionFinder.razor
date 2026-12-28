@@ -3,7 +3,7 @@
 @inject AppState App
 
 @{
-    var scope = new ActionSearchScope(Slot, App.Installed is { Enabled: true } list ? list.Apps : null, Ctx.State.Profile, App.Profiles);
+    var scope = new ActionSearchScope(Slot, App.Installed is { Enabled: true } list ? list.Apps : null, Ctx.State.Profile, App.Profiles) { Knob = Knob };
     _results = ActionSearch.Find(_query, scope);
     if (_active >= _results.Count) _active = 0;
     var asked = !string.IsNullOrWhiteSpace(_query);
@@ -45,10 +45,35 @@
     {
         <p class="issue error" role="alert">@_error</p>
     }
-    @if (Slot != ControlParts.Turn)
-    {
-        <details class="more-options">
-            <summary>Ver todas las acciones</summary>
+    <details class="more-options">
+        <summary>@(Slot == ControlParts.Turn ? "Ver todos los pares y combinaciones" : "Ver todas las acciones")</summary>
+        @foreach (var group in ActionSearch.Browse(scope))
+        {
+            <h4>@group.Title</h4>
+            @if (group.Items.All(i => i.Turn is null))
+            {
+                <div class="chips">
+                    @foreach (var item in group.Items)
+                    {
+                        <button type="button" class="btn small" disabled="@_busy" @onclick="() => Choose(item)">@item.Title <kbd>@Keys(item)</kbd></button>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="combos">
+                    @foreach (var item in group.Items)
+                    {
+                        <button type="button" class="btn combo" disabled="@_busy" @onclick="() => Choose(item)">
+                            <span>@item.Title</span>
+                            <span class="help">@item.Detail</span>
+                        </button>
+                    }
+                </div>
+            }
+        }
+        @if (Slot != ControlParts.Turn)
+        {
             @foreach (var group in ActionKinds.Grouped)
             {
                 <h4>@group.Key</h4>
@@ -59,8 +84,8 @@
                     }
                 </div>
             }
-        </details>
-    }
+        }
+    </details>
 </div>
 
 @code {
@@ -79,7 +104,14 @@
     [Parameter, EditorRequired] public string Question { get; set; } = "";
     [Parameter] public EventCallback<ActionSuggestion> OnChoose { get; set; }
 
-    private string Placeholder => Slot == ControlParts.Turn ? "volumen, brillo, página…" : "spotify, descargas, subir volumen, cmd shift m…";
+    private KnobUse? Knob => Ctx.State.Selected is { Kind: ControlKind.Knob or ControlKind.Zone } control && !ControlParts.InState(Ctx.State.Part)
+        ? SuggestionEdit.Use(Ctx.State.Profile, Ctx.State.PageIndex, new ControlRef(ControlKind.Knob, control.Id))
+        : null;
+
+    private static string Keys(ActionSuggestion item) =>
+        item.Action is HotkeyAction h ? string.Concat(HotkeyParts.Parse(h.Keys).Symbols()) : "";
+
+    private string Placeholder => Slot == ControlParts.Turn ? "volumen, zoom, brillo, página…" : "spotify, descargas, subir volumen, cmd shift m…";
 
     protected override async Task OnInitializedAsync() => await App.LoadAppsAsync();
 

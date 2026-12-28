@@ -23,9 +23,23 @@ public sealed record ActionSuggestion(string Title, string Detail)
     public bool Unfinished { get; init; }
 }
 
+/// <summary>What the knob being edited already does with each gesture that a combination fills.</summary>
+public sealed record KnobUse(ProfileAction? Left, ProfileAction? Right, ProfileAction? Press)
+{
+    /// <summary>Some look of the knob does its own thing when pressed, whatever the knob does.</summary>
+    public bool StatesOwnPress { get; init; }
+}
+
 /// <param name="Slot">Where the action goes, or <see cref="ControlParts.Turn"/> for both sides of a knob.</param>
 /// <param name="Apps">The installed apps, or null when the user has not let reN4 read them.</param>
-public sealed record ActionSearchScope(string Slot, IReadOnlyList<InstalledApp>? Apps, Profile Profile, IReadOnlyList<ProfileSummary> Profiles);
+public sealed record ActionSearchScope(string Slot, IReadOnlyList<InstalledApp>? Apps, Profile Profile, IReadOnlyList<ProfileSummary> Profiles)
+{
+    /// <summary>Set on any part of a knob outside its states, where one choice can fill turning and pressing.</summary>
+    public KnobUse? Knob { get; init; }
+}
+
+/// <summary>A titled list of suggestions to pick from without typing.</summary>
+public sealed record SuggestionGroup(string Title, IReadOnlyList<ActionSuggestion> Items);
 
 /// <summary>
 /// Finds actions by what people want to do ("subir volumen", "abrir finder", "⌘⇧M"), without a network or an AI.
@@ -79,24 +93,6 @@ public static partial class ActionSearch
         ("WhatsApp", "https://web.whatsapp.com"), ("Netflix", "https://www.netflix.com"), ("LinkedIn", "https://www.linkedin.com"),
     ];
 
-    private static readonly (string Title, string Label, string Keys, string[] Names, string[] Hints)[] Hotkeys =
-    [
-        ("Copiar", "Copiar", "cmd+c", ["copiar", "copy"], ["texto"]),
-        ("Pegar", "Pegar", "cmd+v", ["pegar", "paste"], ["texto"]),
-        ("Cortar", "Cortar", "cmd+x", ["cortar", "cut"], ["texto"]),
-        ("Deshacer", "Deshacer", "cmd+z", ["deshacer", "undo"], ["atras"]),
-        ("Rehacer", "Rehacer", "shift+cmd+z", ["rehacer", "redo"], []),
-        ("Guardar", "Guardar", "cmd+s", ["guardar", "save"], ["archivo"]),
-        ("Capturar una parte de la pantalla", "Captura", "shift+cmd+4", ["captura", "capturar", "screenshot", "recorte"], ["pantalla", "imagen", "foto", "parte"]),
-        ("Opciones de captura y grabación", "Capturar", "shift+cmd+5", ["captura", "grabar", "grabacion"], ["pantalla", "video", "opciones"]),
-        ("Bloquear la pantalla", "Bloquear", "ctrl+cmd+q", ["bloquear", "lock"], ["pantalla", "mac", "sesion"]),
-        ("Buscar en el Mac con Spotlight", "Buscar", "cmd+space", ["spotlight", "buscar"], ["mac"]),
-        ("Emojis", "Emojis", "ctrl+cmd+space", ["emoji", "emojis", "emoticon"], ["simbolos"]),
-        ("Cerrar la ventana", "Cerrar", "cmd+w", ["cerrar", "close"], ["ventana", "pestana"]),
-        ("Nueva pestaña", "Pestaña", "cmd+t", ["pestana", "tab"], ["nueva", "navegador"]),
-        ("Ver todas las ventanas", "Ventanas", "ctrl+up", ["ventanas", "mission"], ["todas", "ver", "control"]),
-    ];
-
     private static readonly HashSet<string> NeedMore =
     [
         ActionTypes.AppOpen, ActionTypes.UrlOpen, ActionTypes.FileOpen, ActionTypes.ProcessRun, ActionTypes.TerminalRun, ActionTypes.Hotkey,
@@ -131,20 +127,82 @@ public static partial class ActionSearch
         var text = (query ?? "").Trim();
         if (text.Length == 0) return Ideas(scope);
         var turn = scope.Slot == ControlParts.Turn;
+        var typed = HotkeyParts.FromTyping(text)?.Format();
         var literal = turn ? [] : Literal(text).ToList();
 
         var all = SearchText.Words(text);
         var words = all.Where(word => !Filler.Contains(word)).Distinct(StringComparer.Ordinal).ToArray();
         // "abrir" on its own is a fair question: nothing is filler when there is nothing else.
         if (words.Length == 0) words = all;
-        if (words.Length == 0) return literal;
 
-        var found = (turn ? Turns() : Entries(scope))
+        var found = Rank(words, turn ? Turns() : Entries(scope));
+        var combos = scope.Knob is null ? [] : Rank(words, ComboEntries(scope.Knob));
+        if (scope.Knob is { } knob && typed is not null)
+        {
+            combos = [.. ShortcutIndex.Combos.Where(c => Presses(c, typed)).Select(c => (Suggest(c, knob), 4.0)), .. combos];
+        }
+
+        var results = literal.Concat(found.Select(x => x.Suggestion)).ToList();
+        if (combos.Count > 0)
+        {
+            // Enter takes the first one, and a combination rewrites three gestures: it only leads when there is
+            // nothing else or it was asked for by its name.
+            var named = words.Length < 2 ? null
+                : combos.Select(x => x.Suggestion).FirstOrDefault(c => words.All(SearchText.Words(c.Title).Contains));
+            if (named is not null) results.Insert(0, named);
+            results.InsertRange(Math.Min(1, results.Count), combos.Select(x => x.Suggestion).Where(c => c != named));
+        }
+
+        return results.DistinctBy(s => (s.Title, s.Action, s.Turn)).Take(MaxResults).ToList();
+    }
+
+    private static List<(ActionSuggestion Suggestion, double Score)> Rank(string[] words, IEnumerable<Entry> entries) =>
+        words.Length == 0 ? [] : entries
             .Select(entry => (Entry: entry, Score: Score(words, entry)))
             .Where(x => x.Score > 0)
             .OrderByDescending(x => x.Score).ThenByDescending(x => x.Entry.Priority)
-            .Select(x => x.Entry.Suggestion);
-        return literal.Concat(found).DistinctBy(s => (s.Title, s.Action, s.Turn)).Take(MaxResults).ToList();
+            .Select(x => (x.Entry.Suggestion, x.Score))
+            .ToList();
+
+    /// <summary>Everything that can be picked without typing, besides the kinds of action.</summary>
+    public static IReadOnlyList<SuggestionGroup> Browse(ActionSearchScope scope)
+    {
+        var turn = scope.Slot == ControlParts.Turn;
+        var groups = new List<SuggestionGroup>();
+        if (turn) groups.Add(new("Girar a cada lado", Turns().Select(e => e.Suggestion).ToList()));
+        if (scope.Knob is { } knob) groups.Add(new("Combinaciones: girar y presionar", ShortcutIndex.Combos.Select(c => Suggest(c, knob)).ToList()));
+        if (!turn)
+        {
+            groups.AddRange(ShortcutIndex.All.GroupBy(s => s.Category)
+                .Select(g => new SuggestionGroup("Atajos: " + g.Key, g.Select(s => s.Suggestion).ToList())));
+        }
+
+        return groups;
+    }
+
+    // ---- turning and pressing at once ----
+
+    private static IEnumerable<Entry> ComboEntries(KnobUse knob) =>
+        ShortcutIndex.Combos.Select(c => new Entry(Suggest(c, knob), c.Names, c.Hints, c.Priority));
+
+    private static bool Presses(KnobCombo combo, string keys) =>
+        new[] { combo.Left, combo.Right, combo.Press }.Any(a => a is HotkeyAction h && HotkeyParts.Parse(h.Keys).Format() == keys);
+
+    private static ActionSuggestion Suggest(KnobCombo combo, KnobUse knob)
+    {
+        var detail = $"Al girar: {combo.LeftPhrase} y {combo.RightPhrase}. Al presionar: {combo.PressPhrase}.";
+        var replaced = new List<string>();
+        var left = knob.Left is not null && knob.Left != combo.Left;
+        var right = knob.Right is not null && knob.Right != combo.Right;
+        if (left && right) replaced.Add("al girar");
+        else if (left) replaced.Add("al girar a la izquierda");
+        else if (right) replaced.Add("al girar a la derecha");
+        if (knob.Press is not null && knob.Press != combo.Press) replaced.Add("al presionar");
+        if (replaced.Count > 0) detail += $" Reemplaza lo que ya hace {string.Join(" y ", replaced)}.";
+
+        if (knob.StatesOwnPress) detail += " En los aspectos con acción propia, presionar seguirá haciendo lo suyo.";
+
+        return new(combo.Title, detail) { Turn = (combo.Left, combo.Right), Action = combo.Press, Label = combo.Label };
     }
 
     private static double Score(string[] words, Entry entry)
@@ -173,6 +231,12 @@ public static partial class ActionSearch
     {
         if (HotkeyParts.FromTyping(text) is { } hotkey)
         {
+            if (ShortcutIndex.All.FirstOrDefault(s => HotkeyParts.Parse(s.Keys).Format() == hotkey.Format()) is { } known)
+            {
+                yield return known.Suggestion;
+                yield break;
+            }
+
             var symbols = string.Concat(hotkey.Symbols());
             yield return new($"Apretar {symbols}", "Atajo de teclado") { Action = new HotkeyAction { Keys = hotkey.Format() }, Label = symbols };
         }
@@ -215,7 +279,7 @@ public static partial class ActionSearch
 
     private static IEnumerable<Entry> Entries(ActionSearchScope scope) =>
     [
-        .. Apps(scope), .. Levels(scope.Slot), .. Sound(), .. Navigation(scope), .. FolderEntries(), .. HotkeyEntries(), .. SiteEntries(), .. Kinds(),
+        .. Apps(scope), .. Levels(scope.Slot), .. Sound(), .. Navigation(scope), .. FolderEntries(), .. HotkeyEntries(scope), .. SiteEntries(), .. Kinds(),
     ];
 
     private static IEnumerable<Entry> Apps(ActionSearchScope scope) =>
@@ -254,10 +318,11 @@ public static partial class ActionSearch
         string[] less = ["bajar", "baja", "baje", "disminuir", "menos"];
         string[] volume = ["volumen", "volume"];
         string[] bright = ["brillo", "brightness"];
+        string[] screen = [.. bright, "display"];
         yield return new(new("Subir el volumen", "Del Mac") { Action = new AudioVolumeAction { Step = 5 }, Label = "Subir" }, [.. volume, "fuerte"], [.. more, "sonido", "audio", "mac"], down ? 8 : 9);
         yield return new(new("Bajar el volumen", "Del Mac") { Action = new AudioVolumeAction { Step = -5 }, Label = "Bajar" }, [.. volume, "despacio", "bajito"], [.. less, "sonido", "audio", "mac"], down ? 9 : 8);
-        yield return new(new("Subir el brillo del Mac", "De la pantalla") { Action = new ScreenBrightnessAction { Step = 10 }, Label = "Brillo +" }, bright, [.. more, "pantalla", "mac"], down ? 6 : 7);
-        yield return new(new("Bajar el brillo del Mac", "De la pantalla") { Action = new ScreenBrightnessAction { Step = -10 }, Label = "Brillo -" }, bright, [.. less, "pantalla", "mac"], down ? 7 : 6);
+        yield return new(new("Subir el brillo del Mac", "De la pantalla") { Action = new ScreenBrightnessAction { Step = 10 }, Label = "Brillo +" }, screen, [.. more, "pantalla", "monitor", "mac"], down ? 6 : 7);
+        yield return new(new("Bajar el brillo del Mac", "De la pantalla") { Action = new ScreenBrightnessAction { Step = -10 }, Label = "Brillo -" }, screen, [.. less, "pantalla", "monitor", "mac"], down ? 7 : 6);
         yield return new(new("Subir el brillo del N4E", "De sus teclas") { Action = new DeviceBrightnessAction { Step = 10 }, Label = "Brillo +" }, bright, [.. more, "n4e", "equipo", "teclas"], down ? 2 : 3);
         yield return new(new("Bajar el brillo del N4E", "De sus teclas") { Action = new DeviceBrightnessAction { Step = -10 }, Label = "Brillo -" }, bright, [.. less, "n4e", "equipo", "teclas"], down ? 3 : 2);
     }
@@ -300,8 +365,13 @@ public static partial class ActionSearch
         new(folder.Path == "~" ? "Abrir tu carpeta de inicio" : $"Abrir {folder.Name}", "Carpeta, en Finder") { Action = new FileOpenAction { Path = folder.Path }, Label = folder.Name },
         folder.Names, ["carpeta", "folder", "finder", "archivos"], -index));
 
-    private static IEnumerable<Entry> HotkeyEntries() => Hotkeys.Select(h => new Entry(
-        new(h.Title, "Aprieta " + string.Concat(HotkeyParts.Parse(h.Keys).Symbols())) { Action = new HotkeyAction { Keys = h.Keys }, Label = h.Label }, h.Names, h.Hints));
+    private static IEnumerable<Entry> HotkeyEntries(ActionSearchScope scope)
+    {
+        // Touching the screen of a knob does the same as pressing it unless told otherwise.
+        var gesture = scope.Knob is not null && scope.Slot == "onTap" ? "onPress"
+            : scope.Knob is not null || IsSideOfTurn(scope.Slot) ? scope.Slot : null;
+        return ShortcutIndex.All.Select(s => new Entry(s.Suggestion, s.Names, s.Hints, s.Gesture == gesture && gesture is not null ? s.Priority + 10 : s.Priority));
+    }
 
     private static IEnumerable<Entry> SiteEntries() => Sites.Select(s => new Entry(
         new($"Abrir {s.Name} en la web", new Uri(s.Url).Host) { Action = new UrlOpenAction { Url = s.Url }, Label = s.Name },
@@ -329,12 +399,12 @@ public static partial class ActionSearch
         Pair("Volumen del Mac", "Volumen", new AudioVolumeAction { Step = -5 }, new AudioVolumeAction { Step = 5 }, "Baja y sube",
             ["volumen", "volume", "fuerte"], ["sonido", "audio", "subir", "bajar", "mas", "menos", "mac"], 9),
         Pair("Brillo del Mac", "Brillo", new ScreenBrightnessAction { Step = -10 }, new ScreenBrightnessAction { Step = 10 }, "Baja y sube",
-            ["brillo", "brightness"], ["pantalla", "subir", "bajar", "mas", "menos", "mac"], 8),
+            ["brillo", "brightness", "display"], ["pantalla", "monitor", "subir", "bajar", "mas", "menos", "mac"], 8),
         Pair("Cambiar de página", "Página", new PagePreviousAction(), new PageNextAction(), "Anterior y siguiente, en el N4E",
             ["pagina", "paginas", "page"], ["cambiar", "siguiente", "anterior", "n4e"], 7),
         Pair("Cambiar de canción", "Música", new MediaAction { Command = "previous" }, new MediaAction { Command = "next" }, "Anterior y siguiente",
             ["cancion", "musica", "tema"], ["cambiar", "siguiente", "anterior", "spotify"], 6),
-        Pair("Zoom", "Zoom", new HotkeyAction { Keys = "cmd+-" }, new HotkeyAction { Keys = "cmd+=" }, "Alejar y acercar, con ⌘- y ⌘=",
+        Pair("Zoom", "Zoom", new HotkeyAction { Keys = "cmd+-" }, new HotkeyAction { Keys = "cmd+=" }, "Alejar y acercar, con ⌘- y ⌘+",
             ["zoom", "acercar", "alejar"], ["agrandar", "achicar", "subir", "bajar"], 5),
         Pair("Deshacer y rehacer", "Deshacer", new HotkeyAction { Keys = "cmd+z" }, new HotkeyAction { Keys = "shift+cmd+z" }, "Con ⌘Z y ⇧⌘Z",
             ["deshacer", "rehacer", "undo", "redo"], [], 4),

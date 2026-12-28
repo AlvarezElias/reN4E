@@ -69,9 +69,18 @@ Al terminar se muestra el **informe**: cuántos perfiles se crearon (y si se ren
 - apps, carpetas y rutas: «abrir finder», «quiero que este botón abra la carpeta download», `~/Proyectos`;
 - sonido, brillo, música, páginas y perfiles: «subir volumen», «silenciar micrófono», «página siguiente»;
 - atajos: «cmd shift m», «⌘⇧M», «copiar», «captura de pantalla»;
+- atajos comunes de macOS por lo que hacen: «zoom», «restablecer», «display», «pestaña», «papelera» (ver [Índice de atajos](#índice-de-atajos));
 - direcciones y textos: `github.com`, «escribir Hola», «ejecutar ls».
 
-Se elige con las flechas y Enter, o con un clic. En un control sin texto ni imagen, también pone el nombre y, si es una app, su icono. Todo se deshace de una vez. Si a la acción le falta un dato, se abre su parte para completarla. **Ver todas las acciones** muestra la lista entera. El buscador trabaja en el navegador: no usa IA ni consulta internet.
+Se elige con las flechas y Enter, o con un clic. En un control sin texto ni imagen, también pone el nombre y, si es una app, su icono. Todo se deshace de una vez. Si a la acción le falta un dato, se abre su parte para completarla. **Ver todas las acciones** muestra la lista entera, con las combinaciones para perilla y los atajos comunes. El buscador trabaja en el navegador: no usa IA ni consulta internet.
+
+#### Índice de atajos
+
+Están en `Editing/ShortcutIndex.cs`, por categorías: Zoom, Edición, Navegador, Ventanas y escritorios, Finder, Captura y Sistema. Solo hay atajos que valen en todo el Mac o en casi cualquier app, ninguno propio de una app. Se encuentran en español y en inglés, y una búsqueda ofrece también los relacionados («zoom» da acercar ⌘+, alejar ⌘- y tamaño real ⌘0). En un lado de la perilla va primero el que corresponde a ese lado.
+
+En cualquier parte de una perilla (no dentro de sus aspectos) se ofrecen **combinaciones** que configuran girar y presionar de una vez: Zoom completo, Volumen completo, Música completa y Pestañas del navegador. El detalle dice qué hará cada gesto y avisa si reemplaza algo o si algún aspecto hace otra cosa al presionar. En los resultados, la combinación va segunda; va primera si no hay otra cosa o si escribís su nombre («zoom completo»). Un solo **Deshacer** las revierte. En **Al girar**, **Ver todos los pares y combinaciones** las lista sin escribir.
+
+Las teclas de signos se aprietan por su posición en un teclado US; con la distribución «ABC» coinciden.
 
 **Atajos de teclado.** Hacé clic en el recuadro y apretá el atajo. El navegador se queda con algunos, como ⌘W y ⌘T: esos se cargan en **Escribirlo a mano**.
 
