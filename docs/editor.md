@@ -117,7 +117,7 @@ Antes de salir a internet, el editor interpreta lo escrito con un diccionario pr
 - **Por ideas:** primero la pedida y después hasta dos cercanas, cada una con su título, dos filas y **Ver más**. «siguiente» muestra ▸| y después ▸▸; «adelantar», al revés.
 - **Primero las mejores colecciones:** Material Symbols, Tabler, Material Design Icons, Phosphor, Lucide, MingCute y Bootstrap Icons. Si una idea no encuentra nada ahí, se busca en todas; **Buscar en todas las colecciones** amplía a mano.
 - **Menos repetidos:** de cada colección queda como mucho una variante de relleno y una de línea por nombre, el nombre exacto va primero, después los que empiezan por él, y los primeros son de colecciones distintas.
-- **Sin sentidos contrarios:** si el nombre pedido dice izquierda, derecha, arriba, abajo, entrar o salir (en inglés), no aparecen los dibujos que llevan la dirección opuesta.
+- **Sin sentidos contrarios:** si el primer nombre del grupo dice izquierda, derecha, arriba, abajo, entrar o salir (en inglés), no aparecen los dibujos que llevan la dirección opuesta.
 
 Los iconos se ven en fichas compactas sin nombre; el nombre y la colección aparecen al pasar el puntero y los lee el lector de pantalla. **En este perfil** y **En mis packs** usan las mismas fichas y buscan también la palabra corregida o traducida. GIPHY recibe siempre lo que escribiste.
 

@@ -105,14 +105,15 @@ public static class IconCollections
     /// <summary>
     /// The icons found for one idea as they are shown: one filled and one outlined drawing per family and name, the exact
     /// name first, then those that start with it, and among those alike a different collection each time. Drawings that
-    /// point the other way are left out.
+    /// point against the first name asked are left out.
     /// </summary>
     /// <param name="terms">The names that were asked.</param>
     public static IReadOnlyList<OnlineIconRef> Arrange(IEnumerable<OnlineIconRef> found, IReadOnlyList<string> terms)
     {
         var drawings = new Dictionary<(string Family, string Name, IconStyle Style), (OnlineIconRef Icon, IconVariant Variant, int Order)>();
         var order = 0;
-        var asked = terms.SelectMany(SearchText.Words).ToHashSet(StringComparer.Ordinal);
+        // Only the first name orients the idea: «rotate» also asks «rotate-right», and both sides are wanted.
+        var asked = SearchText.Words(terms.Count > 0 ? terms[0] : null).ToHashSet(StringComparer.Ordinal);
         var unwanted = Opposites.SelectMany(pair => new[] { pair, (pair.Item2, pair.Item1) })
             .Where(pair => asked.Contains(pair.Item1) && !asked.Contains(pair.Item2))
             .Select(pair => pair.Item2).ToList();

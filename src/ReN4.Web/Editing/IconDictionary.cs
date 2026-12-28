@@ -310,6 +310,6 @@ public static class IconDictionary
          "punta pinta tinta cinta lista pista vista costo gusto justo busto " +
          // Everyday words that would otherwise be taken for their neighbour.
          "precio marca marcas cambio compra correr mirar clase curso cursos junta lunes clear black stone spell spend towel " +
-         "pasta caste taste waste")
+         "pasta caste taste waste pastel soldado collar")
         .Split(' ', StringSplitOptions.RemoveEmptyEntries);
 }

@@ -88,6 +88,14 @@ public class IconVariantTests
     public void La_direccion_opuesta_no_aparece_si_el_nombre_pedido_no_la_lleva(string term, string opposite, string wanted) =>
         Assert.Equal([wanted], Arranged(term, opposite, wanted));
 
+    [Fact]
+    public void Solo_el_primer_nombre_orienta_la_idea()
+    {
+        var arranged = IconCollections.Arrange(Icons("mdi:rotate-left", "mdi:rotate-right"), ["rotate", "rotate-right"]);
+
+        Assert.Equal(["mdi:rotate-left", "mdi:rotate-right"], arranged.Select(i => $"{i.Prefix}:{i.Name}").Order());
+    }
+
     [Theory]
     [InlineData("arrow-left-right", "mdi:arrow-left-right")]
     [InlineData("check", "mdi:check-in-out")]
