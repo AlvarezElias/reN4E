@@ -111,11 +111,13 @@ Un clic aplica la imagen y el selector queda abierto. Mientras se copia, la tecl
 Antes de salir a internet, el editor interpreta lo escrito con un diccionario propio, en el navegador:
 
 - **Español e inglés, palabras y frases:** «bajar volumen», «silenciar el micrófono» o «pantalla completa», con o sin tildes y mayúsculas.
-- **Errores de tipeo:** una letra cambiada, de más, de menos o dos invertidas, en palabras de 5 letras o más que no conozca. «fast foward» se toma como «fast forward». Una palabra sin parecido (una marca, un nombre) se busca tal cual.
+- **Errores de tipeo:** una letra de más, de menos o dos invertidas en palabras de 5 letras o más que no conozca, y una letra cambiada en las de 6 o más; la primera letra tiene que coincidir. Solo corrige si el resultado es una idea del diccionario: «fast foward» se toma como «fast forward». Todo lo demás (una marca, un nombre) se busca tal cual.
+- **Cuando la corrección es dudosa** (se escribió una sola palabra) también se busca lo escrito. Si hay un icono con ese nombre exacto va primero, con «¿Quisiste decir…?» y la corrección después; si solo hay parecidos, quedan al final, y si no hay nada, no aparece.
 - **Qué se entendió:** debajo del título se lee, por ejemplo, «Entendí «fast forward» (adelantar). Corregí «foward».», con **Buscar lo que escribí** para mandar el texto sin interpretar.
 - **Por ideas:** primero la pedida y después hasta dos cercanas, cada una con su título, dos filas y **Ver más**. «siguiente» muestra ▸| y después ▸▸; «adelantar», al revés.
 - **Primero las mejores colecciones:** Material Symbols, Tabler, Material Design Icons, Phosphor, Lucide, MingCute y Bootstrap Icons. Si una idea no encuentra nada ahí, se busca en todas; **Buscar en todas las colecciones** amplía a mano.
-- **Menos repetidos:** de cada colección queda como mucho una variante de relleno y una de línea por nombre, el nombre exacto va primero y los primeros son de colecciones distintas.
+- **Menos repetidos:** de cada colección queda como mucho una variante de relleno y una de línea por nombre, el nombre exacto va primero, después los que empiezan por él, y los primeros son de colecciones distintas.
+- **Sin sentidos contrarios:** si el nombre pedido dice izquierda, derecha, arriba, abajo, entrar o salir (en inglés), no aparecen los dibujos que llevan la dirección opuesta.
 
 Los iconos se ven en fichas compactas sin nombre; el nombre y la colección aparecen al pasar el puntero y los lee el lector de pantalla. **En este perfil** y **En mis packs** usan las mismas fichas y buscan también la palabra corregida o traducida. GIPHY recibe siempre lo que escribiste.
 
