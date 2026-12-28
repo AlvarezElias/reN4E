@@ -307,6 +307,9 @@ public static class IconDictionary
          "cosas copas ropa sopa boca foca roca toro loro lobo globo libre libra fibra letra metro monte mente menta renta " +
          "venta ventana manta santa canto tanto banco barco marco arco parque porque puerto puerta huerta cuerda cuenta " +
          "cuento cuarto carne verde negro blanco rojo azul amarillo grande chico nuevo viejo gente mundo fondo forma norma " +
-         "punta pinta tinta cinta lista pista vista costo gusto justo busto")
+         "punta pinta tinta cinta lista pista vista costo gusto justo busto " +
+         // Everyday words that would otherwise be taken for their neighbour.
+         "precio marca marcas cambio compra correr mirar clase curso cursos junta lunes clear black stone spell spend towel " +
+         "pasta caste taste waste")
         .Split(' ', StringSplitOptions.RemoveEmptyEntries);
 }

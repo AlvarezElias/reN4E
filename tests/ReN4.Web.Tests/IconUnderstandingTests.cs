@@ -116,6 +116,9 @@ public class IconUnderstandingTests
     [InlineData("mouse")]
     [InlineData("house")]
     [InlineData("slack")]
+    [InlineData("precio")]
+    [InlineData("clear")]
+    [InlineData("black")]
     public void Dos_palabras_parecidas_y_conocidas_no_se_confunden(string word) =>
         Assert.Empty(IconQuery.Understand(word).Corrected);
 
