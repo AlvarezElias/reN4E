@@ -78,7 +78,7 @@ Se elige con las flechas y Enter, o con un clic. En un control sin texto ni imag
 
 Están en `Editing/ShortcutIndex.cs`, por categorías: Zoom, Edición, Navegador, Ventanas y escritorios, Finder, Captura y Sistema. Solo hay atajos que valen en todo el Mac o en casi cualquier app, ninguno propio de una app. Se encuentran en español y en inglés, y una búsqueda ofrece también los relacionados («zoom» da acercar ⌘+, alejar ⌘- y tamaño real ⌘0). En un lado de la perilla va primero el que corresponde a ese lado.
 
-En cualquier parte de una perilla (no dentro de sus aspectos) se ofrecen **combinaciones** que configuran girar y presionar de una vez: Zoom completo, Volumen completo, Música completa y Pestañas del navegador. El detalle dice qué hará cada gesto y avisa si reemplaza algo. Un solo **Deshacer** las revierte. En **Al girar**, **Ver todos los pares y combinaciones** las lista sin escribir.
+En cualquier parte de una perilla (no dentro de sus aspectos) se ofrecen **combinaciones** que configuran girar y presionar de una vez: Zoom completo, Volumen completo, Música completa y Pestañas del navegador. El detalle dice qué hará cada gesto y avisa si reemplaza algo o si algún aspecto hace otra cosa al presionar. En los resultados, la combinación va segunda; va primera si no hay otra cosa o si escribís su nombre («zoom completo»). Un solo **Deshacer** las revierte. En **Al girar**, **Ver todos los pares y combinaciones** las lista sin escribir.
 
 Las teclas de signos se aprietan por su posición en un teclado US; con la distribución «ABC» coinciden.
 

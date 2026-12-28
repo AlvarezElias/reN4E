@@ -24,6 +24,7 @@ public static class SuggestionEdit
     {
         Core.Actions.ProfileAction? At(string slot) =>
             ProfileOps.GetAction(profile, ActionPointer.Of(EffectiveControls.OwnerIndex(profile, page, knob, slot), knob, slot));
-        return new(At(Left), At(Right), At(Press));
+        var states = EffectiveControls.Knob(profile, page, knob.Id)?.States;
+        return new(At(Left), At(Right), At(Press)) { StatesOwnPress = states?.Any(s => s.OnPress is not null) == true };
     }
 }

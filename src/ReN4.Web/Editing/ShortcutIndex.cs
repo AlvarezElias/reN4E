@@ -13,7 +13,11 @@ public sealed record CommonShortcut(string Category, string Title, string Label,
 
     public string Symbols => string.Concat(HotkeyParts.Parse(Keys).Symbols());
 
-    public ActionSuggestion Suggestion => new(Title, "Aprieta " + Symbols) { Action = new HotkeyAction { Keys = Keys }, Label = Label };
+    // The Finder ones do something else elsewhere, such as ⌘⌫ in a text editor.
+    public ActionSuggestion Suggestion => new(Title, (Category == ShortcutIndex.Finder ? "En Finder · " : "") + "Aprieta " + Symbols)
+    {
+        Action = new HotkeyAction { Keys = Keys }, Label = Label,
+    };
 }
 
 /// <summary>Turning both ways and pressing, configured at once. The phrases complete "al … " for each gesture.</summary>
@@ -27,7 +31,9 @@ public sealed record KnobCombo(string Title, string Label, ProfileAction Left, P
 public static class ShortcutIndex
 {
     private const string Zoom = "Zoom", Edit = "Edición", Browser = "Navegador", Windows = "Ventanas y escritorios",
-        Finder = "Finder", Capture = "Captura", System = "Sistema";
+        Capture = "Captura", System = "Sistema";
+
+    internal const string Finder = "Finder";
 
     private const string Left = "onRotateLeft", Right = "onRotateRight", Press = "onPress";
 

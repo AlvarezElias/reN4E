@@ -125,11 +125,54 @@ public class ShortcutIndexTests
     [InlineData("volumen", ControlParts.Turn, "Volumen del Mac")]
     [InlineData("zoom", ControlParts.Turn, "Zoom")]
     [InlineData("play", "onPress", "Reproducir o pausar")]
+    [InlineData("canción", "onPress", "Reproducir o pausar")]
+    [InlineData("canción", "onRotateLeft", "Reproducir o pausar")]
+    [InlineData("canción", "onTap", "Reproducir o pausar")]
+    [InlineData("tema", "onPress", "Canción siguiente")]
+    [InlineData("tema", "onRotateRight", "Canción siguiente")]
+    [InlineData("tema", "onTap", "Canción siguiente")]
+    [InlineData("pestañas", "onPress", "Nueva pestaña")]
+    [InlineData("pestañas", "onTap", "Nueva pestaña")]
+    [InlineData("pestañas", "onRotateLeft", "Pestaña anterior")]
+    [InlineData("pestañas", "onRotateRight", "Pestaña siguiente")]
+    [InlineData("agrandar", ControlParts.Turn, "Zoom")]
+    [InlineData("achicar", ControlParts.Turn, "Zoom")]
     public void La_combinacion_no_desplaza_al_primero(string query, string slot, string title) =>
         Assert.Equal(title, Find(query, slot, Free)[0].Title);
 
+    [Theory]
+    [InlineData("zoom completo")]
+    [InlineData("pestañas del navegador")]
+    [InlineData("volumen completo")]
+    public void La_combinacion_nombrada_va_primero(string query)
+    {
+        foreach (var slot in new[] { ControlParts.Turn, "onPress", "onRotateLeft", "onTap" })
+        {
+            Assert.Equal(query, Find(query, slot, Free)[0].Title, ignoreCase: true);
+        }
+    }
+
     [Fact]
-    public void Zoom_completo_nombrado_va_primero() => Assert.Equal("Zoom completo", Find("zoom completo", "onPress", Free)[0].Title);
+    public void Con_una_sola_palabra_va_segunda() => Assert.Equal("Zoom completo", Find("zoom", "onPress", Free)[1].Title);
+
+    [Fact]
+    public void Sin_otro_resultado_va_primera() => Assert.Equal("Zoom completo", Find("restablecer", ControlParts.Turn, Free)[0].Title);
+
+    [Fact]
+    public void La_combinacion_avisa_de_los_aspectos_que_presionan_otra_cosa()
+    {
+        var profile = ProfileOps.SetStates(Empty, 0, Knob, [new ControlState(), new ControlState { OnPress = new MediaAction { Command = "next" } }]);
+        var use = SuggestionEdit.Use(profile, 0, Knob);
+        Assert.Contains("presionar seguirá haciendo lo suyo", Find("zoom completo", "onPress", use)[0].Detail);
+        Assert.DoesNotContain("seguirá", Find("zoom completo", "onPress", Free)[0].Detail);
+    }
+
+    [Fact]
+    public void Los_atajos_de_Finder_lo_dicen()
+    {
+        Assert.Equal("En Finder · Aprieta ⌘⌫", Find("borrar").Single(s => Keys(s) == "cmd+delete").Detail);
+        Assert.All(ShortcutIndex.All, s => Assert.Equal(s.Category == "Finder", s.Suggestion.Detail.StartsWith("En Finder · ", StringComparison.Ordinal)));
+    }
 
     [Fact]
     public void El_detalle_dice_cada_gesto_y_lo_que_reemplaza()

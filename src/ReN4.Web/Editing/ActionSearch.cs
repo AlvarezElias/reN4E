@@ -24,7 +24,11 @@ public sealed record ActionSuggestion(string Title, string Detail)
 }
 
 /// <summary>What the knob being edited already does with each gesture that a combination fills.</summary>
-public sealed record KnobUse(ProfileAction? Left, ProfileAction? Right, ProfileAction? Press);
+public sealed record KnobUse(ProfileAction? Left, ProfileAction? Right, ProfileAction? Press)
+{
+    /// <summary>Some look of the knob does its own thing when pressed, whatever the knob does.</summary>
+    public bool StatesOwnPress { get; init; }
+}
 
 /// <param name="Slot">Where the action goes, or <see cref="ControlParts.Turn"/> for both sides of a knob.</param>
 /// <param name="Apps">The installed apps, or null when the user has not let reN4 read them.</param>
@@ -141,10 +145,12 @@ public static partial class ActionSearch
         var results = literal.Concat(found.Select(x => x.Suggestion)).ToList();
         if (combos.Count > 0)
         {
-            // What was first stays first, unless a combination explains the words clearly better.
-            var best = literal.Count > 0 ? double.MaxValue : found.Count > 0 ? found[0].Score : 0;
-            var at = combos[0].Score > best + 0.5 ? 0 : Math.Min(1, results.Count);
-            results.InsertRange(at, combos.Select(x => x.Suggestion));
+            // Enter takes the first one, and a combination rewrites three gestures: it only leads when there is
+            // nothing else or it was asked for by its name.
+            var named = words.Length < 2 ? null
+                : combos.Select(x => x.Suggestion).FirstOrDefault(c => words.All(SearchText.Words(c.Title).Contains));
+            if (named is not null) results.Insert(0, named);
+            results.InsertRange(Math.Min(1, results.Count), combos.Select(x => x.Suggestion).Where(c => c != named));
         }
 
         return results.DistinctBy(s => (s.Title, s.Action, s.Turn)).Take(MaxResults).ToList();
@@ -193,6 +199,8 @@ public static partial class ActionSearch
         else if (right) replaced.Add("al girar a la derecha");
         if (knob.Press is not null && knob.Press != combo.Press) replaced.Add("al presionar");
         if (replaced.Count > 0) detail += $" Reemplaza lo que ya hace {string.Join(" y ", replaced)}.";
+
+        if (knob.StatesOwnPress) detail += " En los aspectos con acción propia, presionar seguirá haciendo lo suyo.";
 
         return new(combo.Title, detail) { Turn = (combo.Left, combo.Right), Action = combo.Press, Label = combo.Label };
     }
