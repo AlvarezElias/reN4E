@@ -13,6 +13,7 @@ internal static class OnlineIconEndpoints
     public const string PreferenceKey = "icons.online";
     public const int DefaultLimit = 60;
     public const int MaxLimit = 200;
+    public const int MaxPrefixes = 16;
     private const int SaveSize = 256;
     private const string Disabled = "La búsqueda de iconos en internet está desactivada.";
 
@@ -93,6 +94,20 @@ internal static class OnlineIconEndpoints
                 return;
             }
 
+            string[]? prefixes = null;
+            if (context.Request.Query["prefixes"].ToString() is { Length: > 0 } list)
+            {
+                prefixes = list.Split(',');
+                var problem = prefix.Length > 0 ? "Usa \"prefix\" o \"prefixes\", no los dos."
+                    : prefixes.Length > MaxPrefixes ? $"Se pueden pedir hasta {MaxPrefixes} colecciones a la vez."
+                    : prefixes.All(OnlineIconClient.IsValidName) ? null : "El prefijo de la colección no es válido.";
+                if (problem is not null)
+                {
+                    await ApiHelpers.ErrorAsync(context, StatusCodes.Status400BadRequest, problem).ConfigureAwait(false);
+                    return;
+                }
+            }
+
             var limit = DefaultLimit;
             if (context.Request.Query["limit"].ToString() is { Length: > 0 } text
                 && (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out limit) || limit is < 1 or > MaxLimit))
@@ -101,14 +116,14 @@ internal static class OnlineIconEndpoints
                 return;
             }
 
-            var result = await catalog.SearchAsync(query, prefix.Length == 0 ? null : prefix, limit, context.RequestAborted).ConfigureAwait(false);
+            var result = await catalog.SearchAsync(query, prefix.Length == 0 ? null : prefix, limit, context.RequestAborted, prefixes).ConfigureAwait(false);
             if (result.Value is not { } icons)
             {
                 await Fail(context, result.Failure, result.Error!).ConfigureAwait(false);
                 return;
             }
 
-            var response = new OnlineSearchResponse(icons.Select(i => new OnlineIconItem(i.Collection.Prefix, i.Name, catalog.IsAnimated(i.Collection.Prefix, i.Name))).ToList());
+            var response = new OnlineSearchResponse(icons.Select(i => new OnlineIconItem(i.Collection.Prefix, i.Name, i.Animated)).ToList());
             await ApiHelpers.WriteJsonAsync(context, StatusCodes.Status200OK, response, HostJsonContext.Default.OnlineSearchResponse).ConfigureAwait(false);
         });
 

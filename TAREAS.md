@@ -65,7 +65,8 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T35 | [Paleta de colores del editor](docs/paleta.md) | ren4-ux y ren4-motion (Opus · medium) | T34 | integrada, falta probar con el N4E |
 | T36 | [Imágenes del Mac](#t36--imágenes-del-mac-t34-etapa-4): un solo buscador, subir, arrastrar y pegar | ren4-dev (Sonnet · high) | T34 | integrada, sin probar por el usuario |
 | T37 | [Imágenes de internet](#t37--imágenes-de-internet-t34-etapa-5): Iconify y GIPHY en el mismo campo | ren4-dev (Sonnet · high) | T36 | integrada, sin probar por el usuario |
-| T38 | [Índice de atajos comunes](#t38--índice-de-atajos-comunes) en el buscador de acciones y letra más grande | ren4-dev (Sonnet · medium) | T34 | integrada en `develop`, sin probar por el usuario |
+| T38 | [Índice de atajos comunes](#t38--índice-de-atajos-comunes) en el buscador de acciones y letra más grande | ren4-dev (Sonnet · medium) | T34 | integrada e instalada, sin probar por el usuario |
+| T39 | [Buscador de iconos que entiende lo que se escribe](#t39--buscador-de-iconos-que-entiende-lo-que-se-escribe): errores de tipeo, español, sinónimos, ideas agrupadas, menos repetidos y cuadrícula compacta | ren4-dev (Sonnet · high) | T37 | integrada, sin probar por el usuario |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -90,6 +91,8 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 | 2026-12-27 | Corregido el pendiente de T37 en `PanelAnimation.cs` (`c466079`): el equipo cuenta los cuadros antes de preguntar al códec, y un archivo armado pasa de 20 s a unos 0,1 s. 2 496 tests en una corrida: 2 484 pasan y 12 manuales omitidos. Sin probar en el N4E. |
 | 2026-12-28 | T38 especificada y lanzada. El usuario quiso hacer zoom con una perilla: el buscador no encontró «zoom», «restablecer» ni «display», y tardó más de 5 minutos. |
 | 2026-12-28 | T38 integrada en `develop` (`2d4a602`): 2 575 tests, 2 563 pasan y 12 manuales omitidos. La revisión pidió una ronda: una combinación se ponía primera al buscar «canción» y Enter reescribía tres gestos. Se corrigió además que las flechas perdían las marcas fn y teclado numérico, que los atajos de escritorios y Mission Control suelen exigir. Sin probar en el Mac: ningún atajo del índice, en especial los de Control y flechas. |
+| 2026-12-28 | T39 especificada y lanzada, con la maqueta aprobada por el usuario. |
+| 2026-12-28 | T39 integrada en `develop` (`499b83e`): 2 757 tests, 2 745 pasan y 12 manuales omitidos. La revisión con Opus pidió una ronda: la corrección cambiaba palabras válidas («guitar» daba «Borrar») y, con la caché llena, algunos grupos salían a medias. El coordinador la probó contra Iconify real en una copia temporal: «fast foward» muestra tres grupos, la primera búsqueda en frío tarda unos 5–8 s y «Buscar en todas las colecciones», unos 8 s. Pendientes: quedan correcciones raras en español («cuatro» → cuadrado, «camino» → dado), que se avisan y tienen «Buscar lo que escribí»; con red lenta, ampliar a todas las colecciones puede pasar el plazo de 20 s. Sin probar: VoiceOver, Safari y «Solo animados» con Iconify real. |
   - Acciones: 849 convertidas (antes 244), 48 con aviso, 450 no soportadas y 48 ignoradas. Los 63 perfiles cargan sin errores.
   - Lo que queda son sobre todo complementos y acciones del sistema sin equivalente.
   - `profile.rotate`: 65 de 94 no tienen `ProfileUUID` (¿"siguiente perfil"? reN4 no tiene esa acción) y 29 apuntan a perfiles que no están en el respaldo. Para T10. |
@@ -193,6 +196,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 | 2026-12-24 | Etapas 1 a 3 de T34 fusionadas en `main` con la actualización automática (PR 3 a 5) e instaladas, según su sesión; los permisos se conservaron. Abierta T35 (paleta) en una sesión aparte. |
 | 2026-12-24 | T35 fusionada en `main` (PR 6, `3bf158a`) e instalada; según su sesión, los tests pasaron antes de instalar y el N4E volvió a conectar. Falta probar teclas y perillas. |
 | 2026-12-28 | T37 y el arreglo de los GIF armados en `main` por el PR 8, instalados por la actualización automática (`d30465f`). |
+| 2026-12-28 | T38 en `main` por el PR 9 e instalada (`8ea07bc`). |
 
 ---
 
@@ -1150,3 +1154,32 @@ Pedido del usuario (2026-12-28): configurar el zoom en la perilla 3 le llevó m�
 
 Nota: los atajos con signos (⌘+, ⌘−) se aprietan por posición física de un teclado US. El usuario usa «ABC», así que coinciden; con otra distribución habría que revisarlo aparte.
 
+## T39 · Buscador de iconos que entiende lo que se escribe · *high*
+
+Pedido del usuario (2026-12-28): «cuesta encontrar cosas». Buscó `fast foward` (le faltaba una «r») y salió **un** icono; con `fast forward` hay 122 usables. `adelantar` da cero. «next» trae ▸| y él quería ▸▸. Aprobó una maqueta: corregir y avisar qué se entendió, resultados separados por idea, filtro de relleno o línea y cuadrícula compacta. La fuente sigue siendo Iconify.
+
+Causas en el código de hoy: `IconQuery` traduce unas 25 palabras y solo si son toda la búsqueda; no corrige nada; se hace una sola búsqueda por texto en todas las colecciones, y los primeros resultados son variantes de una misma familia.
+
+**Alcance:** en `src/ReN4.Web/`, `Editing/` (`IconQuery`, `ImageText`, `OnlineImageSearch`, `OnlineSource` y los archivos nuevos), `ImageResults.razor`, `IconifySection.razor`, `PickerNavigation` en lo necesario, el cliente de la API y los estilos; en `src/ReN4.Host/`, `Api/OnlineIconEndpoints.cs` y `OnlineIcons/` para aceptar una lista de colecciones; los tests de esos proyectos; `docs/editor.md` y `docs/api-local.md`. Sin paquetes, sin cambios en el formato de perfiles y sin servicios nuevos. GIPHY no cambia: sigue recibiendo el texto tal como se escribió.
+
+1. **Entender el texto**, sin red, en una clase de `Editing/` con tests.
+   - Un diccionario propio español → inglés por **ideas**: nombre en español, palabras y frases en español e inglés que la piden, nombres con los que Iconify la conoce (por ejemplo ▸▸ `fast forward`, ▸| `skip next` y `skip forward`) e ideas cercanas. Al menos 150 ideas, pensadas para un equipo de teclas: reproducción y audio, micrófono y cámara, pantalla y brillo, ventanas y sistema, archivos, navegador, comunicación, flechas, casa, clima, desarrollo y juegos. Escrito a mano: nada copiado de fuentes sin licencia permisiva.
+   - Frases y palabras sueltas: «bajar volumen», «silenciar micrófono» y «pantalla completa» se entienden aunque no sean una sola palabra; con o sin tildes y mayúsculas.
+   - **Errores de tipeo**: una letra cambiada, de más, de menos o dos invertidas, en palabras de 5 letras o más que no se conozcan. La revisión lo acotó, porque «corregía» palabras y marcas válidas: la primera letra tiene que coincidir, una letra cambiada solo cuenta desde 6 letras y, ante la duda, se busca además lo escrito. «fast foward» → «fast forward». Una palabra desconocida y sin parecido (una marca, un nombre) se busca tal cual. Las palabras conocidas nunca se «corrigen».
+2. **Buscar por ideas.** Primero la que se pidió y después las cercanas: hasta 3 grupos y 6 nombres en total. «next» y «siguiente» muestran primero ▸| y después ▸▸; «adelantar» y «fast foward», primero ▸▸ y después ▸|. Un texto que no está en el diccionario es un solo grupo, como hoy. Como mucho 3 búsquedas a la vez contra el host, y «gana lo último» sigue valiendo para todo el conjunto. Si falla una parte, se muestra lo que llegó.
+3. **Primero las mejores colecciones.** La búsqueda pide una lista corta de colecciones de buena calidad y licencia permitida (elegirla y dejarla en un solo lugar). Si un grupo no encuentra nada ahí, se busca en todas. Un botón «Buscar en todas las colecciones» permite ampliar a mano.
+   - El host acepta `prefixes` (lista separada por comas, con un máximo), valida cada nombre, descarta las colecciones no permitidas y mantiene `prefix` como hoy.
+4. **Menos repetidos.** Las variantes del mismo dibujo en una familia (`-outline`, `-rounded`, `-sharp`, `-light`…) se juntan: como mucho una de relleno y una de línea por familia y nombre. Los primeros resultados de un grupo son de colecciones distintas, y el nombre exacto va antes que los parecidos.
+5. **Ver y filtrar.**
+   - Bajo el título de Iconify se dice qué se entendió y qué se corrigió, con «Buscar lo que escribí» para mandar el texto sin interpretar.
+   - Filtro **Todos / Relleno / Línea**, que no vuelve a buscar.
+   - Cada grupo con su título en español, dos filas y su «Ver más».
+   - Cuadrícula compacta (celdas de unos 64–72 px, sin nombre a la vista; el nombre y la colección en `title` y para lectores de pantalla) en Iconify, «En este perfil» y «En mis packs». GIPHY queda como está. Las flechas del teclado siguen las columnas que de verdad se ven.
+6. **Lo local entiende lo mismo:** «En este perfil» y «En mis packs» usan la palabra corregida o traducida, además del texto escrito.
+7. **Se conserva de T37:** nada sale a internet al escribir; los avisos de a quién se envía; color, «Solo animados», autor y licencia; las miniaturas quietas; el alto reservado; y el teclado.
+
+**Aceptación:**
+
+- Build sin warnings y todos los tests en verde; al menos 30 tests nuevos, sin red.
+- Con tests: «fast foward», «adelantar», «siguiente», «next», «bajar volumen», «silenciar microfono», «pantalla completa», una marca desconocida y las palabras que `IconQuery` traduce hoy (siguen dando el mismo término en primer lugar); ninguna palabra conocida se corrige; ningún término se repite entre los grupos de una búsqueda; agrupado de variantes; `prefixes` en el host con nombres inválidos, colecciones no permitidas y lista demasiado larga.
+- Verificado en el navegador con un `REN4_HOME` temporal y proveedores simulados, a 1350×900 y 600 px.

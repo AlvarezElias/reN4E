@@ -1,17 +1,56 @@
-@* The icons of the public catalogue. Colour, «Solo animados» and the credit of the collection never change its height. *@
-<section class="online-section" aria-labelledby="online-iconify-title">
+@* The icons of the public catalogue, one group per idea. The line that says what was understood, the filters and the
+   credit of the collection keep their height. *@
+<section class="online-section icon-section" aria-labelledby="online-iconify-title" data-groups="@Math.Max(1, Groups)">
     <div class="image-head online-head">
-        <h3 id="online-iconify-title" tabindex="-1">Iconify@(Source.Sent ? $" · «{Source.Term}»" : "")</h3>
+        <h3 id="online-iconify-title" tabindex="-1">Iconify@(Source.Sent && Online.Plan?.Explanation is null ? $" · «{Source.Term}»" : "")</h3>
+    </div>
+    <p class="help online-understood">
+        @if (Source.Sent && Online.Plan is { Explanation: { } explanation } plan)
+        {
+            @explanation
+            @if (plan.Interpreted)
+            {
+                <button type="button" class="link as-typed" @onclick="OnAsTyped">Buscar lo que escribí</button>
+            }
+        }
+    </p>
+    <div class="image-filters" role="group" aria-label="Estilo del icono">
+        @foreach (var (style, text) in Styles)
+        {
+            <button type="button" class="btn small" aria-pressed="@(Online.Options.Style == style ? "true" : "false")"
+                    @onclick="() => Online.SetStyle(style)">@text</button>
+        }
     </div>
     <div class="online-options">
         <label>Color <input type="color" value="@Online.Options.Color" @oninput="e => Online.SetColor(e.Value?.ToString())" /></label>
         <label><input type="checkbox" checked="@Online.Options.Animated" @onchange="e => Online.SetAnimatedAsync(e.Value is true)" /> Solo animados</label>
     </div>
-    <OnlineBox Name="Iconify" State="Source.State" MaxLength="Source.MaxLength" Count="Source.Shown.Count" HasMore="Source.HasMore"
-               Detail="@Source.Detail" EmptyText="No encontramos iconos. Probá con otra palabra o con el nombre en inglés."
-               OffText="La búsqueda en Iconify está desactivada." OffAction="Activar" OffError="@Online.IconifyError" OnRetry="OnRetry" OnOff="OnActivate" OnMore="OnMore">
+    <OnlineBox Name="Iconify" State="Source.State" MaxLength="Source.MaxLength" Count="Count" Detail="@Source.Detail"
+               EmptyText="No encontramos iconos. Probá con otra palabra o con el nombre en inglés."
+               OffText="La búsqueda en Iconify está desactivada." OffAction="Activar" OffError="@Online.IconifyError" OnRetry="OnRetry" OnOff="OnActivate">
+        @if (Online.Partial)
+        {
+            <p class="help" role="status">Una parte de la búsqueda no respondió. <button type="button" class="link" @onclick="OnRetry">Reintentar</button></p>
+        }
+        @if (Filtered)
+        {
+            <p class="help">Ninguno de estos resultados es de @(Online.Options.Style == IconStyle.Fill ? "relleno" : "línea"). Elegí «Todos».</p>
+        }
         @ChildContent
     </OnlineBox>
+    <div class="online-wider">
+        @if (Source.Sent && Source.State is OnlineState.Results or OnlineState.Empty && !Online.Options.Animated)
+        {
+            @if (Online.AllCollections)
+            {
+                <p class="help">Incluye todas las colecciones.</p>
+            }
+            else
+            {
+                <button type="button" class="btn small" @onclick="OnAllCollections">Buscar en todas las colecciones</button>
+            }
+        }
+    </div>
     <p class="help online-credit">
         @if (Source.State == OnlineState.Results && Collection is { } collection)
         {
@@ -27,15 +66,27 @@
 </section>
 
 @code {
+    private static readonly (IconStyle? Style, string Text)[] Styles = [(null, "Todos"), (IconStyle.Fill, "Relleno"), (IconStyle.Line, "Línea")];
+
     [Parameter, EditorRequired] public OnlineImageSearch Online { get; set; } = null!;
 
     /// <summary>The collection of the icon in focus.</summary>
     [Parameter] public OnlineCollection? Collection { get; set; }
 
+    /// <summary>Icons on screen, for the announcement.</summary>
+    [Parameter] public int Count { get; set; }
+
+    /// <summary>There are results, and none passes the style filter.</summary>
+    [Parameter] public bool Filtered { get; set; }
+
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public EventCallback OnRetry { get; set; }
     [Parameter] public EventCallback OnActivate { get; set; }
-    [Parameter] public EventCallback OnMore { get; set; }
+    [Parameter] public EventCallback OnAsTyped { get; set; }
+    [Parameter] public EventCallback OnAllCollections { get; set; }
 
-    private OnlineSource<OnlineIconRef> Source => Online.Iconify;
+    private OnlineSource<IconGroup> Source => Online.Iconify;
+
+    // Room for the ideas asked while they are on their way, and then for the ones that came.
+    private int Groups => Source.State == OnlineState.Results ? Source.Shown.Count : Online.Plan?.Groups.Count ?? 1;
 }

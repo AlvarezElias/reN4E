@@ -35,6 +35,13 @@ public sealed partial class ApiClient
             WebJsonContext.Default.OnlineSearchResult,
             ct);
 
+    /// <summary>Searches only in <paramref name="prefixes"/>. The host leaves out the ones it does not offer.</summary>
+    public Task<ApiResult<OnlineSearchResult>> SearchOnlineIconsInAsync(string query, IReadOnlyList<string> prefixes, int limit = OnlineSearchLimit, CancellationToken ct = default) =>
+        GetAsync(
+            $"/api/icons/online/search?q={Uri.EscapeDataString(query)}&limit={limit}&prefixes={string.Join(',', prefixes.Select(Uri.EscapeDataString))}",
+            WebJsonContext.Default.OnlineSearchResult,
+            ct);
+
     /// <summary>Draws the icon in the chosen colour and stores it in the local pack <c>iconify-&lt;prefix&gt;</c>.</summary>
     public Task<ApiResult<OnlineSaved>> SaveOnlineIconAsync(string prefix, string name, string color, CancellationToken ct = default) =>
         SendAsync(
