@@ -123,7 +123,7 @@ internal static class OnlineIconEndpoints
                 return;
             }
 
-            var response = new OnlineSearchResponse(icons.Select(i => new OnlineIconItem(i.Collection.Prefix, i.Name, catalog.IsAnimated(i.Collection.Prefix, i.Name))).ToList());
+            var response = new OnlineSearchResponse(icons.Select(i => new OnlineIconItem(i.Collection.Prefix, i.Name, i.Animated)).ToList());
             await ApiHelpers.WriteJsonAsync(context, StatusCodes.Status200OK, response, HostJsonContext.Default.OnlineSearchResponse).ConfigureAwait(false);
         });
 

@@ -664,6 +664,62 @@ public class OnlineIconTests
         Assert.Contains("tardó demasiado", result.Error);
     }
 
+    /// <summary>Every search finds eight icons of its own in each of two collections.</summary>
+    private static FakeIconifyHandler Endless()
+    {
+        var handler = new FakeIconifyHandler();
+        handler.Override = request =>
+        {
+            var uri = request.RequestUri!;
+            var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+            if (uri.AbsolutePath == "/collections") return FakeIconifyHandler.Json(FakeIconifyHandler.Collections);
+            if (uri.AbsolutePath == "/search")
+            {
+                var hits = new[] { "mdi", "lucide" }.SelectMany(p => Enumerable.Range(0, 8).Select(i => $"{p}:{query["query"]}-{i}"));
+                return FakeIconifyHandler.Json(JsonSerializer.Serialize(new { icons = hits.ToArray(), total = 16 }));
+            }
+
+            var icons = query["icons"]!.Split(',').ToDictionary(n => n, _ => new { body = """<circle cx="12" cy="12" r="8"/>""" });
+            return FakeIconifyHandler.Json(JsonSerializer.Serialize(new { prefix = uri.AbsolutePath.Trim('/')[..^5], icons, width = 24, height = 24 }));
+        };
+        return handler;
+    }
+
+    [Theory]
+    [InlineData(4)]
+    [InlineData(20)]
+    public async Task Busquedas_simultaneas_que_pasan_el_limite_de_la_cache_llegan_completas(int cacheSize)
+    {
+        var catalog = new OnlineIconCatalog(new OnlineIconClient(Endless()), new FakeClock(), cacheSize: cacheSize);
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 12).Select(i => catalog.SearchAsync($"q{i}", null, 40, CancellationToken.None)));
+
+        Assert.All(results, r => Assert.Equal(16, r.Value!.Count));
+    }
+
+    [Fact]
+    public async Task Al_pasar_el_limite_salen_de_la_cache_los_iconos_mas_viejos()
+    {
+        var handler = Endless();
+        var clock = new FakeClock();
+        var catalog = new OnlineIconCatalog(new OnlineIconClient(handler), clock, cacheSize: 40);
+        async Task<int> Downloads(string query)
+        {
+            var before = handler.Count("/mdi.json") + handler.Count("/lucide.json");
+            Assert.Equal(16, (await catalog.SearchAsync(query, null, 40, CancellationToken.None)).Value!.Count);
+            clock.Advance(TimeSpan.FromMinutes(1));
+            return handler.Count("/mdi.json") + handler.Count("/lucide.json") - before;
+        }
+
+        Assert.Equal(2, await Downloads("a"));
+        Assert.Equal(2, await Downloads("b"));
+        Assert.Equal(2, await Downloads("c"));
+
+        Assert.Equal(0, await Downloads("c"));
+        Assert.Equal(0, await Downloads("b"));
+        Assert.NotEqual(0, await Downloads("a"));
+    }
+
     [Fact]
     public async Task Un_pack_importado_con_el_mismo_id_no_se_toca_y_da_409()
     {
