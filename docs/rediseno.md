@@ -274,17 +274,17 @@ La API busca cualquier imagen en todos los packs (`GET /api/iconpacks/search`).
 - [x] Con dos segundos de demora, la tecla nunca queda vacía y las demás no parpadean.
 - [x] Todo se completa con el teclado.
 
-### Etapa 5 · Imágenes de internet
+### Etapa 5 · Imágenes de internet (hecha)
 
 Suma Iconify y GIPHY al mismo selector y elimina las entradas viejas.
 
-- [ ] Con «Todo», una búsqueda de «fuego» muestra las secciones de Iconify y GIPHY.
-- [ ] «Iconos» no consulta GIPHY y «GIF» no consulta Iconify.
-- [ ] Con GIPHY caído, los iconos se pueden elegir.
+- [x] Con «Todo», una búsqueda de «fuego» muestra las secciones de Iconify y GIPHY.
+- [x] «Iconos» no consulta GIPHY y «GIF» no consulta Iconify.
+- [x] Con GIPHY caído, los iconos se pueden elegir.
 - [ ] Conectar GIPHY conserva el texto. Su logo queda visible junto a sus resultados.
-- [ ] Con respuestas a 0, 400 y 2500 ms, la imagen bajo el puntero no se mueve y el foco no cambia.
-- [ ] Nunca se mueve más de una miniatura a la vez.
-- [ ] Elegir A y enseguida B termina en B.
+- [x] Con respuestas a 0, 400 y 2500 ms, la imagen bajo el puntero no se mueve y el foco no cambia.
+- [x] Nunca se mueve más de una miniatura a la vez.
+- [x] Elegir A y enseguida B termina en B.
 
 ### Etapa 6 · Barra, avisos y Perfiles
 

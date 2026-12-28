@@ -25,7 +25,7 @@ public sealed class ImageChoice(ProfileSession session)
 
     private CancellationTokenSource? _current;
     private AppliedImage? _applied;
-    private (ImageTarget Target, string Message)? _error;
+    private (ImageTarget Target, string Message, Func<Task> Retry)? _error;
 
     /// <summary>The key of the choice being copied, to mark it on screen.</summary>
     public string? Pending { get; private set; }
@@ -51,6 +51,10 @@ public sealed class ImageChoice(ProfileSession session)
         _error = null;
         Changed?.Invoke();
     }
+
+    /// <summary>Tries again the choice for <paramref name="target"/> that did not arrive.</summary>
+    public Task RetryAsync(ImageTarget? target) =>
+        _error is { } error && error.Target == target ? error.Retry() : Task.CompletedTask;
 
     /// <summary>Drops the choice on its way, if any.</summary>
     public void Cancel()
@@ -100,7 +104,9 @@ public sealed class ImageChoice(ProfileSession session)
             ct.ThrowIfCancellationRequested();
             if (file is null)
             {
-                _error = (target, error ?? "No se pudo copiar la imagen al perfil.");
+                // Not offered for another place: keys moved around or another draft would get the image.
+                _error = (target, error ?? "No se pudo copiar la imagen al perfil.",
+                    () => session.State == state && state.Layout == layout ? PickAsync(target, key, load, preload) : Task.CompletedTask);
                 return;
             }
 

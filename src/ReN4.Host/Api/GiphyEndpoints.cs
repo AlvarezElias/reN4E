@@ -6,7 +6,7 @@ using ReN4.Core.Model;
 namespace ReN4.Host.Api;
 
 public sealed record GiphyKey([property: JsonRequired] string? Key);
-public sealed record GiphyItem(string Id, string Preview, string Credit, string Title);
+public sealed record GiphyItem(string Id, string Preview, string Still, string Credit, string Title);
 public sealed record GiphyResults(List<GiphyItem> Items);
 [JsonSerializable(typeof(GiphyKey))]
 [JsonSerializable(typeof(GiphyResults))]
@@ -147,11 +147,13 @@ internal static class GiphyEndpoints
                 using var doc = await Get(services, user, $"search?q={Uri.EscapeDataString(query)}&lang=es&rating=g&limit=24", ctx.RequestAborted);
                 foreach (var item in doc.RootElement.GetProperty("data").EnumerateArray().Take(24))
                 {
+                    // Without its still image a result could not be shown without moving.
                     if (Field(item, "id") is not { } id || !IconSpec.ValidGiphyId(id)
-                        || Media(item, "fixed_width_small", "fixed_width") is not { } preview) continue;
+                        || Media(item, "fixed_width_small", "fixed_width") is not { } preview
+                        || Media(item, "fixed_width_small_still", "fixed_width_still") is not { } still) continue;
                     var credit = Field(item, "username") is { Length: > 0 } author ? "@" + author
                         : Field(item, "source") is { Length: > 0 } source ? source : "GIPHY";
-                    items.Add(new(id, preview, credit, Field(item, "title") ?? id));
+                    items.Add(new(id, preview, still, credit, Field(item, "title") ?? id));
                 }
             }
             catch (Exception e) when (e is HttpRequestException or OperationCanceledException or InvalidOperationException or JsonException or KeyNotFoundException)

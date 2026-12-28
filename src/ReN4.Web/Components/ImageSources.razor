@@ -1,0 +1,154 @@
+@* «Fuentes en internet»: turning Iconify on or off and the key of GIPHY, away from the search button. Nothing here
+   searches. *@
+@implements IDisposable
+
+<div class="image-sources" @ref="_root">
+    <button type="button" class="link fold" aria-expanded="@(_open ? "true" : "false")" data-sources @onclick="() => _open = !_open">
+        <span aria-hidden="true">@(_open ? "▾" : "▸")</span> Fuentes en internet
+    </button>
+    @if (_open)
+    {
+        <section aria-label="Iconify">
+            <h4>Iconify</h4>
+            @if (Online.IconifyEnabled is { } enabled)
+            {
+                <p class="help">@(enabled ? "Activada. Recibe el texto y los nombres de los iconos al buscar." : "Desactivada: reN4 no le envía nada.")</p>
+                <button type="button" class="btn small" aria-disabled="@(_busy ? "true" : null)" @onclick="() => SetIconify(!enabled)">
+                    @(enabled ? "Desactivar la búsqueda en Iconify" : "Activar la búsqueda en Iconify")
+                </button>
+            }
+            else
+            {
+                <p class="help">No se pudo comprobar la preferencia. <button type="button" class="link" @onclick="Online.LoadSettingsAsync">Reintentar</button></p>
+            }
+        </section>
+        <section aria-label="GIPHY">
+            <h4>GIPHY</h4>
+            @if (Online.GiphyConnected == true)
+            {
+                <p class="help">Conectado. La clave está en el Llavero de macOS.</p>
+                <button type="button" class="btn small" aria-disabled="@(_busy ? "true" : null)" @onclick="() => _confirm = !_busy">Desactivar y borrar clave</button>
+            }
+            else if (Online.GiphyConnected == false)
+            {
+                <p class="help">Creá una <a href="https://developers.giphy.com/dashboard/" target="_blank" rel="noreferrer">clave de API de GIPHY</a>. Se guarda en el Llavero de macOS.</p>
+                <form class="giphy-key" @onsubmit="Connect" @onsubmit:preventDefault>
+                    <label>Clave de API <input type="password" maxlength="128" autocomplete="off" data-giphy-key @bind="_key" @bind:event="oninput" /></label>
+                    <button type="submit" class="btn small" aria-disabled="@(_busy || string.IsNullOrWhiteSpace(_key) ? "true" : null)">Guardar y activar</button>
+                    <label class="btn small file-btn">
+                        Elegir archivo .key…
+                        <InputFile OnChange="ReadKey" accept=".key" aria-label="Elegir archivo de clave" />
+                    </label>
+                </form>
+            }
+            else
+            {
+                <p class="help">No se pudo comprobar la clave. <button type="button" class="link" @onclick="Online.LoadSettingsAsync">Reintentar</button></p>
+            }
+        </section>
+        @if (_busy)
+        {
+            <p class="help" role="status">Guardando…</p>
+        }
+        @if (_error is not null)
+        {
+            <p class="banner error" role="alert">@_error</p>
+        }
+    }
+</div>
+
+@if (_confirm)
+{
+    <ConfirmDialog Title="¿Borrar la clave de GIPHY?" ConfirmText="Desactivar y borrar" Danger="true" OnConfirm="Disconnect" OnCancel="() => _confirm = false">
+        <p>Se borra la clave del Llavero y reN4 deja de consultar GIPHY. Los GIF ya copiados a tus perfiles se conservan.</p>
+    </ConfirmDialog>
+}
+
+@code {
+    private readonly CancellationTokenSource _stop = new();
+    private ElementReference _root;
+    private bool _open;
+    private bool _busy;
+    private bool _confirm;
+    private bool _focusKey;
+    private string _key = "";
+    private string? _error;
+
+    [Inject] private ShortcutService Shortcuts { get; set; } = null!;
+
+    [Parameter, EditorRequired] public OnlineImageSearch Online { get; set; } = null!;
+
+    /// <summary>A source was turned on: the focus goes back to the search.</summary>
+    [Parameter] public EventCallback OnEnabled { get; set; }
+
+    /// <summary>Unfolds the part with the focus on the key, for «Conectar GIPHY».</summary>
+    public void OpenForKey()
+    {
+        _open = true;
+        _focusKey = true;
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focusKey) return;
+        _focusKey = false;
+        await Shortcuts.FocusInAsync(_root, "[data-giphy-key]", "[data-sources]");
+    }
+
+    public void Dispose()
+    {
+        _stop.Cancel();
+        _stop.Dispose();
+    }
+
+    private async Task SetIconify(bool enabled)
+    {
+        if (_busy) return;
+        _busy = true;
+        _error = null;
+        _error = await Online.SetIconifyAsync(enabled);
+        _busy = false;
+    }
+
+    private async Task ReadKey(InputFileChangeEventArgs args)
+    {
+        _key = "";
+        _error = null;
+        try
+        {
+            using var reader = new StreamReader(args.File.OpenReadStream(256, _stop.Token));
+            var key = (await reader.ReadToEndAsync(_stop.Token)).Trim();
+            if (key.Length is >= 8 and <= 128 && key.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))
+                _key = key;
+            else
+                _error = "El archivo debe contener únicamente la clave de GIPHY.";
+        }
+        catch (IOException)
+        {
+            _error = "No se pudo leer el archivo de clave o supera los 256 bytes.";
+        }
+        catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
+    }
+
+    private async Task Connect()
+    {
+        if (_busy || string.IsNullOrWhiteSpace(_key)) return;
+        _busy = true;
+        var key = _key;
+        _key = "";
+        _error = await Online.ConfigureGiphyAsync(key);
+        _busy = false;
+        if (_error is null) await OnEnabled.InvokeAsync();
+    }
+
+    private async Task Disconnect()
+    {
+        _confirm = false;
+        _busy = true;
+        _error = await Online.ConfigureGiphyAsync(null);
+        _busy = false;
+        // The button that asked is gone.
+        _focusKey = true;
+    }
+}

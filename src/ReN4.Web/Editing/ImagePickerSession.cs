@@ -24,8 +24,8 @@ public sealed class ImagePickerSession
     /// <summary>See <see cref="ProfileImages.Find"/>.</summary>
     public List<string> ProfileOrder { get; } = [];
 
-    /// <summary>«Buscar en internet» is unfolded.</summary>
-    public bool Internet { get; set; }
+    /// <summary>Colour and «Solo animados»; the results of the internet are not kept.</summary>
+    public OnlineOptions Online { get; } = new();
 
     public void Cancel()
     {

@@ -36,6 +36,9 @@ public sealed class AnimatedImage : IDisposable
         if (data is not { Length: > 0 }) return RenderResult<AnimatedImage>.Fail("La imagen está vacía.");
         if (data.Length > limits.MaxInputBytes) return RenderResult<AnimatedImage>.Fail("La imagen es demasiado grande.");
         if (ImageLoader.LooksLikeSvg(data)) return RenderResult<AnimatedImage>.Fail(ImageLoader.SvgNotSupported);
+        // Before the codec: it must never be asked about the frames of a file with too many.
+        if (AnimationFrames.Count(data, limits.MaxFrames) > limits.MaxFrames)
+            return RenderResult<AnimatedImage>.Fail($"La animación tiene demasiados cuadros; el máximo es {limits.MaxFrames}.");
 
         using var codec = SKCodec.Create(new SKMemoryStream(data));
         if (codec is null)

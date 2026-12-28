@@ -21,11 +21,12 @@ public class GiphyTests
             var uri = request.RequestUri!;
             Calls.Add(uri);
             if (uri.AbsolutePath == "/media/demo.gif") DuringDownload?.Invoke();
-            const string item = """{"id":"abc123","username":"demo","images":{"fixed_width":{"url":"https://media2.giphy.com/media/demo.gif?signature=abc&v=1"}}}""";
-            const string bad = """{"id":"evil","images":{"fixed_width":{"url":"https://media.giphy.com.example.org/a.gif"}}}""";
+            const string item = """{"id":"abc123","username":"demo","images":{"fixed_width":{"url":"https://media2.giphy.com/media/demo.gif?signature=abc&v=1"},"fixed_width_still":{"url":"https://media2.giphy.com/media/demo_s.gif"}}}""";
+            const string bad = """{"id":"evil","images":{"fixed_width":{"url":"https://media.giphy.com.example.org/a.gif"},"fixed_width_still":{"url":"https://media.giphy.com/a_s.gif"}}}""";
+            const string noStill = """{"id":"moving","images":{"fixed_width":{"url":"https://media.giphy.com/media/b.gif"},"fixed_width_still":{"url":"https://media.giphy.com.example.org/b_s.gif"}}}""";
             var content = uri.AbsolutePath switch
             {
-                "/v1/gifs/search" => """{"data":[""" + item + "," + bad + "]}",
+                "/v1/gifs/search" => """{"data":[""" + item + "," + bad + "," + noStill + "]}",
                 "/v1/gifs/abc123" => """{"data":""" + item + "}",
                 "/media/demo.gif" => "GIF89a",
                 _ => throw new InvalidOperationException()
@@ -104,6 +105,7 @@ public class GiphyTests
         var result = await ApiClient.ReadAsync(search);
         var item = Assert.Single(result.GetProperty("items").EnumerateArray());
         Assert.Equal("@demo", item.GetProperty("credit").GetString());
+        Assert.Equal("https://media2.giphy.com/media/demo_s.gif", item.GetProperty("still").GetString());
         Assert.Null(await GiphyEndpoints.Play(services, "owner", "abc123", default));
         Assert.Single(service.Calls);
         using var select = await client.PostJsonAsync("/api/giphy/select/abc123", "{}");
