@@ -68,6 +68,32 @@ public class IconVariantTests
     }
 
     [Fact]
+    public void Los_que_apuntan_al_otro_lado_se_descartan_y_los_que_empiezan_por_el_nombre_van_antes()
+    {
+        var arranged = IconCollections.Arrange(
+            Icons("mingcute:chevrons-right-left-fill", "lucide:chevrons-right-left", "lucide:chevrons-right-left-offset",
+                "lucide:calendar-chevrons-right", "tabler:chevrons-right-pipe", "mdi:chevron-double-left",
+                "material-symbols:keyboard-double-arrow-left", "lucide:chevrons-right"),
+            ["chevrons-right", "keyboard-double-arrow-right", "chevron-double-right"]);
+
+        Assert.Equal(["lucide:chevrons-right", "tabler:chevrons-right-pipe", "lucide:calendar-chevrons-right"],
+            arranged.Select(i => $"{i.Prefix}:{i.Name}"));
+    }
+
+    [Theory]
+    [InlineData("volume-up", "mdi:volume-down", "mdi:volume-up")]
+    [InlineData("arrow-down", "mdi:arrow-up", "mdi:arrow-down")]
+    [InlineData("zoom-in", "tabler:zoom-out", "tabler:zoom-in")]
+    [InlineData("arrow-left", "lucide:arrow-left-right", "lucide:arrow-left")]
+    public void La_direccion_opuesta_no_aparece_si_el_nombre_pedido_no_la_lleva(string term, string opposite, string wanted) =>
+        Assert.Equal([wanted], Arranged(term, opposite, wanted));
+
+    [Theory]
+    [InlineData("arrow-left-right", "mdi:arrow-left-right")]
+    [InlineData("check", "mdi:check-in-out")]
+    public void Lo_que_el_pedido_no_orienta_se_queda(string term, string icon) => Assert.Equal([icon], Arranged(term, icon));
+
+    [Fact]
     public void La_lista_de_colecciones_buenas_tiene_nombres_validos_y_entra_en_el_maximo_del_host()
     {
         Assert.InRange(IconCollections.Preferred.Count, 5, 8);

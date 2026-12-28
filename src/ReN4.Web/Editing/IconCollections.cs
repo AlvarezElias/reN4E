@@ -92,16 +92,23 @@ public static class IconCollections
         return new IconVariant(family, string.Join('-', parts), style, rank);
     }
 
+    private static readonly (string, string)[] Opposites = [("left", "right"), ("up", "down"), ("in", "out")];
+
     /// <summary>
     /// The icons found for one idea as they are shown: one filled and one outlined drawing per family and name, the exact
-    /// name before the similar ones, and among those alike a different collection each time.
+    /// name first, then those that start with it, and among those alike a different collection each time. Drawings that
+    /// point the other way are left out.
     /// </summary>
     /// <param name="terms">The names that were asked.</param>
     public static IReadOnlyList<OnlineIconRef> Arrange(IEnumerable<OnlineIconRef> found, IReadOnlyList<string> terms)
     {
         var drawings = new Dictionary<(string Family, string Name, IconStyle Style), (OnlineIconRef Icon, IconVariant Variant, int Order)>();
         var order = 0;
-        foreach (var icon in found)
+        var asked = terms.SelectMany(SearchText.Words).ToHashSet(StringComparer.Ordinal);
+        var unwanted = Opposites.SelectMany(pair => new[] { pair, (pair.Item2, pair.Item1) })
+            .Where(pair => asked.Contains(pair.Item1) && !asked.Contains(pair.Item2))
+            .Select(pair => pair.Item2).ToList();
+        foreach (var icon in found.Where(i => !i.Name.Split('-').Any(unwanted.Contains)))
         {
             var variant = Variant(icon.Prefix, icon.Name);
             var key = (variant.Family, variant.Name, variant.Style);
@@ -128,7 +135,8 @@ public static class IconCollections
     {
         if (terms.Contains(name)) return 0;
         var wrapped = $"-{name}-";
-        return terms.Any(t => wrapped.Contains($"-{t}-", StringComparison.Ordinal)) ? 1 : 2;
+        if (terms.Any(t => wrapped.StartsWith($"-{t}-", StringComparison.Ordinal))) return 1;
+        return terms.Any(t => wrapped.Contains($"-{t}-", StringComparison.Ordinal)) ? 2 : 3;
     }
 
     // Material Icons of Google writes the variant first: «outline-home».
