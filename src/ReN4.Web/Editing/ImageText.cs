@@ -23,12 +23,19 @@ public static class ImageText
     }
 
     /// <summary>The rule of the host's search: all the words typed, or all the words of the translation.</summary>
-    public static bool Matches(string text, string query)
+    public static bool Matches(string text, string query) => Matcher(query)(text);
+
+    /// <summary><see cref="Matches"/> for many texts: what was typed is read once.</summary>
+    public static Func<string, bool> Matcher(string query)
     {
         var words = SearchText.Words(query);
-        if (words.Length == 0) return true;
-        var haystack = SearchText.Normalize(text);
-        return ContainsAll(haystack, words) || Alternative(query) is { } other && ContainsAll(haystack, SearchText.Words(other));
+        if (words.Length == 0) return _ => true;
+        var other = SearchText.Words(Alternative(query));
+        return text =>
+        {
+            var haystack = SearchText.Normalize(text);
+            return ContainsAll(haystack, words) || ContainsAll(haystack, other);
+        };
 
         static bool ContainsAll(string haystack, string[] words) =>
             words.Length > 0 && words.All(word => haystack.Contains(word, StringComparison.Ordinal));
