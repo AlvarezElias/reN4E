@@ -11,6 +11,15 @@ public sealed record PlannedGroup(string? Title, string? Symbol, IReadOnlyList<s
 public sealed record IconPlan(
     string Typed, IReadOnlyList<PlannedGroup> Groups, string? Idea, IReadOnlyList<string> Corrected, bool Literal = false)
 {
+    /// <summary>
+    /// The word as typed, searched along with <see cref="Groups"/> when the correction is a guess: it may be a real word or a
+    /// name the dictionary does not have.
+    /// </summary>
+    public PlannedGroup? Written { get; init; }
+
+    /// <summary>There are icons named exactly as typed, so they are shown first.</summary>
+    public bool WrittenFound { get; init; }
+
     /// <summary>The first name asked.</summary>
     public string Term => Groups[0].Terms[0];
 
@@ -25,7 +34,9 @@ public sealed record IconPlan(
             if (Literal) return "Busqué lo que escribiste, tal cual.";
             if (!Interpreted) return null;
             var idea = Idea is null ? "" : $" ({Idea.ToLowerInvariant()})";
-            var understood = $"Entendí «{Term.Replace('-', ' ')}»{idea}.";
+            var meant = $"«{Term.Replace('-', ' ')}»{idea}";
+            if (WrittenFound) return $"Primero, los iconos de «{Typed}». ¿Quisiste decir {meant}?";
+            var understood = $"Entendí {meant}.";
             return Corrected.Count == 0 ? understood : $"{understood} Corregí {string.Join(" y ", Corrected.Select(w => $"«{w}»"))}.";
         }
     }
@@ -58,11 +69,15 @@ public static class IconQuery
     private static readonly Dictionary<string, IconIdea> ById = IconDictionary.Ideas.ToDictionary(i => i.Id, StringComparer.Ordinal);
     private static readonly Dictionary<string, IconIdea> Phrases = BuildPhrases();
 
-    /// <summary>Every word spelled right, in the order in which a correction prefers them.</summary>
+    /// <summary>Every word spelled right.</summary>
     private static readonly List<string> Vocabulary =
         [.. Phrases.Keys.SelectMany(p => p.Split(' ')).Concat(IconDictionary.OtherWords).Concat(Filler).Distinct(StringComparer.Ordinal)];
 
     private static readonly HashSet<string> Known = new(Vocabulary, StringComparer.Ordinal);
+
+    // Only the words of the ideas are corrected to: the other known ones are there to be left alone.
+    private static readonly List<string> Targets =
+        [.. Phrases.Keys.SelectMany(p => p.Split(' ')).Where(w => w.Length >= MinCorrected).Distinct(StringComparer.Ordinal)];
 
     /// <summary>The first name asked for a text.</summary>
     public static string Translate(string query) => Understand(query).Term;
@@ -83,18 +98,25 @@ public static class IconQuery
             mistakes.Add(words[i]);
         }
 
-        if (mistakes.Count == 0) return IconPlan.AsTyped(typed);
-        return Find(corrected) is { } found
-            ? Plan(typed, found, mistakes)
-            : new IconPlan(typed, [new PlannedGroup(null, null, [string.Join(' ', corrected)])], null, mistakes);
+        // A correction that leads to no idea is not worth changing what was typed.
+        if (mistakes.Count == 0 || Find(corrected) is not { } found) return IconPlan.AsTyped(typed);
+
+        // With one word there is nothing around it to confirm the guess.
+        var meaningful = words.Where(w => !Filler.Contains(w)).ToArray();
+        return meaningful.Length == 1 ? Guess(typed, meaningful[0], found, mistakes) : Plan(typed, found, mistakes);
     }
 
-    private static IconPlan Plan(string typed, IconIdea idea, IReadOnlyList<string> mistakes)
+    // The typed word takes one of the groups and one of the names, so the search does not grow past its limits.
+    private static IconPlan Guess(string typed, string word, IconIdea idea, IReadOnlyList<string> mistakes) =>
+        Plan(typed, idea, mistakes, MaxGroups - 1, MaxTerms - 1) with { Written = new PlannedGroup($"«{typed}»", null, [word]) };
+
+    private static IconPlan Plan(
+        string typed, IconIdea idea, IReadOnlyList<string> mistakes, int maxGroups = MaxGroups, int maxTerms = MaxTerms)
     {
-        IconIdea[] ideas = [idea, .. idea.Related.Take(MaxGroups - 1).Select(id => ById[id])];
+        IconIdea[] ideas = [idea, .. idea.Related.Take(maxGroups - 1).Select(id => ById[id])];
         List<PlannedGroup> groups = [];
         var used = new HashSet<string>(StringComparer.Ordinal);
-        var left = MaxTerms;
+        var left = maxTerms;
         for (var i = 0; i < ideas.Length; i++)
         {
             // Every idea still to come keeps room for at least one name.
@@ -132,15 +154,25 @@ public static class IconQuery
         var typed = words[at];
         if (typed.Length < MinCorrected || Known.Contains(typed) || Singular(typed) != typed || !typed.All(char.IsLetter)) return null;
 
-        var near = Vocabulary.Where(w => w.Length >= MinCorrected - 1 && SearchText.OneTypoApart(typed, w)).ToList();
-        // First the one that makes the whole text an idea, then the one that starts the same.
+        var near = Targets.Where(w => IsTypoOf(typed, w)).ToList();
+        // First the one that makes the whole text an idea; another word of the text may still need correcting.
         return near.FirstOrDefault(word =>
         {
             var tried = (string[])words.Clone();
             tried[at] = word;
             return Find(tried) is not null;
-        }) ?? near.OrderByDescending(w => w[0] == typed[0]).FirstOrDefault();
+        }) ?? near.FirstOrDefault();
     }
+
+    /// <summary>
+    /// One typo apart, leaving out what real words do all the time: starting differently («guitar» is not «quitar») and,
+    /// in short words, having one other letter («calor» is not «color»).
+    /// </summary>
+    private static bool IsTypoOf(string typed, string word) =>
+        word[0] == typed[0] && SearchText.OneTypoApart(typed, word)
+        && (typed.Length != word.Length || typed.Length > MinCorrected || IsSwap(typed, word));
+
+    private static bool IsSwap(string typed, string word) => typed.Zip(word).Count(pair => pair.First != pair.Second) == 2;
 
     private static Dictionary<string, IconIdea> BuildPhrases()
     {

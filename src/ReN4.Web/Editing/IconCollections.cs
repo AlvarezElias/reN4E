@@ -25,6 +25,9 @@ public static class IconCollections
     public static IReadOnlyList<string> Preferred { get; } =
         ["material-symbols", "tabler", "mdi", "ph", "lucide", "mingcute", "bi"];
 
+    /// <summary>Searched for a word as typed: the good ones and the logos of brands, which the guess may have missed.</summary>
+    public static IReadOnlyList<string> Written { get; } = [.. Preferred, "simple-icons"];
+
     /// <summary>Searched with «Solo animados».</summary>
     public static IReadOnlyList<string> Animated { get; } = ["svg-spinners", "line-md"];
 
@@ -93,6 +96,11 @@ public static class IconCollections
     }
 
     private static readonly (string, string)[] Opposites = [("left", "right"), ("up", "down"), ("in", "out")];
+
+    /// <summary>The names an icon of exactly <paramref name="word"/> goes by, brands and logos included.</summary>
+    public static IReadOnlyList<string> Spellings(string word) => [word, "brand-" + word, word + "-logo"];
+
+    public static bool IsNamed(string prefix, string name, string word) => Spellings(word).Contains(Variant(prefix, name).Name);
 
     /// <summary>
     /// The icons found for one idea as they are shown: one filled and one outlined drawing per family and name, the exact

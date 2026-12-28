@@ -93,11 +93,20 @@ public class IconVariantTests
     [InlineData("check", "mdi:check-in-out")]
     public void Lo_que_el_pedido_no_orienta_se_queda(string term, string icon) => Assert.Equal([icon], Arranged(term, icon));
 
+    [Theory]
+    [InlineData("tabler", "brand-vimeo", true)]
+    [InlineData("ph", "tiktok-logo", false)]
+    [InlineData("mdi", "vimeo-outline", true)]
+    [InlineData("mdi", "vimeo-off", false)]
+    public void Un_nombre_exacto_admite_las_formas_de_las_marcas(string prefix, string name, bool vimeo) =>
+        Assert.Equal(vimeo, IconCollections.IsNamed(prefix, name, "vimeo"));
+
     [Fact]
     public void La_lista_de_colecciones_buenas_tiene_nombres_validos_y_entra_en_el_maximo_del_host()
     {
         Assert.InRange(IconCollections.Preferred.Count, 5, 8);
         Assert.Equal(IconCollections.Preferred.Count, IconCollections.Preferred.Distinct().Count());
-        Assert.All(IconCollections.Preferred.Concat(IconCollections.Animated), p => Assert.Matches("^[a-z0-9]+(-[a-z0-9]+)*$", p));
+        Assert.All(IconCollections.Written.Concat(IconCollections.Animated), p => Assert.Matches("^[a-z0-9]+(-[a-z0-9]+)*$", p));
+        Assert.InRange(IconCollections.Written.Count, 1, 16);
     }
 }

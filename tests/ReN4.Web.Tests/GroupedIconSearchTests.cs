@@ -52,6 +52,52 @@ public class GroupedIconSearchTests
         Assert.Null(online.Plan!.Explanation);
     }
 
+    private const string Written = Preferred + ",simple-icons";
+
+    [Fact]
+    public async Task Una_correccion_dudosa_cuesta_una_busqueda_mas_y_sin_coincidencias_no_ocupa_lugar()
+    {
+        var (online, host) = Make(h => h.Found = (term, _) => term == "volumne" ? [] : [$"mdi:{term}"]);
+
+        await online.SearchAsync("volumne", ImageFilter.Icons);
+
+        var searches = Searches(host);
+        Assert.InRange(searches.Count, 2, IconQuery.MaxTerms);
+        var written = Assert.Single(searches, s => s.EndsWith(Written, StringComparison.Ordinal));
+        Assert.Equal(["volumne"], Terms([written]));
+        Assert.All(searches, s => Assert.Contains("prefixes=", s));
+        Assert.Equal("Volumen", Titles(online)[0]);
+        Assert.DoesNotContain("«volumne»", Titles(online));
+        Assert.Equal("Entendí «volume» (volumen). Corregí «volumne».", online.Plan!.Explanation);
+    }
+
+    [Fact]
+    public async Task Si_hay_iconos_con_el_nombre_escrito_van_primero_y_la_correccion_despues()
+    {
+        var (online, _) = Make(h => h.Found = (term, _) =>
+            term == "cuatro" ? ["mdi:cuatro-puertas", "tabler:brand-cuatro"] : [$"mdi:{term}"]);
+
+        await online.SearchAsync("cuatro", ImageFilter.Icons);
+
+        Assert.Equal("«cuatro»", Titles(online)[0]);
+        Assert.Equal("tabler:brand-cuatro", Icons(online)[0]);
+        Assert.Equal("Cuadrado", Titles(online)[1]);
+        Assert.InRange(Titles(online).Length, 2, IconQuery.MaxGroups);
+        Assert.Equal("Primero, los iconos de «cuatro». ¿Quisiste decir «square» (cuadrado)?", online.Plan!.Explanation);
+    }
+
+    [Fact]
+    public async Task Si_lo_escrito_solo_trae_parecidos_quedan_despues_de_la_correccion()
+    {
+        var (online, _) = Make(h => h.Found = (term, _) => term == "cuatro" ? ["mdi:cuatro-puertas"] : [$"mdi:{term}"]);
+
+        await online.SearchAsync("cuatro", ImageFilter.Icons);
+
+        Assert.Equal("Cuadrado", Titles(online)[0]);
+        Assert.Equal("«cuatro»", Titles(online)[^1]);
+        Assert.StartsWith("Entendí «square»", online.Plan!.Explanation);
+    }
+
     [Fact]
     public async Task Como_mucho_tres_busquedas_a_la_vez()
     {

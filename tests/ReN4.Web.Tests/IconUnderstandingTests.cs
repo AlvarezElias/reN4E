@@ -217,13 +217,63 @@ public class IconUnderstandingTests
     }
 
     [Fact]
-    public void Un_texto_corregido_que_no_es_una_idea_es_un_solo_grupo()
+    public void Una_correccion_que_no_lleva_a_una_idea_no_cambia_lo_escrito()
     {
         var plan = IconQuery.Understand("keyboad kavorka");
 
-        Assert.Equal(["keyboard kavorka"], Assert.Single(plan.Groups).Terms);
-        Assert.Equal("Entendí «keyboard kavorka». Corregí «keyboad».", plan.Explanation);
+        Assert.Equal(["keyboad kavorka"], Assert.Single(plan.Groups).Terms);
+        Assert.Empty(plan.Corrected);
+        Assert.Null(plan.Explanation);
     }
+
+    // Real words and names, none of them taken from the dictionary, one typo away from something in it.
+    [Theory]
+    [InlineData("guitar drone shark shape tiger glove quiet watch truck snake castle laser vimeo ollama honda logic tesla viber framer react mario")]
+    [InlineData("alive alter apply arise aware bench blame blank block bloom bound brake breed bring broad brush cargo carry cause charm chase cheek chose clash")]
+    [InlineData("clean climb clone coast cover crack crane crash cream crush debut drain drama drawn dread drown elect entry exist faint feast flank flesh flock")]
+    [InlineData("flood flush found frost fully funny grade grain grand grape grave grind groom gross guild hound joint leave liver loser lover loyal march metal")]
+    [InlineData("month mound noble olive peace pedal polar porch pound prone punch purse quilt quite ranch rapid ratio relay repay saint sandy scare scent score")]
+    [InlineData("shade shake shall share sharp shave sheep shelf shoot shore short shout shown skill slate sleek smell snack solar spare stage stain stale stall")]
+    [InlineData("stand stare stark state steak steal steep stick stock stove stuck sugar swamp sweep swell tasty thigh three tough trace trait tread trick unite")]
+    [InlineData("huevo volar techo calor poner trafico tunel tabla abajo aguja ahora andar anual araña arroz autor avena barro blando breve cabra calle calma")]
+    [InlineData("capaz causa cerca cerro ciego cisne clara clavo cobre cocer coger conde costa creer cuanto cueva")]
+    [InlineData("arc asana dell epic gitea hubspot kafka kotlin nokia nvidia opera roblox roku stripe supabase venmo vercel weibo wix xiaomi yarn zelle zorin cisco flipboard pocket tinder xsplit yammer")]
+    public void Palabras_y_marcas_ajenas_al_diccionario_no_se_corrigen(string words)
+    {
+        var corrected = words.Split(' ')
+            .Select(word => (word, plan: IconQuery.Understand(word)))
+            .Where(x => x.plan.Corrected.Count > 0)
+            .Select(x => $"{x.word} -> {x.plan.Term}")
+            .ToList();
+
+        Assert.Empty(corrected);
+    }
+
+    // Some real words still look like a typo of another: then what was written is searched as well.
+    [Theory]
+    [InlineData("volumne")]
+    [InlineData("grill")]
+    [InlineData("widow")]
+    [InlineData("camino")]
+    [InlineData("cuatro")]
+    [InlineData("columna")]
+    public void Una_correccion_de_una_sola_palabra_busca_tambien_lo_escrito(string word)
+    {
+        var plan = IconQuery.Understand($"icono {word}");
+
+        Assert.Single(plan.Corrected);
+        Assert.Equal([word], plan.Written!.Terms);
+        Assert.InRange(plan.Groups.Count, 1, IconQuery.MaxGroups - 1);
+        Assert.InRange(plan.Groups.Sum(g => g.Terms.Count), 1, IconQuery.MaxTerms - 1);
+    }
+
+    [Theory]
+    [InlineData("fast foward")]
+    [InlineData("bajar volmen")]
+    [InlineData("pantala compelta")]
+    [InlineData("adelantar")]
+    [InlineData("Kavorka")]
+    public void Sin_duda_no_se_busca_nada_mas(string query) => Assert.Null(IconQuery.Understand(query).Written);
 
     [Fact]
     public void Lo_pedido_tal_cual_no_se_interpreta()

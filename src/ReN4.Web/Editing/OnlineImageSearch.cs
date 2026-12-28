@@ -307,27 +307,35 @@ public sealed class OnlineImageSearch : IDisposable
         var plan = Plan!;
         var widened = _widened;
         var animated = Options.Animated;
-        var answers = await Task.WhenAll(plan.Groups.Select(group => AskGroupAsync(group, widened, animated, ct)));
+        IReadOnlyList<PlannedGroup> asked = plan.Written is { } written ? [.. plan.Groups, written] : plan.Groups;
+        var answers = await Task.WhenAll(asked.Select(group => AskGroupAsync(group, group == plan.Written, widened, animated, ct)));
         ct.ThrowIfCancellationRequested();
+
+        var results = asked.Zip(answers, (group, answer) => (Group: group, Found: (IReadOnlyList<OnlineIconRef>)
+            [.. answer.Where(r => r.IsOk).SelectMany(r => r.Value!.Icons).Where(i => !animated || i.Animated)])).ToList();
+        // The word as typed goes after the ideas it might have meant, unless some icon is called exactly that.
+        var exact = plan.Written is { } word && results[^1].Found.Any(i => IconCollections.IsNamed(i.Prefix, i.Name, word.Terms[0]));
+        if (exact) results = [results[^1], .. results[..^1]];
 
         List<IconGroup> groups = [];
         var listed = new HashSet<(string, string)>();
-        foreach (var (group, results) in plan.Groups.Zip(answers))
+        foreach (var (group, found) in results)
         {
-            var found = results.Where(r => r.IsOk).SelectMany(r => r.Value!.Icons).Where(i => !animated || i.Animated).ToList();
+            var names = group == plan.Written ? IconCollections.Spellings(group.Terms[0]) : group.Terms;
             // An icon belongs to the first idea that has it.
-            var icons = IconCollections.Arrange(found, group.Terms).Where(i => listed.Add((i.Prefix, i.Name))).ToList();
+            var icons = IconCollections.Arrange(found, names).Where(i => listed.Add((i.Prefix, i.Name))).ToList();
             if (icons.Count > 0) groups.Add(new IconGroup(group, found, icons));
         }
 
         var failures = answers.SelectMany(r => r).Where(r => !r.IsOk).ToList();
         if (groups.Count == 0 && failures.Count > 0) return failures[0].Fail<IReadOnlyList<IconGroup>>();
         Partial = failures.Count > 0;
+        Plan = plan with { WrittenFound = exact };
         return ApiResult<IReadOnlyList<IconGroup>>.Ok(groups);
     }
 
     private async Task<IReadOnlyList<ApiResult<OnlineSearchResult>>> AskGroupAsync(
-        PlannedGroup group, IReadOnlyList<IconGroup>? widened, bool animated, CancellationToken ct)
+        PlannedGroup group, bool asWritten, IReadOnlyList<IconGroup>? widened, bool animated, CancellationToken ct)
     {
         if (widened is not null)
         {
@@ -335,11 +343,12 @@ public sealed class OnlineImageSearch : IDisposable
             return [ApiResult<OnlineSearchResult>.Ok(new OnlineSearchResult(kept)), await AskHostAsync(group.Terms[0], null, ct)];
         }
 
-        var collections = animated ? IconCollections.Animated : IconCollections.Preferred;
+        var collections = animated ? IconCollections.Animated : asWritten ? IconCollections.Written : IconCollections.Preferred;
         var results = await Task.WhenAll(group.Terms.Select(name => AskHostAsync(name, collections, ct)));
         // Nothing in the good collections: the first name is looked for in all of them.
         var nothing = results.Any(r => r.IsOk) && results.All(r => !r.IsOk || r.Value!.Icons.Count == 0);
-        return nothing && !animated ? [.. results, await AskHostAsync(group.Terms[0], null, ct)] : results;
+        // The guess costs one search and no more.
+        return nothing && !animated && !asWritten ? [.. results, await AskHostAsync(group.Terms[0], null, ct)] : results;
     }
 
     private async Task<ApiResult<OnlineSearchResult>> AskHostAsync(string name, IReadOnlyList<string>? prefixes, CancellationToken ct)
