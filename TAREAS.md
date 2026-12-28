@@ -65,7 +65,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T35 | [Paleta de colores del editor](docs/paleta.md) | ren4-ux y ren4-motion (Opus · medium) | T34 | integrada, falta probar con el N4E |
 | T36 | [Imágenes del Mac](#t36--imágenes-del-mac-t34-etapa-4): un solo buscador, subir, arrastrar y pegar | ren4-dev (Sonnet · high) | T34 | integrada, sin probar por el usuario |
 | T37 | [Imágenes de internet](#t37--imágenes-de-internet-t34-etapa-5): Iconify y GIPHY en el mismo campo | ren4-dev (Sonnet · high) | T36 | integrada, sin probar por el usuario |
-| T38 | [Índice de atajos comunes](#t38--índice-de-atajos-comunes) en el buscador de acciones y letra más grande | ren4-dev (Sonnet · medium) | T34 | en curso |
+| T38 | [Índice de atajos comunes](#t38--índice-de-atajos-comunes) en el buscador de acciones y letra más grande | ren4-dev (Sonnet · medium) | T34 | integrada en `develop`, sin probar por el usuario |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -89,6 +89,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 | 2026-12-27 | T36 en `main` por el PR 7 e instalada por la actualización automática a las 21:25 (`a086d19`). |
 | 2026-12-27 | Corregido el pendiente de T37 en `PanelAnimation.cs` (`c466079`): el equipo cuenta los cuadros antes de preguntar al códec, y un archivo armado pasa de 20 s a unos 0,1 s. 2 496 tests en una corrida: 2 484 pasan y 12 manuales omitidos. Sin probar en el N4E. |
 | 2026-12-28 | T38 especificada y lanzada. El usuario quiso hacer zoom con una perilla: el buscador no encontró «zoom», «restablecer» ni «display», y tardó más de 5 minutos. |
+| 2026-12-28 | T38 integrada en `develop` (`2d4a602`): 2 575 tests, 2 563 pasan y 12 manuales omitidos. La revisión pidió una ronda: una combinación se ponía primera al buscar «canción» y Enter reescribía tres gestos. Se corrigió además que las flechas perdían las marcas fn y teclado numérico, que los atajos de escritorios y Mission Control suelen exigir. Sin probar en el Mac: ningún atajo del índice, en especial los de Control y flechas. |
   - Acciones: 849 convertidas (antes 244), 48 con aviso, 450 no soportadas y 48 ignoradas. Los 63 perfiles cargan sin errores.
   - Lo que queda son sobre todo complementos y acciones del sistema sin equivalente.
   - `profile.rotate`: 65 de 94 no tienen `ProfileUUID` (¿"siguiente perfil"? reN4 no tiene esa acción) y 29 apuntan a perfiles que no están en el respaldo. Para T10. |
