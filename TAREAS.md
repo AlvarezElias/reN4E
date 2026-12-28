@@ -65,6 +65,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T35 | [Paleta de colores del editor](docs/paleta.md) | ren4-ux y ren4-motion (Opus · medium) | T34 | integrada, falta probar con el N4E |
 | T36 | [Imágenes del Mac](#t36--imágenes-del-mac-t34-etapa-4): un solo buscador, subir, arrastrar y pegar | ren4-dev (Sonnet · high) | T34 | integrada, sin probar por el usuario |
 | T37 | [Imágenes de internet](#t37--imágenes-de-internet-t34-etapa-5): Iconify y GIPHY en el mismo campo | ren4-dev (Sonnet · high) | T36 | integrada, sin probar por el usuario |
+| T38 | [Índice de atajos comunes](#t38--índice-de-atajos-comunes) en el buscador de acciones y letra más grande | ren4-dev (Sonnet · medium) | T34 | en curso |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -87,6 +88,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 | 2026-12-27 | T37 integrada en `develop` (`923c9b0`): 2 494 tests, 2 482 pasan y 12 manuales omitidos. La revisión con Opus pidió dos rondas, las dos por las miniaturas quietas: un GIF armado dejaba el host calculando durante segundos o minutos. Probada en el navegador con proveedores simulados, sin red ni equipo. Sin probar: guardar la clave de GIPHY desde el formulario y con archivo `.key` (por eso queda sin marcar un criterio), «Cancelar» con clic, Iconify y GIPHY reales, los `line-md` reales, Safari, VoiceOver, arrastre desde Finder, ⌘V y el movimiento reducido de macOS. Pendientes: `PanelAnimation.cs` pregunta `codec.FrameCount` sin contar antes (mismo costo cuadrático en el camino del equipo, anterior a T37); el aviso fijo de abajo puede tapar celdas, incluida la enfocada; «No hay nada en tu Mac…» sigue a la vista después de buscar en internet; una sugerencia común apaga «Solo animados» y una animada lo prende. Con la máquina muy cargada fallan a veces tests de tiempos que no son de T37 (`ProcessRunnerTests`, `AudioControlTests`, `OfflineWatchTests`); solos pasan. |
 | 2026-12-27 | T36 en `main` por el PR 7 e instalada por la actualización automática a las 21:25 (`a086d19`). |
 | 2026-12-27 | Corregido el pendiente de T37 en `PanelAnimation.cs` (`c466079`): el equipo cuenta los cuadros antes de preguntar al códec, y un archivo armado pasa de 20 s a unos 0,1 s. 2 496 tests en una corrida: 2 484 pasan y 12 manuales omitidos. Sin probar en el N4E. |
+| 2026-12-28 | T38 especificada y lanzada. El usuario quiso hacer zoom con una perilla: el buscador no encontró «zoom», «restablecer» ni «display», y tardó más de 5 minutos. |
   - Acciones: 849 convertidas (antes 244), 48 con aviso, 450 no soportadas y 48 ignoradas. Los 63 perfiles cargan sin errores.
   - Lo que queda son sobre todo complementos y acciones del sistema sin equivalente.
   - `profile.rotate`: 65 de 94 no tienen `ProfileUUID` (¿"siguiente perfil"? reN4 no tiene esa acción) y 29 apuntan a perfiles que no están en el respaldo. Para T10. |
@@ -1125,3 +1127,25 @@ Iconify y GIPHY se suman al campo del selector de T36 y desaparecen las entradas
 - Los criterios de la [etapa 5](docs/rediseno.md#etapa-5--imágenes-de-internet-hecha). La lógica (qué fuente se consulta y con qué término, estados por fuente, «gana lo último», qué se avisa, cuántas se muestran) vive en clases de `Editing/` con tests.
 - Con tests: abrir, escribir, cambiar de filtro y conectar GIPHY no hacen ninguna solicitud de búsqueda ni de miniatura en línea.
 - Verificado en el navegador con un `REN4_HOME` temporal y proveedores simulados (`HostOptions.OnlineIconsHandler` y `GiphyClient`, con un lanzador temporal fuera del repo), con demoras de 0, 400 y 2500 ms, a 1350×900 y 600 px, en claro y oscuro.
+
+## T38 · Índice de atajos comunes
+
+Pedido del usuario (2026-12-28): configurar el zoom en la perilla 3 le llevó más de 5 minutos. El buscador no dio nada con «zoom», «display» ni «reestablecer», y en «Ver todas las acciones» la letra de los títulos se pierde. «Zoom» hoy existe solo al buscar en «Al girar», y ⌘0 no existe.
+
+**Alcance:** en `src/ReN4.Web/`, `Editing/ActionSearch.cs` y un archivo nuevo para el índice, `ActionFinder.razor`, `ControlPanel.razor` y `ActionPart.razor` en lo necesario, y los estilos; `tests/ReN4.Web.Tests/`; `docs/editor.md`. Sin paquetes, sin red y sin cambios en el host ni en el formato de perfiles.
+
+1. **Índice de atajos comunes** de macOS, en un solo lugar del código, con categoría, nombre, atajo, texto para la tecla y palabras en español e inglés. Categorías: Zoom, Edición, Navegador, Ventanas y escritorios, Finder, Captura y Sistema. Incluye los que hoy ya están. Solo atajos que valen en todo el sistema o en casi cualquier app; **nada propio de una app** (VS Code, Zoom, Meet…). Cada atajo debe poder ejecutarse con las teclas de `KeyCodes`.
+2. **Sinónimos:** «restablecer», «reestablecer», «resetear», «reset», «tamaño original» y «100» encuentran ⌘0; «display» y «monitor» encuentran el brillo de la pantalla; «zoom», «acercar», «alejar», «agrandar» y «achicar» encuentran el zoom.
+3. **Resultados relacionados:** «zoom» ofrece acercar (⌘+, `cmd+=`), alejar (⌘−) y restablecer (⌘0) desde cualquier parte: tecla (al presionar, al mantener, al soltar), perilla (presionar, cada lado, girar), pantalla y estados. En un lado de la perilla va primero el que corresponde a ese lado. Lo mismo para los demás grupos con pares.
+4. **Combinaciones para perilla:** en cualquier parte de una perilla (no en teclas, y sin mezclar estados), una sola elección configura girar y presionar. Como mínimo «Zoom completo» (⌘− y ⌘+, presionar ⌘0), volumen (presionar silencia), música (presionar reproduce o pausa) y pestañas del navegador. El detalle dice qué hará cada gesto y avisa si reemplaza algo que ya tenía. Un solo Deshacer revierte todo.
+5. **Explorar sin escribir:** «Ver todas las acciones» incluye el índice por categorías, con el atajo a la vista. En «Al girar», que hoy no tiene esa lista, se pueden ver todos los pares y combinaciones. Se usa con teclado.
+6. **Letra:** el título «Ver todas las acciones», los títulos de cada grupo y sus opciones se leen de un vistazo (tamaño de texto normal o mayor y contraste de texto principal, no atenuado), en los temas Lima, Medianoche y Brasa, claro y oscuro.
+
+**Aceptación:**
+
+- Build sin warnings y todos los tests en verde; al menos 15 tests nuevos.
+- Casos: «zoom», «restablecer», «reestablecer», «display», «acercar» y «cmd 0» en tecla, al presionar una perilla y en cada lado; «Zoom completo» deja las tres acciones y un Deshacer las quita; ningún atajo del índice usa una tecla que `KeyCodes` no conozca ni está repetido; las búsquedas que hoy funcionan siguen dando lo mismo en primer lugar.
+- Verificado en el navegador con un `REN4_HOME` temporal y `--offline`, a 1350×900 y 600 px.
+
+Nota: los atajos con signos (⌘+, ⌘−) se aprietan por posición física de un teclado US. El usuario usa «ABC», así que coinciden; con otra distribución habría que revisarlo aparte.
+
