@@ -81,8 +81,8 @@ internal sealed class FakeIconifyHandler : HttpMessageHandler
 
         if (path == "/search")
         {
-            var prefix = query["prefixes"];
-            var hits = SearchHits.Where(h => prefix is null || h.StartsWith(prefix + ":", StringComparison.Ordinal));
+            var prefixes = query["prefixes"]?.Split(',');
+            var hits = SearchHits.Where(h => prefixes is null || prefixes.Contains(h.Split(':')[0]));
             return Json(JsonSerializer.Serialize(new { icons = hits.ToArray(), total = SearchHits.Count }));
         }
 
@@ -279,6 +279,92 @@ public class OnlineIconTests
 
         using var notOffered = await client.GetAsync("/api/icons/online/search?q=a&prefix=gpl");
         Assert.Equal(HttpStatusCode.NotFound, notOffered.StatusCode);
+    }
+
+    private static List<string> Names(JsonElement result) =>
+        [.. result.GetProperty("icons").EnumerateArray().Select(i => $"{i.GetProperty("prefix").GetString()}:{i.GetProperty("name").GetString()}")];
+
+    [Fact]
+    public async Task La_busqueda_en_varias_colecciones_consulta_solo_las_que_se_ofrecen()
+    {
+        var handler = new FakeIconifyHandler();
+        await using var host = await Start(handler);
+        var client = await host.LoginAsync();
+
+        var result = await GetAsync(client, "/api/icons/online/search?q=a&prefixes=lucide,gpl,flags,mdi,noexiste,lucide&limit=64");
+
+        Assert.Equal(["mdi:circle", "lucide:dot", "mdi:square"], Names(result));
+        var search = Assert.Single(handler.Requests, r => r.RequestUri!.AbsolutePath == "/search");
+        Assert.Equal("?query=a&limit=84&prefixes=lucide,mdi", search.RequestUri!.Query);
+        Assert.Equal(1, handler.Count("/mdi.json"));
+        Assert.Equal(1, handler.Count("/lucide.json"));
+        Assert.Equal(0, handler.Count("/gpl.json"));
+        Assert.Equal(0, handler.Count("/flags.json"));
+    }
+
+    [Fact]
+    public async Task La_lista_de_colecciones_no_trae_iconos_de_otras_aunque_el_servicio_los_mande()
+    {
+        var handler = new FakeIconifyHandler();
+        handler.Override = request => request.RequestUri!.AbsolutePath switch
+        {
+            "/collections" => FakeIconifyHandler.Json(FakeIconifyHandler.Collections),
+            "/search" => FakeIconifyHandler.Json("""{"icons":["lucide:dot","mdi:circle"]}"""),
+            _ => FakeIconifyHandler.Json("""{"icons":{"circle":{"body":"<circle cx=\"12\" cy=\"12\" r=\"8\"/>"}},"width":24,"height":24}"""),
+        };
+        await using var host = await Start(handler);
+        var client = await host.LoginAsync();
+
+        var result = await GetAsync(client, "/api/icons/online/search?q=a&prefixes=mdi");
+
+        Assert.Equal(["mdi:circle"], Names(result));
+    }
+
+    [Fact]
+    public async Task Sin_ninguna_coleccion_ofrecida_la_lista_vuelve_vacia_sin_buscar()
+    {
+        var handler = new FakeIconifyHandler();
+        await using var host = await Start(handler);
+        var client = await host.LoginAsync();
+
+        var result = await GetAsync(client, "/api/icons/online/search?q=a&prefixes=gpl,noexiste");
+
+        Assert.Empty(Names(result));
+        Assert.Equal(0, handler.Count("/search"));
+    }
+
+    [Theory]
+    [InlineData("mdi,../x")]
+    [InlineData("mdi,")]
+    [InlineData(",")]
+    [InlineData("MDI")]
+    [InlineData("mdi%26limit=999")]
+    [InlineData("a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q")]
+    public async Task Una_lista_de_colecciones_mal_formada_o_muy_larga_se_rechaza_sin_salir_a_la_red(string prefixes)
+    {
+        var handler = new FakeIconifyHandler();
+        await using var host = await Start(handler);
+        var client = await host.LoginAsync();
+
+        using var response = await client.GetAsync("/api/icons/online/search?q=a&prefixes=" + prefixes);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Empty(handler.Requests);
+    }
+
+    [Fact]
+    public async Task No_se_admiten_prefix_y_prefixes_juntos_y_dieciseis_colecciones_si()
+    {
+        var handler = new FakeIconifyHandler();
+        await using var host = await Start(handler);
+        var client = await host.LoginAsync();
+
+        using var both = await client.GetAsync("/api/icons/online/search?q=a&prefix=mdi&prefixes=lucide");
+        Assert.Equal(HttpStatusCode.BadRequest, both.StatusCode);
+        Assert.Empty(handler.Requests);
+
+        var sixteen = await GetAsync(client, "/api/icons/online/search?q=a&prefixes=mdi,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p");
+        Assert.Equal(["mdi:circle", "mdi:square"], Names(sixteen));
     }
 
     [Theory]
@@ -576,6 +662,62 @@ public class OnlineIconTests
 
         Assert.False(result.IsSuccess);
         Assert.Contains("tardó demasiado", result.Error);
+    }
+
+    /// <summary>Every search finds eight icons of its own in each of two collections.</summary>
+    private static FakeIconifyHandler Endless()
+    {
+        var handler = new FakeIconifyHandler();
+        handler.Override = request =>
+        {
+            var uri = request.RequestUri!;
+            var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+            if (uri.AbsolutePath == "/collections") return FakeIconifyHandler.Json(FakeIconifyHandler.Collections);
+            if (uri.AbsolutePath == "/search")
+            {
+                var hits = new[] { "mdi", "lucide" }.SelectMany(p => Enumerable.Range(0, 8).Select(i => $"{p}:{query["query"]}-{i}"));
+                return FakeIconifyHandler.Json(JsonSerializer.Serialize(new { icons = hits.ToArray(), total = 16 }));
+            }
+
+            var icons = query["icons"]!.Split(',').ToDictionary(n => n, _ => new { body = """<circle cx="12" cy="12" r="8"/>""" });
+            return FakeIconifyHandler.Json(JsonSerializer.Serialize(new { prefix = uri.AbsolutePath.Trim('/')[..^5], icons, width = 24, height = 24 }));
+        };
+        return handler;
+    }
+
+    [Theory]
+    [InlineData(4)]
+    [InlineData(20)]
+    public async Task Busquedas_simultaneas_que_pasan_el_limite_de_la_cache_llegan_completas(int cacheSize)
+    {
+        var catalog = new OnlineIconCatalog(new OnlineIconClient(Endless()), new FakeClock(), cacheSize: cacheSize);
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 12).Select(i => catalog.SearchAsync($"q{i}", null, 40, CancellationToken.None)));
+
+        Assert.All(results, r => Assert.Equal(16, r.Value!.Count));
+    }
+
+    [Fact]
+    public async Task Al_pasar_el_limite_salen_de_la_cache_los_iconos_mas_viejos()
+    {
+        var handler = Endless();
+        var clock = new FakeClock();
+        var catalog = new OnlineIconCatalog(new OnlineIconClient(handler), clock, cacheSize: 40);
+        async Task<int> Downloads(string query)
+        {
+            var before = handler.Count("/mdi.json") + handler.Count("/lucide.json");
+            Assert.Equal(16, (await catalog.SearchAsync(query, null, 40, CancellationToken.None)).Value!.Count);
+            clock.Advance(TimeSpan.FromMinutes(1));
+            return handler.Count("/mdi.json") + handler.Count("/lucide.json") - before;
+        }
+
+        Assert.Equal(2, await Downloads("a"));
+        Assert.Equal(2, await Downloads("b"));
+        Assert.Equal(2, await Downloads("c"));
+
+        Assert.Equal(0, await Downloads("c"));
+        Assert.Equal(0, await Downloads("b"));
+        Assert.NotEqual(0, await Downloads("a"));
     }
 
     [Fact]

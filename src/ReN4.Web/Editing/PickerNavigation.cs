@@ -23,11 +23,16 @@ public static class PickerNavigation
     }
 
     /// <summary>Null when the key is not a movement.</summary>
-    public static PickerCell? Move(IReadOnlyList<int> counts, PickerCell cell, string key, int columns)
+    public static PickerCell? Move(IReadOnlyList<int> counts, PickerCell cell, string key, int columns) =>
+        Move(counts, cell, key, [.. Enumerable.Repeat(columns, counts.Count)]);
+
+    /// <param name="sectionColumns">How many cells wide each section is on screen.</param>
+    public static PickerCell? Move(IReadOnlyList<int> counts, PickerCell cell, string key, IReadOnlyList<int> sectionColumns)
     {
         if (cell.Section < 0 || cell.Section >= counts.Count) return null;
         var (section, index) = (cell.Section, cell.Index);
         var count = counts[section];
+        var columns = sectionColumns[section];
         var column = index % columns;
         switch (key)
         {
@@ -36,7 +41,7 @@ public static class PickerNavigation
                 if (index / columns < (count - 1) / columns) return cell with { Index = Math.Min(index + columns, count - 1) };
                 for (var next = section + 1; next < counts.Count; next++)
                 {
-                    if (counts[next] > 0) return new PickerCell(next, Math.Min(column, counts[next] - 1));
+                    if (counts[next] > 0) return new PickerCell(next, Math.Min(column, Math.Min(sectionColumns[next], counts[next]) - 1));
                 }
 
                 return cell;
@@ -45,8 +50,9 @@ public static class PickerNavigation
                 for (var previous = section - 1; previous >= 0; previous--)
                 {
                     if (counts[previous] <= 0) continue;
-                    var lastRow = (counts[previous] - 1) / columns * columns;
-                    return new PickerCell(previous, Math.Min(lastRow + column, counts[previous] - 1));
+                    var width = sectionColumns[previous];
+                    var lastRow = (counts[previous] - 1) / width * width;
+                    return new PickerCell(previous, Math.Min(lastRow + Math.Min(column, width - 1), counts[previous] - 1));
                 }
 
                 return PickerCell.Field;

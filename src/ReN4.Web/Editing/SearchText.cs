@@ -30,7 +30,7 @@ public static class SearchText
     }
 
     /// <summary>One letter changed, missing, extra or swapped with the next one.</summary>
-    private static bool OneTypoApart(string a, string b)
+    internal static bool OneTypoApart(string a, string b)
     {
         if (Math.Abs(a.Length - b.Length) > 1) return false;
         var start = 0;

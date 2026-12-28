@@ -8,6 +8,32 @@ public sealed class OnlineOptions
     public string Color { get; set; } = ApiClient.OnlineDefaultColor;
 
     public bool Animated { get; set; }
+
+    /// <summary>«Relleno» or «Línea»; null shows both.</summary>
+    public IconStyle? Style { get; set; }
+}
+
+/// <summary>The icons found for one idea of a search.</summary>
+public sealed class IconGroup(PlannedGroup planned, IReadOnlyList<OnlineIconRef> found, IReadOnlyList<OnlineIconRef> icons)
+{
+    public PlannedGroup Planned => planned;
+
+    /// <summary>Everything the collections answered, variants included.</summary>
+    public IReadOnlyList<OnlineIconRef> Found => found;
+
+    /// <summary>What can be shown: see <see cref="IconCollections.Arrange"/>.</summary>
+    public IReadOnlyList<OnlineIconRef> Icons => icons;
+
+    /// <summary>Rows of the grid on screen: two, and two more with each «Ver más».</summary>
+    public int Rows { get; private set; } = 2;
+
+    public IReadOnlyList<OnlineIconRef> Matching(IconStyle? style) =>
+        style is null ? icons : [.. icons.Where(i => IconCollections.Variant(i.Prefix, i.Name).Style == style)];
+
+    /// <summary>The icons of the rows on screen when a row holds <paramref name="columns"/>.</summary>
+    public IReadOnlyList<OnlineIconRef> Visible(IconStyle? style, int columns) => [.. Matching(style).Take(Rows * columns)];
+
+    public void More() => Rows += 2;
 }
 
 /// <summary>
@@ -19,8 +45,17 @@ public sealed class OnlineImageSearch : IDisposable
     public const int IconifyMaxLength = 100;
     public const int GiphyMaxLength = 50;
 
+    /// <summary>Icons asked for each name: enough to fill the rows once the variants are put together.</summary>
+    public const int IconsPerTerm = 64;
+
+    /// <summary>Searches of icons the host is doing at once, at most.</summary>
+    public const int ParallelSearches = 3;
+
     private readonly ApiClient _api;
     private readonly CancellationTokenSource _closed = new();
+    private readonly SemaphoreSlim _slots = new(ParallelSearches);
+    /// <summary>What a search in every collection adds to; null searches the preferred ones.</summary>
+    private IReadOnlyList<IconGroup>? _widened;
     private Task? _settings;
     private int _request;
 
@@ -28,7 +63,7 @@ public sealed class OnlineImageSearch : IDisposable
     {
         _api = api;
         Options = options;
-        Iconify = new OnlineSource<OnlineIconRef>(IconifyMaxLength, FetchIconsAsync);
+        Iconify = new OnlineSource<IconGroup>(IconifyMaxLength, FetchIconsAsync);
         Giphy = new OnlineSource<GiphyItem>(GiphyMaxLength, FetchGifsAsync);
         Iconify.Changed += Notify;
         Giphy.Changed += Notify;
@@ -36,7 +71,17 @@ public sealed class OnlineImageSearch : IDisposable
 
     public OnlineOptions Options { get; }
 
-    public OnlineSource<OnlineIconRef> Iconify { get; }
+    /// <summary>The results of Iconify, one group per idea.</summary>
+    public OnlineSource<IconGroup> Iconify { get; }
+
+    /// <summary>How the last text for Iconify was read.</summary>
+    public IconPlan? Plan { get; private set; }
+
+    /// <summary>Part of the last search of icons did not answer; what arrived is shown.</summary>
+    public bool Partial { get; private set; }
+
+    /// <summary>The icons on screen come from every collection.</summary>
+    public bool AllCollections => _widened is not null;
 
     public OnlineSource<GiphyItem> Giphy { get; }
 
@@ -97,12 +142,36 @@ public sealed class OnlineImageSearch : IDisposable
         await LoadSettingsAsync();
         if (request != _request || _closed.IsCancellationRequested) return;
 
-        var icons = filter == ImageFilter.Gifs ? Task.CompletedTask : AskIconifyAsync(IconQuery.Translate(typed));
+        var icons = filter == ImageFilter.Gifs ? Task.CompletedTask : AskIconifyAsync(IconQuery.Understand(typed));
         var gifs = filter == ImageFilter.Icons ? Task.CompletedTask : AskGiphyAsync(typed);
         await Task.WhenAll(icons, gifs);
     }
 
-    public Task RetryIconifyAsync() => Iconify.Term is { } term ? AskAgainAsync(() => AskIconifyAsync(term)) : Task.CompletedTask;
+    public Task RetryIconifyAsync() => Iconify.Term is not null && Plan is { } plan ? AskAgainAsync(() => AskIconifyAsync(plan, _widened)) : Task.CompletedTask;
+
+    /// <summary>«Buscar lo que escribí»: sends the text without reading anything into it.</summary>
+    public Task SearchAsTypedAsync() =>
+        Plan is { } plan ? AskAgainAsync(() => AskIconifyAsync(IconPlan.AsTyped(plan.Typed, literal: true))) : Task.CompletedTask;
+
+    /// <summary>«Buscar en todas las colecciones»: one more search per idea, added to what is already there.</summary>
+    public Task SearchAllCollectionsAsync()
+    {
+        if (Plan is not { } plan || !Iconify.Sent || AllCollections || Options.Animated) return Task.CompletedTask;
+        var found = Iconify.Shown;
+        return AskAgainAsync(() => AskIconifyAsync(plan, found));
+    }
+
+    public void SetStyle(IconStyle? style)
+    {
+        Options.Style = style;
+        Notify();
+    }
+
+    public void More(IconGroup group)
+    {
+        group.More();
+        Notify();
+    }
 
     public Task RetryGiphyAsync() => Giphy.Term is { } term ? AskAgainAsync(() => AskGiphyAsync(term)) : Task.CompletedTask;
 
@@ -120,7 +189,7 @@ public sealed class OnlineImageSearch : IDisposable
         if (Options.Animated == animated) return Task.CompletedTask;
         Options.Animated = animated;
         Notify();
-        return Iconify is { Sent: true, Term: { } term } ? Iconify.SearchAsync(term) : Task.CompletedTask;
+        return Iconify.Sent && Plan is { } plan ? AskIconifyAsync(plan) : Task.CompletedTask;
     }
 
     /// <summary>Redraws the icons already listed.</summary>
@@ -188,8 +257,12 @@ public sealed class OnlineImageSearch : IDisposable
         if (request == _request && !_closed.IsCancellationRequested) await ask();
     }
 
-    private async Task AskIconifyAsync(string term)
+    private async Task AskIconifyAsync(IconPlan plan, IReadOnlyList<IconGroup>? widened = null)
     {
+        Plan = plan;
+        _widened = widened;
+        Partial = false;
+        var term = plan.Term;
         switch (IconifyEnabled)
         {
             case true:
@@ -228,14 +301,69 @@ public sealed class OnlineImageSearch : IDisposable
         }
     }
 
-    private async Task<ApiResult<IReadOnlyList<OnlineIconRef>>> FetchIconsAsync(string term, CancellationToken ct)
+    // The source hands over the first name; the whole plan is what gets searched, all of it under the same cancellation.
+    private async Task<ApiResult<IReadOnlyList<IconGroup>>> FetchIconsAsync(string term, CancellationToken ct)
     {
+        var plan = Plan!;
+        var widened = _widened;
         var animated = Options.Animated;
-        string?[] prefixes = animated ? ["svg-spinners", "line-md"] : [null];
-        var results = await Task.WhenAll(prefixes.Select(prefix => _api.SearchOnlineIconsAsync(term, prefix, ct: ct)));
-        if (results.All(r => !r.IsOk)) return results[0].Fail<IReadOnlyList<OnlineIconRef>>();
-        return ApiResult<IReadOnlyList<OnlineIconRef>>.Ok(
-            [.. results.Where(r => r.IsOk).SelectMany(r => r.Value!.Icons).Where(i => !animated || i.Animated)]);
+        IReadOnlyList<PlannedGroup> asked = plan.Written is { } written ? [.. plan.Groups, written] : plan.Groups;
+        var answers = await Task.WhenAll(asked.Select(group => AskGroupAsync(group, group == plan.Written, widened, animated, ct)));
+        ct.ThrowIfCancellationRequested();
+
+        var results = asked.Zip(answers, (group, answer) => (Group: group, Found: (IReadOnlyList<OnlineIconRef>)
+            [.. answer.Where(r => r.IsOk).SelectMany(r => r.Value!.Icons).Where(i => !animated || i.Animated)])).ToList();
+        // The word as typed goes after the ideas it might have meant, unless some icon is called exactly that.
+        var exact = plan.Written is { } word && results[^1].Found.Any(i => IconCollections.IsNamed(i.Prefix, i.Name, word.Terms[0]));
+        if (exact) results = [results[^1], .. results[..^1]];
+
+        List<IconGroup> groups = [];
+        var listed = new HashSet<(string, string)>();
+        foreach (var (group, found) in results)
+        {
+            var names = group == plan.Written ? IconCollections.Spellings(group.Terms[0]) : group.Terms;
+            // An icon belongs to the first idea that has it.
+            var icons = IconCollections.Arrange(found, names).Where(i => listed.Add((i.Prefix, i.Name))).ToList();
+            if (icons.Count > 0) groups.Add(new IconGroup(group, found, icons));
+        }
+
+        var failures = answers.SelectMany(r => r).Where(r => !r.IsOk).ToList();
+        if (groups.Count == 0 && failures.Count > 0) return failures[0].Fail<IReadOnlyList<IconGroup>>();
+        Partial = failures.Count > 0;
+        Plan = plan with { WrittenFound = exact };
+        return ApiResult<IReadOnlyList<IconGroup>>.Ok(groups);
+    }
+
+    private async Task<IReadOnlyList<ApiResult<OnlineSearchResult>>> AskGroupAsync(
+        PlannedGroup group, bool asWritten, IReadOnlyList<IconGroup>? widened, bool animated, CancellationToken ct)
+    {
+        if (widened is not null)
+        {
+            var kept = widened.FirstOrDefault(g => g.Planned == group)?.Found ?? [];
+            return [ApiResult<OnlineSearchResult>.Ok(new OnlineSearchResult(kept)), await AskHostAsync(group.Terms[0], null, ct)];
+        }
+
+        var collections = animated ? IconCollections.Animated : asWritten ? IconCollections.Written : IconCollections.Preferred;
+        var results = await Task.WhenAll(group.Terms.Select(name => AskHostAsync(name, collections, ct)));
+        // Nothing in the good collections: the first name is looked for in all of them.
+        var nothing = results.Any(r => r.IsOk) && results.All(r => !r.IsOk || r.Value!.Icons.Count == 0);
+        // The guess costs one search and no more.
+        return nothing && !animated && !asWritten ? [.. results, await AskHostAsync(group.Terms[0], null, ct)] : results;
+    }
+
+    private async Task<ApiResult<OnlineSearchResult>> AskHostAsync(string name, IReadOnlyList<string>? prefixes, CancellationToken ct)
+    {
+        await _slots.WaitAsync(ct);
+        try
+        {
+            return prefixes is null
+                ? await _api.SearchOnlineIconsAsync(name, null, IconsPerTerm, ct)
+                : await _api.SearchOnlineIconsInAsync(name, prefixes, IconsPerTerm, ct);
+        }
+        finally
+        {
+            _slots.Release();
+        }
     }
 
     private async Task<ApiResult<IReadOnlyList<GiphyItem>>> FetchGifsAsync(string term, CancellationToken ct)

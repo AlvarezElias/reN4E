@@ -22,6 +22,7 @@ public static class ProfileImages
         order.AddRange(used.Where(file => !order.Contains(file)).ToList());
 
         var images = new List<ProfileImage>();
+        var matches = ImageText.Matcher(query);
         foreach (var file in order)
         {
             var image = new ProfileImage(file, NameOf(file), animated(file));
@@ -31,7 +32,7 @@ public static class ProfileImages
                 ImageFilter.Icons => image.Animated == false,
                 _ => true,
             };
-            if (wanted && ImageText.Matches(image.Name, query)) images.Add(image);
+            if (wanted && matches(image.Name)) images.Add(image);
         }
 
         return images;
