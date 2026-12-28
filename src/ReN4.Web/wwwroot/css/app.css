@@ -685,7 +685,8 @@ kbd {
 .icon-cell[aria-disabled=true] { opacity: .55; cursor: progress; }
 /* Compact grids: square black tiles with the icon and no name; the name is in its title and for screen readers. The
    arrow keys and «two rows» follow the columns that fit. */
-.icon-grid.compact, .icon-editor .image-search .icon-grid.compact { grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr)); gap: .4rem; }
+/* Tiles keep one size, so the height of two rows is the same at any width; what is left over goes between columns. */
+.icon-grid.compact, .icon-editor .image-search .icon-grid.compact { grid-template-columns: repeat(auto-fill, 4rem); justify-content: space-between; gap: .4rem; }
 /* An empty grid that keeps the tracks, to count them. */
 .image-search .icon-grid.column-probe { height: 0; margin: 0; padding-block: 0; visibility: hidden; }
 .image-search .compact .icon-cell { height: auto; aspect-ratio: 1; padding: 0; justify-content: center; background: var(--tile-bg); }
@@ -695,13 +696,15 @@ kbd {
 .compact .in-use { top: auto; bottom: 2px; left: auto; right: 2px; }
 .moves { position: absolute; top: 2px; right: 4px; font-size: .6rem; color: #fff; pointer-events: none; }
 .icon-group-title { margin: .5rem 0 .25rem; font-size: .9rem; min-height: 1.4rem; }
+.icon-group-symbol, .as-typed { margin-left: .4rem; }
 .icon-group-foot { min-height: 2.25rem; }
 .online-understood { min-height: 2.6em; margin: 0; overflow-wrap: anywhere; }
 .online-wider { min-height: 2.25rem; }
 .online-wider p { margin: 0; }
-/* Room for the groups on the way: a title, two rows of tiles and «Ver más» for each. The section says how many. */
-:root { --icon-groups: 1; }
-.icon-section .online-box { min-height: calc(var(--icon-groups) * 13rem); }
+/* Room for the groups on the way: a title, two rows of tiles and «Ver más» for each. No inline styles: the CSP refuses them. */
+.icon-section[data-groups="1"] .online-box { min-height: 11.5rem; }
+.icon-section[data-groups="2"] .online-box { min-height: 26.625rem; }
+.icon-section[data-groups="3"] .online-box { min-height: 39.9375rem; }
 .icon-section .online-box > .icon-group { margin: 0; }
 .icon-section .online-foot { min-height: 0; padding: 0; }
 .in-use {

@@ -175,7 +175,13 @@
                 <div class="icon-group" @key="group">
                     @if (title is not null)
                     {
-                        <h4 class="icon-group-title">@title@if (group.Planned.Symbol is { } symbol) { <span aria-hidden="true"> @symbol</span> }</h4>
+                        <h4 class="icon-group-title">
+                            @title
+                            @if (group.Planned.Symbol is { } symbol)
+                            {
+                                <span class="icon-group-symbol" aria-hidden="true">@symbol</span>
+                            }
+                        </h4>
                     }
                     <div class="icon-grid compact" role="group" aria-label="@(title is null ? "Iconos de Iconify" : title)">
                         @for (var i = 0; i < visible; i++)
@@ -193,9 +199,8 @@
                     <div class="icon-group-foot">
                         @if (matching.Count > visible)
                         {
-                            <button type="button" class="btn small" @onclick="() => MoreIcons(group, section, visible)">
-                                Ver más@if (title is not null) { <span class="visually-hidden"> de @title</span> }
-                            </button>
+                            <button type="button" class="btn small" aria-label="@(title is null ? null : $"Ver más de {title}")"
+                                    @onclick="() => MoreIcons(group, section, visible)">Ver más</button>
                         }
                     </div>
                 </div>
@@ -298,6 +303,8 @@
             try
             {
                 _watcher = await _module.InvokeAsync<IJSObjectReference>("watchColumns", _probe, _self);
+                // The part may have closed meanwhile; the observer must not stay.
+                if (_disposed) await _watcher.InvokeVoidAsync("dispose");
             }
             catch (JSException)
             {

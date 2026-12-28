@@ -1,6 +1,6 @@
 @* The icons of the public catalogue, one group per idea. The line that says what was understood, the filters and the
    credit of the collection keep their height. *@
-<section class="online-section icon-section" aria-labelledby="online-iconify-title" style="--icon-groups: @Math.Max(1, Groups)">
+<section class="online-section icon-section" aria-labelledby="online-iconify-title" data-groups="@Math.Max(1, Groups)">
     <div class="image-head online-head">
         <h3 id="online-iconify-title" tabindex="-1">Iconify@(Source.Sent && Online.Plan?.Explanation is null ? $" · «{Source.Term}»" : "")</h3>
     </div>
@@ -10,7 +10,7 @@
             @explanation
             @if (plan.Interpreted)
             {
-                <text> </text><button type="button" class="link" @onclick="OnAsTyped">Buscar lo que escribí</button>
+                <button type="button" class="link as-typed" @onclick="OnAsTyped">Buscar lo que escribí</button>
             }
         }
     </p>
