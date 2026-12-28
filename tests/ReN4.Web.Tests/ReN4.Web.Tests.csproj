@@ -16,6 +16,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\ReN4.Web\ReN4.Web.csproj" />
+    <!-- Only to check that the shortcut index uses keys the Mac side knows. -->
+    <ProjectReference Include="..\..\src\ReN4.Platform.MacOS\ReN4.Platform.MacOS.csproj" />
   </ItemGroup>
 
 </Project>

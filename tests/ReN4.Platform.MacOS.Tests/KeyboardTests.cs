@@ -214,6 +214,31 @@ public class TextChunkerTests
 
 public class KeyboardTests
 {
+    [Theory]
+    [InlineData("left")]
+    [InlineData("right")]
+    [InlineData("up")]
+    [InlineData("down")]
+    public void Arrows_keep_the_function_and_keypad_flags(string key)
+    {
+        Assert.True(KeyCodes.TryGetKey(key, out var code));
+        var control = KeyCodes.FlagMask(KeyModifiers.Control);
+        Assert.Equal(control | 0x00A00000, KeyCodes.EventFlags(code, control));
+        Assert.Equal(0x00A00000ul, KeyCodes.EventFlags(code, 0));
+    }
+
+    [Theory]
+    [InlineData("a")]
+    [InlineData("0")]
+    [InlineData("tab")]
+    [InlineData("pageup")]
+    public void Other_keys_carry_only_the_modifiers(string key)
+    {
+        Assert.True(KeyCodes.TryGetKey(key, out var code));
+        var command = KeyCodes.FlagMask(KeyModifiers.Command);
+        Assert.Equal(command, KeyCodes.EventFlags(code, command));
+    }
+
     private static Keyboard Create(IKeyEventPoster poster, bool trusted = true) => new(poster, new FakeAccessibility(trusted));
 
     [Fact]

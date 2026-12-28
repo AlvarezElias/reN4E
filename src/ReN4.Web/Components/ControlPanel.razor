@@ -409,7 +409,7 @@
         var main = Main;
         var page = state.PageIndex;
         var part = state.Part;
-        var bare = pointer.StateIndex is null && pointer.Slot is Press or Left && IsBare(state.Profile, page, main);
+        var bare = pointer.StateIndex is null && (item.Turn is not null || pointer.Slot is Press or Left) && IsBare(state.Profile, page, main);
         string? icon = null;
         if (bare && item.AppId is { } app && Ctx.App.Installed is { Enabled: true })
         {
@@ -421,15 +421,7 @@
 
         Ctx.Edit(p =>
         {
-            if (item.Turn is { } turn)
-            {
-                p = ProfileOps.SetAction(p, Pointer(Left), turn.Left);
-                p = ProfileOps.SetAction(p, Pointer(Right), turn.Right);
-            }
-            else
-            {
-                p = ProfileOps.SetAction(p, pointer, item.Action);
-            }
+            p = SuggestionEdit.SetActions(p, page, main, pointer, item);
 
             if (!bare || item.Label is null) return p;
             var picture = icon is null ? null : new IconSpec { File = icon };

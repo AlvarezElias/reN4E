@@ -66,6 +66,9 @@ public sealed record HotkeyParts(bool Cmd, bool Ctrl, bool Alt, bool Shift, bool
         "end" => "Fin",
         "pageup" => "Re Pág",
         "pagedown" => "Av Pág",
+        // macOS menus name these keys by the sign people look for.
+        "=" or "equal" or "plus" => "+",
+        "minus" => "-",
         _ => key.ToUpperInvariant(),
     };
 
@@ -75,7 +78,10 @@ public sealed record HotkeyParts(bool Cmd, bool Ctrl, bool Alt, bool Shift, bool
     /// </summary>
     public static HotkeyParts? FromTyping(string? text)
     {
-        var spaced = (text ?? "").Replace("⌘", " cmd ").Replace("⇧", " shift ").Replace("⌥", " alt ").Replace("⌃", " ctrl ").Replace("+", " ");
+        var typed = (text ?? "").Trim().Replace('−', '-');
+        // A trailing "+" is the key to zoom in, not a separator.
+        if (typed.EndsWith('+')) typed = typed[..^1] + " =";
+        var spaced = typed.Replace("⌘", " cmd ").Replace("⇧", " shift ").Replace("⌥", " alt ").Replace("⌃", " ctrl ").Replace("+", " ");
         var result = new HotkeyParts(false, false, false, false, false, "");
         foreach (var raw in spaced.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
@@ -100,6 +106,7 @@ public sealed record HotkeyParts(bool Cmd, bool Ctrl, bool Alt, bool Shift, bool
     private static string? KeyName(string word) => word switch
     {
         [var c] when char.IsAsciiLetterOrDigit(c) || "-=[]\\;',./`".Contains(c) => word,
+        "plus" => "=",
         "espacio" or "space" => "space",
         "enter" or "return" or "intro" => "return",
         "esc" or "escape" => "esc",
