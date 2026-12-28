@@ -33,7 +33,8 @@ public sealed record PanelAnimation(IReadOnlyList<KeyFrame> Frames, int RepeatCo
         var info = new SKImageInfo(size.Width, size.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
         using var bitmap = new SKBitmap(info);
         // For exceptionally long clips keep a still rather than allocate unbounded metadata.
-        var metadata = codec.FrameCount > MaxSourceFrames ? [] : codec.FrameInfo;
+        // Counted from the blocks: just asking the codec takes quadratic time for some of those.
+        var metadata = AnimationFrames.Count(data, MaxSourceFrames) > MaxSourceFrames ? [] : codec.FrameInfo;
         int[] delays = metadata.Length == 0
             ? [AnimatedImage.DefaultDelayMs]
             : metadata.Select(f => AnimatedImage.NormalizeDelay(f.Duration)).ToArray();

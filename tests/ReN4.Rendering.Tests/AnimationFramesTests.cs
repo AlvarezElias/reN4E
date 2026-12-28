@@ -94,6 +94,22 @@ public class AnimationFramesTests
         AssertTurnedDownAtOnce(webp);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void El_equipo_muestra_fijo_lo_que_tiene_demasiados_cuadros_sin_demora(bool webp)
+    {
+        var data = webp ? WebP([.. Enumerable.Repeat(WebPFrame(), 120_000)]) : Restoring(160_000);
+        var template = KeyRenderRequest.Key() with { Icon = new IconSpec { Data = data, Margin = 0 } };
+
+        var clock = Stopwatch.StartNew();
+        var result = PanelAnimation.Render(template, 15);
+
+        Assert.True(result.IsSuccess, result.Error);
+        Assert.Single(result.Value!.Frames);
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5), $"Tardó {clock.Elapsed}");
+    }
+
     [Fact]
     public void Los_cuadros_de_un_WebP_escondidos_dentro_de_otro_tambien_cuentan()
     {
