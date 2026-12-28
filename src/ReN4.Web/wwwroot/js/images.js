@@ -90,6 +90,23 @@ export function preload(url) {
   });
 }
 
+// How many cells fit in a row of the compact grids: the arrow keys move by it and «two rows» depends on it. It is read
+// from an empty grid with the same style, which keeps its tracks.
+export function watchColumns(probe, owner) {
+  let last = 0;
+  const report = () => {
+    if (probe.clientWidth === 0) return;
+    const columns = getComputedStyle(probe).gridTemplateColumns.split(' ').filter(Boolean).length;
+    if (columns === 0 || columns === last) return;
+    last = columns;
+    owner.invokeMethodAsync('OnColumns', columns);
+  };
+  const observer = new ResizeObserver(report);
+  observer.observe(probe);
+  report();
+  return { dispose() { observer.disconnect(); } };
+}
+
 export function reducedMotion() {
   return matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
