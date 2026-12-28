@@ -65,7 +65,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T35 | [Paleta de colores del editor](docs/paleta.md) | ren4-ux y ren4-motion (Opus · medium) | T34 | integrada, falta probar con el N4E |
 | T36 | [Imágenes del Mac](#t36--imágenes-del-mac-t34-etapa-4): un solo buscador, subir, arrastrar y pegar | ren4-dev (Sonnet · high) | T34 | integrada, sin probar por el usuario |
 | T37 | [Imágenes de internet](#t37--imágenes-de-internet-t34-etapa-5): Iconify y GIPHY en el mismo campo | ren4-dev (Sonnet · high) | T36 | integrada, sin probar por el usuario |
-| T38 | [Índice de atajos comunes](#t38--índice-de-atajos-comunes) en el buscador de acciones y letra más grande | ren4-dev (Sonnet · medium) | T34 | integrada en `develop`, sin probar por el usuario |
+| T38 | [Índice de atajos comunes](#t38--índice-de-atajos-comunes) en el buscador de acciones y letra más grande | ren4-dev (Sonnet · medium) | T34 | integrada e instalada, sin probar por el usuario |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -193,6 +193,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 | 2026-12-24 | Etapas 1 a 3 de T34 fusionadas en `main` con la actualización automática (PR 3 a 5) e instaladas, según su sesión; los permisos se conservaron. Abierta T35 (paleta) en una sesión aparte. |
 | 2026-12-24 | T35 fusionada en `main` (PR 6, `3bf158a`) e instalada; según su sesión, los tests pasaron antes de instalar y el N4E volvió a conectar. Falta probar teclas y perillas. |
 | 2026-12-28 | T37 y el arreglo de los GIF armados en `main` por el PR 8, instalados por la actualización automática (`d30465f`). |
+| 2026-12-28 | T38 en `main` por el PR 9 e instalada (`8ea07bc`). |
 
 ---
 
