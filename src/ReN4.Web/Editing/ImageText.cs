@@ -10,11 +10,16 @@ public enum ImageFilter
 /// <summary>How the image picker reads what was typed, and what it says when nothing comes up.</summary>
 public static class ImageText
 {
-    /// <summary>The same search in English when the editor knows it, so «musica» also finds «music». Null when it adds nothing.</summary>
+    /// <summary>
+    /// The same search in English, or with its mistake corrected, when the editor knows it, so «musica» also finds
+    /// «music». Null when it adds nothing.
+    /// </summary>
     public static string? Alternative(string query)
     {
-        var translated = IconQuery.Translate(query);
-        return string.Equals(translated, query.Trim(), StringComparison.OrdinalIgnoreCase) ? null : translated;
+        var plan = IconQuery.Understand(query);
+        if (!plan.Interpreted) return null;
+        var term = plan.Term.Replace('-', ' ');
+        return string.Equals(term, SearchText.Normalize(query), StringComparison.Ordinal) ? null : term;
     }
 
     /// <summary>The rule of the host's search: all the words typed, or all the words of the translation.</summary>
