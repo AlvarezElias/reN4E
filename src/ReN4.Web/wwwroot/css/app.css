@@ -596,10 +596,12 @@ body:has(.editor) .topbar { position: static; }
 .action-now { display: flex; align-items: center; gap: .75rem; padding: .6rem .8rem; margin-bottom: .9rem; border-radius: 10px; background: var(--surface-2); }
 .action-now strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .sensitive { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .6rem; }
-.more-options > summary { color: var(--text); width: fit-content; font-size: 1.1rem; font-weight: 700; }
-.more-options h4 { margin: 1rem 0 .4rem; font-size: 1rem; font-weight: 700; color: var(--text); }
-.more-options .btn.small { font-size: 1rem; min-height: 34px; }
-.more-options kbd { font: inherit; font-weight: 650; margin-left: .35rem; }
+.more-options > summary { color: var(--link); width: fit-content; }
+.more-options h4 { margin: .6rem 0 .35rem; font-size: .85rem; color: var(--muted); }
+.finder .more-options > summary { color: var(--text); font-size: 1.1rem; font-weight: 700; }
+.finder .more-options h4 { margin: 1rem 0 .4rem; font-size: 1rem; font-weight: 700; color: var(--text); }
+.finder .more-options .btn.small { font-size: 1rem; min-height: 34px; }
+.finder .more-options kbd { font: inherit; font-weight: 650; margin-left: .35rem; }
 .combos { display: grid; gap: .35rem; margin-bottom: .4rem; }
 .btn.combo { display: grid; gap: .15rem; justify-content: stretch; text-align: left; white-space: normal; padding: .5rem .7rem; font-weight: 600; }
 .btn.combo .help { font-weight: 400; color: var(--text); }
