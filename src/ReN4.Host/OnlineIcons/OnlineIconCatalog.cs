@@ -59,15 +59,17 @@ public sealed class OnlineIconCatalog(OnlineIconClient client, TimeProvider cloc
     }
 
     /// <summary>Up to <paramref name="limit"/> icons the editor can draw. Collections with another licence never show up.</summary>
+    /// <param name="prefix">One collection, which must be offered.</param>
+    /// <param name="prefixes">Several collections; the ones not offered are left out without an error.</param>
     public async Task<OnlineResult<IReadOnlyList<(RemoteCollection Collection, string Name)>>> SearchAsync(
-        string query, string? prefix, int limit, CancellationToken ct)
+        string query, string? prefix, int limit, CancellationToken ct, IReadOnlyList<string>? prefixes = null)
     {
         // The whole search has a limit of its own on top of the one of each request.
         using var total = CancellationTokenSource.CreateLinkedTokenSource(ct);
         total.CancelAfter(searchTimeout ?? DefaultSearchTimeout);
         try
         {
-            return await SearchCoreAsync(query, prefix, limit, total.Token).ConfigureAwait(false);
+            return await SearchCoreAsync(query, prefix, prefixes, limit, total.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -76,7 +78,7 @@ public sealed class OnlineIconCatalog(OnlineIconClient client, TimeProvider cloc
     }
 
     private async Task<OnlineResult<IReadOnlyList<(RemoteCollection Collection, string Name)>>> SearchCoreAsync(
-        string query, string? prefix, int limit, CancellationToken ct)
+        string query, string? prefix, IReadOnlyList<string>? prefixes, int limit, CancellationToken ct)
     {
         var collections = await GetCollectionsAsync(ct).ConfigureAwait(false);
         if (collections.Value is not { } known)
@@ -90,14 +92,24 @@ public sealed class OnlineIconCatalog(OnlineIconClient client, TimeProvider cloc
             return OnlineResult<IReadOnlyList<(RemoteCollection, string)>>.Fail(OnlineFailure.NotFound, "Esa colección no está entre las disponibles.");
         }
 
-        // Without a collection the service searches everything and most hits are filtered out here, so ask for more.
-        var hits = await client.SearchAsync(query, prefix, prefix is null ? Math.Min(limit * 3 + 20, 999) : limit, ct).ConfigureAwait(false);
+        var wanted = prefixes?.Distinct(StringComparer.Ordinal).Where(byPrefix.ContainsKey).ToList();
+        if (wanted is { Count: 0 })
+        {
+            return OnlineResult<IReadOnlyList<(RemoteCollection, string)>>.Ok([]);
+        }
+
+        // Without a collection the service searches everything and most hits are filtered out here, so ask for more. With
+        // a list all of them are accepted; a few more make up for the icons that cannot be drawn.
+        var scope = prefix ?? (wanted is null ? null : string.Join(',', wanted));
+        var asked = prefix is not null ? limit : wanted is not null ? limit + 20 : Math.Min(limit * 3 + 20, 999);
+        var hits = await client.SearchAsync(query, scope, asked, ct).ConfigureAwait(false);
         if (hits.Value is not { } found)
         {
             return OnlineResult<IReadOnlyList<(RemoteCollection, string)>>.Fail(hits.Failure, hits.Error!);
         }
 
-        var candidates = found.Where(h => byPrefix.ContainsKey(h.Prefix)).Take(limit + 20).ToList();
+        var candidates = found.Where(h => byPrefix.ContainsKey(h.Prefix) && (wanted is null || wanted.Contains(h.Prefix)))
+            .Take(limit + 20).ToList();
         var failedPrefixes = new HashSet<string>(StringComparer.Ordinal);
         OnlineResult<bool> firstFailure = default;
         var groups = candidates.GroupBy(c => c.Prefix).ToList();

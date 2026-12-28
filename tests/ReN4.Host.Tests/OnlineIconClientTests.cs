@@ -242,6 +242,20 @@ public class OnlineIconClientTests
     }
 
     [Fact]
+    public async Task Cada_coleccion_de_la_lista_se_valida_antes_de_armar_la_direccion()
+    {
+        var handler = Replying("""{ "icons": [] }""");
+        var client = new OnlineIconClient(handler);
+
+        var bad = await client.SearchAsync("x", "mdi,../x", 10, CancellationToken.None);
+        Assert.NotNull(bad.Error);
+        Assert.Empty(handler.Requests);
+
+        await client.SearchAsync("x", "mdi,lucide", 10, CancellationToken.None);
+        Assert.Equal("?query=x&limit=10&prefixes=mdi,lucide", handler.Requests[0].RequestUri!.Query);
+    }
+
+    [Fact]
     public async Task La_busqueda_escapa_el_texto_y_descarta_resultados_con_forma_rara()
     {
         var handler = Replying("""{ "icons": [ "mdi:home", "mdi:casa-azul", "raro", "a:b:c", "MDI:Home", 7, "../x:y" ] }""");

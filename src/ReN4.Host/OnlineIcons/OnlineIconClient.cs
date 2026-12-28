@@ -121,15 +121,16 @@ public sealed partial class OnlineIconClient
         }
     }
 
-    /// <summary>Icons that match <paramref name="query"/>, optionally inside one collection.</summary>
-    public async Task<OnlineResult<IReadOnlyList<IconRef>>> SearchAsync(string query, string? prefix, int limit, CancellationToken ct)
+    /// <summary>Icons that match <paramref name="query"/>, optionally inside some collections.</summary>
+    /// <param name="prefixes">One collection, or several separated by commas.</param>
+    public async Task<OnlineResult<IReadOnlyList<IconRef>>> SearchAsync(string query, string? prefixes, int limit, CancellationToken ct)
     {
-        if (prefix is not null && !IsValidName(prefix))
+        if (prefixes is not null && !prefixes.Split(',').All(IsValidName))
         {
             return OnlineResult<IReadOnlyList<IconRef>>.Fail(OnlineFailure.Invalid, "El prefijo de la colección no es válido.");
         }
 
-        var address = $"search?query={Uri.EscapeDataString(query)}&limit={Math.Clamp(limit, 1, 999)}" + (prefix is null ? "" : $"&prefixes={prefix}");
+        var address = $"search?query={Uri.EscapeDataString(query)}&limit={Math.Clamp(limit, 1, 999)}" + (prefixes is null ? "" : $"&prefixes={prefixes}");
         var json = await GetJsonAsync(address, ct).ConfigureAwait(false);
         if (json.Value is not { } document)
         {
