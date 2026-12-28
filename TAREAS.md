@@ -10,7 +10,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 
 **Léelo antes de empezar.** Manda sobre el orden que mencionen secciones más antiguas.
 
-- **Ramas:** `main` recibió `develop` el 2026-12-21 ([PR 1](https://github.com/AlvarezElias/reN4E/pull/1)) y el 2026-12-23 ([PR 2](https://github.com/AlvarezElias/reN4E/pull/2)). El 2026-12-24 sumó el [PR 3](https://github.com/AlvarezElias/reN4E/pull/3), el [PR 4](https://github.com/AlvarezElias/reN4E/pull/4) (actualización automática) y el [PR 5](https://github.com/AlvarezElias/reN4E/pull/5) (rediseño) y el [PR 6](https://github.com/AlvarezElias/reN4E/pull/6) (temas de colores). El 2026-12-27 sumó el [PR 7](https://github.com/AlvarezElias/reN4E/pull/7) (imágenes del Mac, T36), instalado ese día (`a086d19`). **Lo que llega a `main` se instala solo en el Mac del usuario** ([detalle](docs/app-macos.md)). El trabajo sigue en `develop`.
+- **Ramas:** `main` recibió `develop` el 2026-12-21 ([PR 1](https://github.com/AlvarezElias/reN4E/pull/1)) y el 2026-12-23 ([PR 2](https://github.com/AlvarezElias/reN4E/pull/2)). El 2026-12-24 sumó el [PR 3](https://github.com/AlvarezElias/reN4E/pull/3), el [PR 4](https://github.com/AlvarezElias/reN4E/pull/4) (actualización automática) y el [PR 5](https://github.com/AlvarezElias/reN4E/pull/5) (rediseño) y el [PR 6](https://github.com/AlvarezElias/reN4E/pull/6) (temas de colores). El 2026-12-27 sumó el [PR 7](https://github.com/AlvarezElias/reN4E/pull/7) (imágenes del Mac, T36), instalado ese día (`a086d19`). El 2026-12-28 sumó el [PR 8](https://github.com/AlvarezElias/reN4E/pull/8) (imágenes de internet, T37), también instalado (`d30465f`). **Lo que llega a `main` se instala solo en el Mac del usuario** ([detalle](docs/app-macos.md)). El trabajo sigue en `develop`.
 - **Funciona y está probado en el equipo:** teclas, perillas, franja, páginas, controles comunes, orden de las dos filas, volumen con indicador de macOS, brillo del N4E y de la pantalla del Mac, traer al frente una app o recorrer sus ventanas, y GIF (unos 3 s en el equipo y 4 s en la app, estimados por el usuario).
 - **App instalada:** T09a a T09c fusionadas en `develop` e instaladas el 2026-12-23. Falta que el usuario confirme el arranque al iniciar sesión.
 - **Vista 3D del editor (T33):** fusionada. El usuario la probó el 2026-12-23, en una prueba general.
@@ -19,7 +19,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 - **Sin confirmar en el equipo:** estados al tocar y según el sistema (T27a y T27b), silencio del micrófono de la plantilla Escritorio (T31) e iconos animados de Iconify (T28b).
 - **Última prueba del proyecto, por decisión del usuario:** suspender y despertar el Mac.
 - **Sin prioridad:** las importaciones de StreamDock. El usuario ya migró; no se persiguen las acciones que quedaron sin convertir.
-- **Rediseño del editor (T34):** etapas 1 a 4 integradas en `main`. Falta probar la etapa 1 con el N4E. La búsqueda de imágenes unificada que pidió el usuario está completa en `develop` con la etapa 5 (T37, Iconify y GIPHY en el mismo campo), sin probar por el usuario.
+- **Rediseño del editor (T34):** etapas 1 a 5 integradas en `main`. Falta probar la etapa 1 con el N4E. La búsqueda de imágenes unificada que pidió el usuario está completa e instalada con la etapa 5 (T37, Iconify y GIPHY en el mismo campo), sin probar por el usuario.
 - **Temas de colores (T35):** integrados en `main` e instalados (`3bf158a`). Lima, Medianoche y Brasa se eligen con el botón «Tema»; Lima viene puesta. Perfiles muestra miniaturas. Quedan criterios sin marcar en [docs/paleta.md](docs/paleta.md) (diálogos, pantallas angostas, Safari y N4E).
 - **A revisar:** la sesión de T35 vio en el registro que la perilla 1 (volumen) falló dos veces el 2026-12-24 a las 11:57 por falta del permiso de Accesibilidad. No se sabe si está resuelto.
 
@@ -61,10 +61,10 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T31 | [Escritorio, ventanas y micrófono](docs/escritorio.md) | Codex | T14, T17, T27b | integrada, falta confirmar el micrófono |
 | T32a | [Proteger el borrador durante el guardado](docs/revision-n4e/plan.md) | ren4-dev · high | T08, T13 | integrada |
 | T33 | [Vista 3D del N4E](docs/editor.md#vista-3d) y estado de sus puertos | Coordinador | T08 | integrada, probada en general |
-| T34 | [Rediseño del editor](docs/rediseno.md) | ren4-ux y ren4-motion (planean) | — | en curso: etapas 1 a 5 integradas (la 5 es T37, todavía solo en `develop`); faltan la 6 y la 7 |
+| T34 | [Rediseño del editor](docs/rediseno.md) | ren4-ux y ren4-motion (planean) | — | en curso: etapas 1 a 5 integradas (la 5 es T37, en `main`); faltan la 6 y la 7 |
 | T35 | [Paleta de colores del editor](docs/paleta.md) | ren4-ux y ren4-motion (Opus · medium) | T34 | integrada, falta probar con el N4E |
 | T36 | [Imágenes del Mac](#t36--imágenes-del-mac-t34-etapa-4): un solo buscador, subir, arrastrar y pegar | ren4-dev (Sonnet · high) | T34 | integrada, sin probar por el usuario |
-| T37 | [Imágenes de internet](#t37--imágenes-de-internet-t34-etapa-5): Iconify y GIPHY en el mismo campo | ren4-dev (Sonnet · high) | T36 | integrada en `develop`, sin probar por el usuario |
+| T37 | [Imágenes de internet](#t37--imágenes-de-internet-t34-etapa-5): Iconify y GIPHY en el mismo campo | ren4-dev (Sonnet · high) | T36 | integrada, sin probar por el usuario |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -189,6 +189,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 | 2026-12-24 | T34 anotada. Fusionada `feature/dreamy-edison-23dbd8`: repetía el arreglo de `0c569a3` y solo sumó una comprobación. Pasaron 2.203 tests y se omitieron 12 manuales. |
 | 2026-12-24 | Etapas 1 a 3 de T34 fusionadas en `main` con la actualización automática (PR 3 a 5) e instaladas, según su sesión; los permisos se conservaron. Abierta T35 (paleta) en una sesión aparte. |
 | 2026-12-24 | T35 fusionada en `main` (PR 6, `3bf158a`) e instalada; según su sesión, los tests pasaron antes de instalar y el N4E volvió a conectar. Falta probar teclas y perillas. |
+| 2026-12-28 | T37 y el arreglo de los GIF armados en `main` por el PR 8, instalados por la actualización automática (`d30465f`). |
 
 ---
 
