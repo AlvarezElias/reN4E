@@ -149,7 +149,7 @@ public sealed unsafe class QuartzKeyEventPoster : IKeyEventPoster
             throw new InvalidOperationException("macOS no creó el evento de teclado.");
         try
         {
-            CoreGraphics.CGEventSetFlags(cgEvent, flags);
+            CoreGraphics.CGEventSetFlags(cgEvent, KeyCodes.EventFlags(keyCode, flags));
             CoreGraphics.CGEventPost(CoreGraphics.HidEventTap, cgEvent);
         }
         finally

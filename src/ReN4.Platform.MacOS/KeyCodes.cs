@@ -64,6 +64,16 @@ public static class KeyCodes
         _ => throw new ArgumentOutOfRangeException(nameof(modifier), modifier, "Expected a single modifier."),
     };
 
+    /// <summary>
+    /// The <c>CGEventFlags</c> of a key event. macOS marks the arrows as function and keypad keys, and the shortcuts for
+    /// spaces and Mission Control expect those marks, so setting the modifiers must not erase them.
+    /// </summary>
+    public static ulong EventFlags(ushort keyCode, ulong modifierFlags) =>
+        keyCode is >= 0x7B and <= 0x7E ? modifierFlags | ArrowFlags : modifierFlags;
+
+    // kCGEventFlagMaskSecondaryFn | kCGEventFlagMaskNumericPad
+    private const ulong ArrowFlags = 0x00800000 | 0x00200000;
+
     /// <summary>The <c>CGEventFlags</c> mask for a modifier.</summary>
     public static ulong FlagMask(KeyModifiers modifier) => modifier switch
     {
