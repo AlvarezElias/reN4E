@@ -12,18 +12,12 @@
             var control = item.Control;
             var selected = State.IsSelected(control);
             <button disabled="@Locked" type="button"
-                    class="tile key @(selected ? "selected" : "") @(IsLit(control) ? "lit" : "") @(dragOver == control.Id ? "drop" : "")"
+                    class="tile key @(selected ? "selected" : "") @(IsLit(control) ? "lit" : "")"
+                    data-control="@DragName(control)" data-draggable="@DragMark(item)"
                     aria-pressed="@(selected ? "true" : "false")"
                     aria-label="@item.Label"
-                    draggable="@(Preview is null ? "true" : "false")"
                     @onclick="() => Pick(control)"
                     @ondblclick="() => EditText(control)"
-                    @ondragstart="() => StartDrag(control.Id)"
-                    @ondragend="EndDrag"
-                    @ondragover="() => dragOver = control.Id"
-                    @ondragover:preventDefault
-                    @ondragleave="() => { if (dragOver == control.Id) dragOver = null; }"
-                    @ondrop="() => Drop(control.Id)"
                     @key="control.Id">
                 <TileSvg Preview="item.Screen!" IconUrl="@IconOf(item)" />
                 @if (item.IsEmpty && Preview is null)
@@ -42,6 +36,7 @@
             var control = item.Control;
             var selected = State.IsSelected(control);
             <button disabled="@Locked" type="button" class="tile zone @(selected ? "selected" : "") @(IsLit(control) ? "lit" : "")"
+                    data-control="@DragName(control)" data-draggable="@DragMark(item)"
                     aria-pressed="@(selected ? "true" : "false")"
                     aria-label="@item.Label"
                     @onclick="() => Pick(control)" @ondblclick="() => EditText(control)" @key="control.Id">
@@ -63,6 +58,7 @@
             var selected = State.IsSelected(control);
             var steps = IsLit(control) ? Ctx.Live.RotationSteps(control) : null;
             <button disabled="@Locked" type="button" class="knob @(selected ? "selected" : "") @(IsLit(control) ? "lit" : "") @(item.IsEmpty ? "" : "configured")"
+                    data-control="@DragName(control)" data-draggable="@DragMark(item)"
                     aria-pressed="@(selected ? "true" : "false")"
                     aria-label="@item.Label"
                     @onclick="() => Pick(control)" @ondblclick="() => EditText(control)" @key="control.Id">
@@ -103,21 +99,10 @@
         State.OpenPart(ControlParts.Text);
     }
 
-    private void StartDrag(string id)
-    {
-        dragging = id;
-        if (Preview is null) Ctx.Occupied = true;
-    }
+    // What wwwroot/js/controls.js reads. A preview is only looked at: it has no menu and nothing to drag.
+    private string? DragName(ControlRef control) => Preview is null ? control.Path : null;
 
-    private void EndDrag()
-    {
-        dragging = null;
-        dragOver = null;
-        if (Preview is null) Ctx.Occupied = false;
-    }
-
-    private string? dragging;
-    private string? dragOver;
+    private string? DragMark(DeckItem item) => Preview is null && item.Draggable ? "true" : null;
 
     [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
 
@@ -128,13 +113,4 @@
 
     private string? IconOf(DeckItem item) =>
         Preview is null ? Ctx.ScreenImageUrl(item.Screen) : Preview.ScreenImageUrl(item.Screen);
-
-    private void Drop(string target)
-    {
-        var source = dragging;
-        EndDrag();
-        if (Preview is not null || source is null || source == target) return;
-        Ctx.Edit(p => ProfileOps.SwapKeys(p, State.PageIndex, source, target));
-        State.Select(new ControlRef(ControlKind.Key, target));
-    }
 }

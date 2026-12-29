@@ -147,4 +147,6 @@ public sealed record StreamDockAnalyzeRequest(string Path);
 [JsonSerializable(typeof(JsonImportResponse))]
 [JsonSerializable(typeof(ValidationIssue))]
 [JsonSerializable(typeof(DeckScene))]
+[JsonSerializable(typeof(DragGhost))]
+[JsonSerializable(typeof(DragHint))]
 public sealed partial class WebJsonContext : JsonSerializerContext;

@@ -67,6 +67,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T37 | [Imágenes de internet](#t37--imágenes-de-internet-t34-etapa-5): Iconify y GIPHY en el mismo campo | ren4-dev (Sonnet · high) | T36 | integrada, sin probar por el usuario |
 | T38 | [Índice de atajos comunes](#t38--índice-de-atajos-comunes) en el buscador de acciones y letra más grande | ren4-dev (Sonnet · medium) | T34 | integrada e instalada, sin probar por el usuario |
 | T39 | [Buscador de iconos que entiende lo que se escribe](#t39--buscador-de-iconos-que-entiende-lo-que-se-escribe): errores de tipeo, español, sinónimos, ideas agrupadas, menos repetidos y cuadrícula compacta | ren4-dev (Sonnet · high) | T37 | integrada, sin probar por el usuario |
+| T40 | [Arrastrar y soltar, y menú de clic derecho](#t40--arrastrar-y-soltar-y-menú-de-clic-derecho) en teclas, perillas y pestañas | ren4-dev (Sonnet · high) | T39 | integrada, sin probar por el usuario |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -93,6 +94,10 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 | 2026-12-28 | T38 integrada en `develop` (`2d4a602`): 2 575 tests, 2 563 pasan y 12 manuales omitidos. La revisión pidió una ronda: una combinación se ponía primera al buscar «canción» y Enter reescribía tres gestos. Se corrigió además que las flechas perdían las marcas fn y teclado numérico, que los atajos de escritorios y Mission Control suelen exigir. Sin probar en el Mac: ningún atajo del índice, en especial los de Control y flechas. |
 | 2026-12-28 | T39 especificada y lanzada, con la maqueta aprobada por el usuario. |
 | 2026-12-28 | T39 integrada en `develop` (`499b83e`): 2 757 tests, 2 745 pasan y 12 manuales omitidos. La revisión con Opus pidió una ronda: la corrección cambiaba palabras válidas («guitar» daba «Borrar») y, con la caché llena, algunos grupos salían a medias. El coordinador la probó contra Iconify real en una copia temporal: «fast foward» muestra tres grupos, la primera búsqueda en frío tarda unos 5–8 s y «Buscar en todas las colecciones», unos 8 s. Pendientes: quedan correcciones raras en español («cuatro» → cuadrado, «camino» → dado), que se avisan y tienen «Buscar lo que escribí»; con red lenta, ampliar a todas las colecciones puede pasar el plazo de 20 s. Sin probar: VoiceOver, Safari y «Solo animados» con Iconify real. |
+| 2026-12-28 | T39 en `main` por el PR 10 (`f5ad0fa`) e instalada en el Mac con `auto-update.sh now` a las 20:43. |
+| 2026-12-28 | T40 anotada a pedido del usuario, con [maqueta](docs/arrastre-maqueta.html). Se lanza cuando elija las dos opciones pendientes. |
+| 2026-12-28 | El usuario aprobó la maqueta: intercambiar y quedarse en la página. T40 lanzada. |
+| 2026-12-28 | T40 integrada en `develop` (`ef887e2`): 2 852 tests, 2 840 pasan y 12 manuales omitidos. La revisión pidió una ronda: ⌘V y ⌘D reemplazaban o duplicaban teclas mientras se grababa un atajo, y ⌘V dejaba de pegar imágenes en el selector. Se corrigió además que los atajos no funcionaban tras elegir con el ratón en la vista 3D. Probada en el navegador con datos temporales y sin equipo. Una perilla común llevada a una página que usa otra en su lugar se copia solo ahí o se rechaza, para no tapar ni borrar nada. Sin probar: la tecla ⌥ física, Safari, VoiceOver, «Probar ahora» desde el menú, soltar un archivo en el selector y el N4E. Pendiente menor: el candado de una acción sin aprobar puede quedar en su lugar anterior hasta guardar. |
   - Acciones: 849 convertidas (antes 244), 48 con aviso, 450 no soportadas y 48 ignoradas. Los 63 perfiles cargan sin errores.
   - Lo que queda son sobre todo complementos y acciones del sistema sin equivalente.
   - `profile.rotate`: 65 de 94 no tienen `ProfileUUID` (¿"siguiente perfil"? reN4 no tiene esa acción) y 29 apuntan a perfiles que no están en el respaldo. Para T10. |
@@ -991,6 +996,27 @@ Primera fase del diseño en [docs/configurar-con-ia.md](docs/configurar-con-ia.m
   - `dryRun` no escribe; id existente sin `replace` da error; `replace` deja el respaldo y la entrada de historial; un perfil con errores no se escribe;
   - las acciones sensibles importadas quedan pendientes, aunque el editor guarde después (T13);
   - `ren4 validate --json` y `ren4 import json` con y sin `ren4 run`.
+
+## T40 · Arrastrar y soltar, y menú de clic derecho · *high*
+
+Pedido del usuario (2026-12-28): «copiar y pegar entre páginas es un periplo, ta todo escondido, hagamos drag and drop y además generemos no sé, botones o acciones al dar clic derecho sobre teclas/elementos». Aprobó la [maqueta](docs/arrastre-maqueta.html) con las opciones recomendadas: al soltar sobre una ocupada **se intercambian** y al soltar sobre otra pestaña **el editor se queda donde estaba**. Las otras opciones de la maqueta no se construyen.
+
+Hoy: copiar y pegar solo está en «Más» de una tecla (no sirve para perillas); arrastrar solo intercambia teclas, dentro de una página y en la vista plana; en la vista 3D arrastrar solo gira el modelo; no hay menú contextual.
+
+**Alcance:** `src/ReN4.Web/` (`Editing/`, `Components/`, `Pages/EditorPage.razor`, `wwwroot/js/`, estilos), `tests/ReN4.Web.Tests/` y `docs/editor.md`. Sin paquetes, sin cambios en el host ni en el formato de perfiles.
+
+1. **Arrastrar** teclas y perillas (la perilla, su pantalla y su toque van juntos) en la vista plana y en la 3D. Vacía: mueve. Ocupada: intercambia. Con ⌥: copia. Un cartel junto al puntero dice qué va a pasar antes de soltar; Escape cancela.
+2. **Entre páginas:** quedarse sobre una pestaña la abre; soltar sobre la pestaña la lleva a la misma posición o a la primera libre, y avisa si la página está llena.
+3. **Comunes a todas las páginas:** mover o intercambiar entre comunes (o a un lugar vacío) cambia todas y lo dice; mezclando una común con una propia, cambia solo esta página.
+4. **Menú** con clic derecho, ⇧F10 y un botón «⋯» del panel: copiar, pegar, duplicar, mover o copiar a otra página, cambiar imagen y texto, probar y borrar. En una pestaña abre el menú de la página.
+5. **A la vista:** «Copiar», «Pegar» y «⋯» en la cabecera del panel; ⌘C, ⌘V, ⌘D y ⌫ sobre lo seleccionado (no dentro de un campo); aviso de lo copiado.
+6. **Un solo Deshacer** por acción, con aviso que lo ofrece.
+
+**Aceptación:**
+
+- Build sin warnings y todos los tests en verde; tests de las reglas de mover, intercambiar y copiar (teclas, perillas propias y comunes, entre páginas, página llena) y de que un solo Deshacer las revierte.
+- Probado en el navegador con un `REN4_HOME` temporal y `--offline`, en 3D y plana: arrastrar en la página, entre páginas, menú con ratón y teclado.
+- Mover o copiar no pide aprobar de nuevo una acción ya aprobada.
 
 ---
 

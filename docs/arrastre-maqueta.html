@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>reN4 · maqueta de arrastrar y clic derecho (T40)</title>
+<style>
+  :root { --bg:#0b0c0d; --surface:#1d2022; --surface-2:#2d3134; --line:#434a4e; --text:#f4f6f5; --muted:#b4bbbf; --lime:#c8f23c; --warn:#ff9f45; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 -apple-system, system-ui, sans-serif; padding:1rem; -webkit-user-select:none; user-select:none; }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  .wrap { max-width:900px; margin:0 auto; }
+  .choices { display:flex; flex-wrap:wrap; gap:.6rem 1.5rem; margin:0 0 .8rem; padding:.7rem .9rem; border:1px dashed var(--line); border-radius:12px; }
+  .choices fieldset { border:0; margin:0; padding:0; }
+  .choices legend { color:var(--muted); font-size:.82rem; padding:0; }
+  .choices label { margin-right:.9rem; white-space:nowrap; }
+  .tabs { display:flex; gap:.4rem; align-items:center; margin-bottom:.6rem; }
+  .tab { position:relative; overflow:hidden; border:2px solid transparent; background:var(--surface-2); border-radius:999px; padding:.35rem 1rem; }
+  .tab[aria-current] { border-color:var(--lime); background:#2f3a10; font-weight:650; }
+  .tab.over { outline:2px dashed var(--lime); outline-offset:2px; }
+  .tab.opening::after { content:""; position:absolute; left:0; bottom:0; height:4px; background:var(--lime); animation:fill .7s linear forwards; }
+  @keyframes fill { from { width:0 } to { width:100% } }
+  .tabs .undo { margin-left:auto; }
+  .btn { background:var(--surface-2); border:1px solid var(--line); border-radius:8px; padding:.35rem .7rem; }
+  .btn:disabled { opacity:.4; cursor:default; }
+  .main { display:grid; grid-template-columns: 1fr 260px; gap:.8rem; align-items:start; }
+  @media (max-width:760px) { .main { grid-template-columns:1fr; } }
+  .deck { background:#000; border:1px solid var(--line); border-radius:16px; padding:1rem; display:grid; gap:.8rem; }
+  .keys { display:grid; grid-template-columns:repeat(5,1fr); gap:.6rem; }
+  .dials { display:grid; grid-template-columns:repeat(4,1fr); gap:.6rem; }
+  .dial { display:grid; gap:.45rem; justify-items:center; }
+  .slot { position:relative; border:2px solid var(--line); border-radius:10px; background:#111; padding:.2rem; touch-action:none; display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:0; overflow:hidden; }
+  .key { aspect-ratio:1; }
+  .zone { width:100%; aspect-ratio:176/112; }
+  .knob { width:58px; height:58px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#454b50,#17191b); font-weight:700; }
+  .slot b { font-size:1.5rem; line-height:1.1; }
+  .slot span { font-size:.72rem; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .empty { color:#6f7a90; }
+  .common::before { content:"en todas"; position:absolute; top:1px; right:4px; font-size:.55rem; color:var(--muted); }
+  .selected { box-shadow:0 0 0 3px var(--lime); border-color:#000; }
+  .source { opacity:.35; }
+  .target { border-style:dashed; border-color:var(--lime); background:#2f3a10; }
+  .swapback { border-style:dashed; border-color:var(--warn); }
+  .panel { background:var(--surface); border-radius:14px; padding:.9rem; min-height:200px; }
+  .panel h2 { margin:0; font-size:1.1rem; }
+  .panel small { color:var(--muted); }
+  .quick { display:flex; gap:.4rem; margin:.7rem 0; }
+  .row { display:block; width:100%; text-align:left; background:var(--surface-2); border:0; border-radius:8px; padding:.45rem .6rem; margin-top:.35rem; }
+  .row small { display:block; }
+  .clip { margin-top:.6rem; min-height:2rem; color:var(--muted); font-size:.85rem; }
+  .clip strong { color:var(--text); }
+  .ghost { position:fixed; z-index:20; pointer-events:none; display:flex; flex-direction:column; align-items:center; gap:.3rem; transform:translate(-50%,-60%); }
+  .ghost .pic { background:#111; border:2px solid var(--lime); border-radius:10px; padding:.4rem .8rem; font-size:1.3rem; box-shadow:0 10px 30px #000c; }
+  .ghost .verb { background:var(--lime); color:#161c00; font-weight:700; font-size:.8rem; border-radius:999px; padding:.15rem .6rem; white-space:nowrap; }
+  .ghost.no .verb { background:#ff6b8b; color:#2a0009; }
+  .menu { position:fixed; z-index:30; background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:.3rem; min-width:220px; box-shadow:0 12px 36px #000c; max-height:90vh; overflow:auto; }
+  .menu button { display:flex; justify-content:space-between; gap:1.5rem; width:100%; text-align:left; border:0; background:none; border-radius:6px; padding:.4rem .6rem; }
+  .menu button:hover:not(:disabled), .menu button:focus-visible { background:var(--surface-2); outline:none; }
+  .menu button:disabled { opacity:.4; cursor:default; }
+  .menu kbd { color:var(--muted); font:inherit; font-size:.82rem; }
+  .menu hr { border:0; border-top:1px solid var(--line); margin:.25rem 0; }
+  .menu .sub { padding-left:1.4rem; }
+  .menu .danger { color:#ff6b8b; }
+  .toast { position:fixed; right:1rem; bottom:1rem; z-index:10; background:var(--surface-2); border:1px solid var(--line); border-radius:10px; padding:.55rem .8rem; display:flex; gap:.7rem; align-items:center; max-width:90vw; }
+  .help { color:var(--muted); font-size:.82rem; margin:.7rem 0 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="choices">
+    <fieldset>
+      <legend>1 · Al soltar sobre una ocupada</legend>
+      <label><input type="radio" name="busy" value="swap" checked> Intercambiar (recomendado)</label>
+      <label><input type="radio" name="busy" value="replace"> Reemplazar</label>
+    </fieldset>
+    <fieldset>
+      <legend>2 · Al soltar sobre otra pestaña</legend>
+      <label><input type="radio" name="tabdrop" value="stay" checked> Me quedo donde estoy (recomendado)</label>
+      <label><input type="radio" name="tabdrop" value="go"> Voy a esa página</label>
+    </fieldset>
+  </div>
+
+  <div class="tabs" id="tabs"></div>
+  <div class="main">
+    <div>
+      <div class="deck" id="deck"></div>
+      <div class="clip" id="clip"></div>
+      <p class="help">Arrastrá una tecla o una perilla. Con <b>⌥</b> apretada, copia. Dejala quieta sobre una pestaña para abrir esa página.<br>
+      Clic derecho (o <b>⇧F10</b>) abre el menú. <b>⌘C ⌘V ⌘D ⌫ ⌘Z</b> funcionan sobre lo seleccionado.</p>
+    </div>
+    <aside class="panel" id="panel"></aside>
+  </div>
+</div>
+<div id="layer"></div>
+
+<script>
+const K = (icon, name, does) => ({ icon, name, does });
+const D = (icon, name, does, tap) => ({ icon, name, does, tap });
+let state = {
+  page: 0,
+  common: { d1: D('🔊', 'Volumen', 'Girar: subir y bajar · Presionar: silenciar', 'Silenciar') },
+  pages: [
+    { name: 'Principal', keys: { k1: K('🎙️','Micrófono','Silenciar el micrófono'), k2: K('🌐','Navegador','Abrir Safari'), k4: K('📸','Captura','⌘⇧4'), k6: K('📝','Notas','Abrir Notas'), k7: K('💬','Chat','Abrir Mensajes') },
+      dials: { d2: D('🔍','Zoom','Girar: acercar y alejar','Zoom al 100%') } },
+    { name: 'Música', keys: { k1: K('⏯️','Pausa','Reproducir o pausar'), k2: K('⏭️','Siguiente','Pista siguiente'), k3: K('❤️','Me gusta','Marcar la canción') },
+      dials: { d3: D('💡','Brillo','Girar: brillo del N4E','Máximo') } },
+    { name: 'Video', keys: Object.fromEntries(Array.from({length:10},(_, i) => ['k' + (i+1), K('🎬','Escena ' + (i+1),'Cambiar de escena')])), dials: {} },
+  ],
+};
+let selected = { page: 0, id: 'k1' }, clip = null, undoStack = [], menu = null, drag = null, toastTimer;
+
+const $ = (id) => document.getElementById(id);
+const choice = (name) => document.querySelector(`input[name=${name}]:checked`).value;
+const isKey = (id) => id[0] === 'k';
+const ids = (kind) => kind === 'k' ? Array.from({length:10},(_, i) => 'k' + (i+1)) : ['d1','d2','d3','d4'];
+const where = (id) => isKey(id) ? `la tecla ${id <= 'k5' && id.length === 2 ? 1 : 2},${(+id.slice(1) - 1) % 5 + 1}` : `la perilla ${id.slice(1)}`;
+const isCommon = (page, id) => !isKey(id) && !state.pages[page].dials[id] && !!state.common[id];
+const get = (page, id) => isKey(id) ? state.pages[page].keys[id] : state.pages[page].dials[id] ?? state.common[id];
+function set(page, id, item, common = false) {
+  const map = isKey(id) ? state.pages[page].keys : common ? state.common : state.pages[page].dials;
+  if (item) map[id] = { ...item }; else delete map[id];
+}
+const snapshot = () => JSON.stringify({ common: state.common, pages: state.pages });
+
+function change(text, edit) {
+  const before = snapshot();
+  edit();
+  if (snapshot() === before) return;
+  undoStack.push(before);
+  toast(text, true);
+  render();
+}
+function undo() {
+  if (!undoStack.length) return;
+  Object.assign(state, JSON.parse(undoStack.pop()));
+  toast('Deshecho.');
+  render();
+}
+function toast(text, withUndo) {
+  document.querySelector('.toast')?.remove();
+  const el = document.createElement('div');
+  el.className = 'toast'; el.setAttribute('role','status');
+  el.textContent = text;
+  if (withUndo) { const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Deshacer'; b.onclick = undo; el.append(b); }
+  document.body.append(el);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.remove(), 6000);
+}
+
+/* What a drop would do. A common dial moved onto common or empty stays common; mixed changes only this page. */
+function plan(from, toPage, toId, copy) {
+  if (isKey(from.id) !== isKey(toId)) return null;
+  if (from.page === toPage && from.id === toId) return null;
+  const item = get(from.page, from.id);
+  if (!item) return null;
+  const there = get(toPage, toId);
+  const fromCommon = isCommon(from.page, from.id);
+  if (fromCommon && from.page !== toPage && toId === from.id) return { no: 'Ya está en todas las páginas' };
+  const bothCommon = fromCommon && (!there || isCommon(toPage, toId));
+  const scope = bothCommon ? ' en todas las páginas' : (fromCommon || isCommon(toPage, toId)) ? ' solo en esta página' : '';
+  const what = !there ? 'move' : choice('busy') === 'swap' ? 'swap' : 'replace';
+  const verb = copy ? (there ? 'Copiar y reemplazar' : 'Copiar acá') : what === 'move' ? 'Mover acá' : what === 'swap' ? `Intercambiar con «${there.name}»` : `Reemplazar «${there.name}»`;
+  return { verb: verb + scope, what: copy ? 'copy' : what, item, there, bothCommon, fromCommon };
+}
+function drop(from, toPage, toId, copy) {
+  const p = plan(from, toPage, toId, copy);
+  if (!p || p.no) return;
+  const done = p.what === 'copy' ? `«${p.item.name}» copiada a` : p.what === 'swap' ? `«${p.item.name}» y «${p.there.name}» intercambiadas:` : `«${p.item.name}» movida a`;
+  const page = toPage !== state.page ? ` de ${state.pages[toPage].name}` : '';
+  change(`${done} ${where(toId)}${page}.`, () => {
+    if (p.what === 'copy') { set(toPage, toId, p.item, p.bothCommon); return; }
+    set(from.page, from.id, p.what === 'swap' ? p.there : null, p.bothCommon);
+    set(toPage, toId, p.item, p.bothCommon);
+    /* A page that takes over a shared dial leaves it blank there, not shared again. */
+    if (p.fromCommon && !p.bothCommon && p.what !== 'swap') state.pages[from.page].dials[from.id] = { icon:'', name:'Vacía', does:'' };
+  });
+  selected = { page: toPage, id: toId };
+  render();
+}
+const freeSlot = (page, id) => (!get(page, id) ? id : ids(id[0]).find((other) => !get(page, other)));
+
+/* ---- drawing ---- */
+function tile(cls, id) {
+  const item = get(state.page, id);
+  const el = document.createElement('button');
+  el.className = `slot ${cls}` + (item?.icon ? '' : ' empty') + (selected?.id === id && selected.page === state.page ? ' selected' : '') + (isCommon(state.page, id) && cls !== 'knob' ? ' common' : '');
+  el.dataset.id = id;
+  el.setAttribute('aria-label', `${where(id)}: ${item?.name ?? 'vacía'}`);
+  if (cls === 'knob') el.textContent = id.slice(1);
+  else el.innerHTML = item?.icon ? `<b>${item.icon}</b><span>${item.name}</span>` : '<b>+</b>';
+  return el;
+}
+function render() {
+  const tabs = $('tabs'); tabs.replaceChildren();
+  state.pages.forEach((page, i) => {
+    const b = document.createElement('button');
+    b.className = 'tab'; b.textContent = page.name; b.dataset.page = i;
+    if (i === state.page) b.setAttribute('aria-current', 'page');
+    b.onclick = () => { state.page = i; selected = null; closeMenu(); render(); };
+    b.oncontextmenu = (e) => { e.preventDefault(); openTabMenu(i, b); };
+    tabs.append(b);
+  });
+  const u = document.createElement('button'); u.className = 'btn undo'; u.textContent = '↶ Deshacer'; u.disabled = !undoStack.length; u.onclick = undo; tabs.append(u);
+
+  const keys = document.createElement('div'); keys.className = 'keys';
+  ids('k').forEach((id) => keys.append(tile('key', id)));
+  const dials = document.createElement('div'); dials.className = 'dials';
+  ids('d').forEach((id) => { const c = document.createElement('div'); c.className = 'dial'; c.append(tile('zone', id), tile('knob', id)); dials.append(c); });
+  $('deck').replaceChildren(keys, dials);
+  renderPanel();
+  $('clip').innerHTML = clip ? `Copiado: <strong>${clip.item.icon} ${clip.item.name}</strong>. Elegí dónde y apretá ⌘V. <button class="btn" id="forget">Olvidar</button>` : '';
+  if (clip) $('forget').onclick = () => { clip = null; render(); };
+}
+function renderPanel() {
+  const panel = $('panel');
+  if (!selected || selected.page !== state.page) { panel.innerHTML = '<h2>Elegí una tecla o una perilla</h2><p><small>Acá se ve solo lo que estás editando.</small></p>'; return; }
+  const item = get(state.page, selected.id);
+  const title = item?.name ?? (isKey(selected.id) ? 'Tecla vacía' : 'Perilla vacía');
+  panel.innerHTML = `<h2>${title}</h2><small>${where(selected.id)}${isCommon(state.page, selected.id) ? ' · en todas las páginas' : ''}</small>
+    <div class="quick">
+      <button class="btn" data-a="copy" title="⌘C" ${item?.icon ? '' : 'disabled'}>Copiar</button>
+      <button class="btn" data-a="paste" title="⌘V" ${canPaste(selected.id) ? '' : 'disabled'}>Pegar</button>
+      <button class="btn" data-a="menu" aria-label="Más opciones">⋯</button>
+    </div>
+    ${item?.does ? `<button class="row"><small>${isKey(selected.id) ? 'Al presionar' : 'Qué hace'}</small>${item.does}</button><button class="row"><small>Texto</small>${item.name}</button><button class="row"><small>Imagen</small>${item.icon}</button>` : '<p>¿Qué querés que haga?</p>'}`;
+  panel.querySelectorAll('[data-a]').forEach((b) => b.onclick = () => {
+    if (b.dataset.a === 'menu') { const r = b.getBoundingClientRect(); openMenu(selected.id, r.left, r.bottom + 4); }
+    else act(b.dataset.a, selected.id);
+  });
+}
+
+/* ---- actions shared by menu, buttons and keyboard ---- */
+const canPaste = (id) => !!clip && isKey(clip.id) === isKey(id);
+function act(name, id) {
+  const item = get(state.page, id);
+  const common = isCommon(state.page, id);
+  if (name === 'copy' && item?.icon) { clip = { id, item: { ...item } }; toast(`Copiado «${item.name}».`); render(); }
+  if (name === 'paste' && canPaste(id)) change(`Pegado «${clip.item.name}» en ${where(id)}.`, () => set(state.page, id, clip.item, common));
+  if (name === 'duplicate' && item?.icon) {
+    const free = freeSlot(state.page, id);
+    if (!free) return toast('No queda lugar libre en esta página.');
+    selected = { page: state.page, id: free };
+    change(`Duplicada en ${where(free)}.`, () => set(state.page, free, item));
+  }
+  if (name === 'clear' && item?.icon) change(`«${item.name}» borrada${common ? ' de todas las páginas' : ''}.`, () => set(state.page, id, null, common));
+}
+function sendTo(id, page, copy) {
+  const target = freeSlot(page, id);
+  if (!target) return toast(`${state.pages[page].name} está llena. Arrastrá hasta la pestaña y esperá para elegir cuál reemplazar.`);
+  const from = { page: state.page, id };
+  drop(from, page, target, copy);
+  if (choice('tabdrop') === 'go') state.page = page; else selected = null;
+  render();
+}
+
+/* ---- menu ---- */
+function closeMenu() { menu?.remove(); menu = null; }
+function showMenu(entries, x, y, restore) {
+  closeMenu();
+  menu = document.createElement('div'); menu.className = 'menu'; menu.setAttribute('role','menu');
+  const add = (parent, e) => {
+    if (e === '-') { parent.append(document.createElement('hr')); return; }
+    const b = document.createElement('button'); b.setAttribute('role','menuitem'); b.disabled = !!e.off;
+    b.className = (e.danger ? 'danger ' : '') + (e.sub ? 'sub' : '');
+    b.innerHTML = `<span>${e.label}</span><kbd>${e.key ?? (e.children ? '▾' : '')}</kbd>`;
+    parent.append(b);
+    if (e.children) {
+      const box = document.createElement('div'); box.hidden = true; e.children.forEach((c) => add(box, { ...c, sub: true })); parent.append(box);
+      b.onclick = () => { box.hidden = !box.hidden; place(); };
+    } else b.onclick = () => { closeMenu(); e.run(); };
+  };
+  entries.forEach((e) => add(menu, e));
+  menu.onkeydown = (e) => {
+    const items = [...menu.querySelectorAll('button:not(:disabled)')].filter((b) => b.offsetParent);
+    const at = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus(); }
+    if (e.key === 'Escape') { closeMenu(); restore?.(); }
+  };
+  document.body.append(menu);
+  const place = () => { menu.style.left = Math.max(4, Math.min(x, innerWidth - menu.offsetWidth - 4)) + 'px'; menu.style.top = Math.max(4, Math.min(y, innerHeight - menu.offsetHeight - 4)) + 'px'; };
+  place();
+  menu.querySelector('button:not(:disabled)')?.focus();
+}
+function openMenu(id, x, y) {
+  selected = { page: state.page, id }; render();
+  const item = get(state.page, id), full = !!item?.icon, common = isCommon(state.page, id);
+  const others = state.pages.map((p, i) => ({ p, i })).filter((o) => o.i !== state.page);
+  const pages = (copy) => others.map(({ p, i }) => ({ label: p.name + (freeSlot(i, id) ? '' : ' (llena)'), off: !freeSlot(i, id), run: () => sendTo(id, i, copy) }));
+  showMenu([
+    { label: 'Copiar', key: '⌘C', off: !full, run: () => act('copy', id) },
+    { label: clip ? `Pegar «${clip.item.name}»` : 'Pegar', key: '⌘V', off: !canPaste(id), run: () => act('paste', id) },
+    { label: 'Duplicar', key: '⌘D', off: !full, run: () => act('duplicate', id) },
+    { label: common ? 'Mover a otra página (está en todas)' : 'Mover a la página', off: !full || common, children: pages(false) },
+    { label: common ? 'Copiar a otra página (está en todas)' : 'Copiar a la página', off: !full || common, children: pages(true) },
+    '-',
+    { label: 'Cambiar la imagen…', run: () => toast('Abre el selector de imágenes en el panel.') },
+    { label: 'Cambiar el texto…', run: () => toast('Abre el texto en el panel.') },
+    { label: 'Probar ahora', off: !full, run: () => toast('Ejecuta la acción guardada.') },
+    '-',
+    { label: common ? 'Borrar en todas las páginas' : 'Borrar', key: '⌫', danger: true, off: !full, run: () => act('clear', id) },
+  ], x, y, () => document.querySelector(`[data-id="${id}"]`)?.focus());
+}
+function openTabMenu(i, tab) {
+  const r = tab.getBoundingClientRect();
+  showMenu([
+    { label: 'Cambiar el nombre', key: 'F2', run: () => toast('Edita el nombre en la pestaña.') },
+    { label: 'Duplicar la página', run: () => change('Página duplicada.', () => state.pages.splice(i + 1, 0, JSON.parse(JSON.stringify({ ...state.pages[i], name: state.pages[i].name + ' (copia)' })))) },
+    { label: 'Mover a la izquierda', off: i === 0, run: () => change('Página movida.', () => state.pages.splice(i - 1, 0, ...state.pages.splice(i, 1))) },
+    { label: 'Mover a la derecha', off: i === state.pages.length - 1, run: () => change('Página movida.', () => state.pages.splice(i + 1, 0, ...state.pages.splice(i, 1))) },
+    '-',
+    { label: 'Borrar…', danger: true, off: state.pages.length === 1, run: () => change('Página borrada.', () => { state.pages.splice(i, 1); state.page = Math.min(state.page, state.pages.length - 1); }) },
+  ], r.left, r.bottom + 4);
+}
+document.addEventListener('pointerdown', (e) => { if (menu && !menu.contains(e.target)) closeMenu(); });
+$('deck').addEventListener('contextmenu', (e) => {
+  const slot = e.target.closest('[data-id]');
+  if (!slot) return;
+  e.preventDefault();
+  openMenu(slot.dataset.id, e.clientX, e.clientY);
+});
+
+/* ---- drag with the pointer: same code would serve the flat and the 3D view ---- */
+$('deck').addEventListener('pointerdown', (e) => {
+  const slot = e.target.closest('[data-id]');
+  if (!slot || e.button !== 0) return;
+  const id = slot.dataset.id;
+  if (!get(state.page, id)?.icon) return;
+  drag = { from: { page: state.page, id }, x: e.clientX, y: e.clientY, live: false, copy: e.altKey };
+});
+addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  if (!drag.live && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+  if (!drag.live) {
+    drag.live = true; closeMenu();
+    const item = get(drag.from.page, drag.from.id);
+    drag.ghost = document.createElement('div'); drag.ghost.className = 'ghost';
+    drag.ghost.innerHTML = `<div class="pic">${item.icon} <small>${item.name}</small></div><div class="verb"></div>`;
+    $('layer').append(drag.ghost);
+  }
+  drag.px = e.clientX; drag.py = e.clientY; drag.copy = e.altKey;
+  drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px';
+  follow();
+});
+function follow() {
+  const el = document.elementFromPoint(drag.px, drag.py);
+  const slot = el?.closest('[data-id]'), tab = el?.closest('[data-page]');
+  document.querySelectorAll('.target,.over,.source,.swapback').forEach((n) => n.classList.remove('target', 'over', 'source', 'swapback'));
+  if (state.page === drag.from.page) document.querySelectorAll(`[data-id="${drag.from.id}"]`).forEach((n) => n.classList.add('source'));
+  let verb = 'Soltá sobre una tecla o una pestaña', no = false;
+  drag.to = null;
+  const page = tab ? +tab.dataset.page : null;
+  if (drag.hover !== page) {
+    clearTimeout(drag.timer); document.querySelector('.opening')?.classList.remove('opening');
+    drag.hover = page;
+    if (page !== null && page !== state.page) {
+      tab.classList.add('opening');
+      drag.timer = setTimeout(() => { state.page = page; render(); follow(); }, 700);
+    }
+  }
+  if (slot) {
+    const p = plan(drag.from, state.page, slot.dataset.id, drag.copy);
+    if (p) {
+      verb = p.no ?? p.verb; no = !!p.no;
+      if (!p.no) {
+        drag.to = { page: state.page, id: slot.dataset.id };
+        document.querySelectorAll(`[data-id="${slot.dataset.id}"]`).forEach((n) => n.classList.add('target'));
+        if (p.what === 'swap' && state.page === drag.from.page) document.querySelectorAll(`[data-id="${drag.from.id}"]`).forEach((n) => n.classList.add('swapback'));
+      }
+    }
+  } else if (tab && page !== drag.from.page) {
+    const free = freeSlot(page, drag.from.id);
+    if (isCommon(drag.from.page, drag.from.id)) { verb = 'Ya está en todas las páginas'; no = true; }
+    else if (!free) { verb = `${state.pages[page].name} está llena: esperá para abrirla`; no = true; }
+    else { verb = `${drag.copy ? 'Copiar' : 'Mover'} a ${state.pages[page].name}, ${where(free).replace('la ', '')}`; drag.to = { page, id: free, tab: true }; tab.classList.add('over'); }
+  }
+  drag.ghost.classList.toggle('no', no);
+  drag.ghost.querySelector('.verb').textContent = verb;
+}
+function endDrag(cancel) {
+  if (!drag) return;
+  const d = drag; drag = null;
+  clearTimeout(d.timer);
+  if (!d.live) return;
+  d.ghost.remove();
+  if (!cancel && d.to) {
+    const viewing = state.page;
+    drop(d.from, d.to.page, d.to.id, d.copy);
+    if (d.to.tab) { if (choice('tabdrop') === 'go') state.page = d.to.page; else { state.page = viewing; selected = null; } }
+  } else state.page = d.from.page;
+  render();
+  addEventListener('click', swallow, { capture: true, once: true });
+  setTimeout(() => removeEventListener('click', swallow, { capture: true }), 0);
+}
+const swallow = (e) => e.stopPropagation();
+addEventListener('pointerup', () => endDrag(false));
+addEventListener('pointercancel', () => endDrag(true));
+$('deck').addEventListener('click', (e) => {
+  const slot = e.target.closest('[data-id]');
+  if (slot) { selected = { page: state.page, id: slot.dataset.id }; render(); document.querySelector(`[data-id="${slot.dataset.id}"]`).focus(); }
+});
+
+addEventListener('keydown', (e) => {
+  if (drag?.live) {
+    if (e.key === 'Escape') endDrag(true);
+    else if (e.key === 'Alt') { drag.copy = true; follow(); }
+    return;
+  }
+  if (menu) return;
+  const focused = document.activeElement?.closest?.('[data-id]')?.dataset.id;
+  const id = focused ?? (selected?.page === state.page ? selected.id : null);
+  const cmd = e.metaKey || e.ctrlKey, key = e.key.toLowerCase();
+  if (cmd && key === 'z') { e.preventDefault(); undo(); return; }
+  if (!id) return;
+  if ((e.shiftKey && e.key === 'F10') || e.key === 'ContextMenu') {
+    e.preventDefault();
+    const r = (document.activeElement.closest?.('[data-id]') ?? document.querySelector(`[data-id="${id}"]`)).getBoundingClientRect();
+    openMenu(id, r.left, r.bottom);
+  } else if (cmd && key === 'c') { e.preventDefault(); act('copy', id); }
+  else if (cmd && key === 'v') { e.preventDefault(); act('paste', id); }
+  else if (cmd && key === 'd') { e.preventDefault(); act('duplicate', id); }
+  else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); act('clear', id); }
+});
+addEventListener('keyup', (e) => { if (drag?.live && e.key === 'Alt') { drag.copy = false; follow(); } });
+
+render();
+</script>
+</body>
+</html>

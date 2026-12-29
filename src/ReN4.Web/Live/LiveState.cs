@@ -26,7 +26,15 @@ public enum DeviceLink
 /// </summary>
 public readonly record struct ControlMotion(long Turned, long Presses);
 
-public sealed record Notice(long Id, NoticeKind Kind, string Text, DateTimeOffset At);
+public sealed record Notice(long Id, NoticeKind Kind, string Text, DateTimeOffset At)
+{
+    public UndoOffer? Undo { get; init; }
+
+    public TimeSpan Lifetime { get; init; } = LiveState.NoticeLifetime;
+}
+
+/// <summary>«Deshacer» on a notice. It is offered only while undoing takes back what the notice tells.</summary>
+public sealed record UndoOffer(Func<bool> Available, Action Run);
 
 /// <summary>
 /// What the editor knows about the running device, fed by the <c>/api/events</c> WebSocket: connection, active profile
@@ -36,6 +44,9 @@ public sealed class LiveState(TimeProvider? clock = null)
 {
     public static readonly TimeSpan PulseLength = TimeSpan.FromMilliseconds(450);
     public static readonly TimeSpan NoticeLifetime = TimeSpan.FromSeconds(12);
+    /// <summary>For notices of what was just done by hand.</summary>
+    public static readonly TimeSpan ShortLifetime = TimeSpan.FromSeconds(6);
+
     private const int MaxNotices = 5;
 
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
@@ -131,6 +142,22 @@ public sealed class LiveState(TimeProvider? clock = null)
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// Tells what was just done. There is one such notice at a time: the previous one, and its «Deshacer», make way.
+    /// </summary>
+    public void Report(string text, UndoOffer? undo = null)
+    {
+        _notices.RemoveAll(n => n.Lifetime == ShortLifetime);
+        Add(NoticeKind.Info, text, undo, ShortLifetime);
+        Changed?.Invoke();
+    }
+
+    /// <summary>Takes away the notices whose «Deshacer» no longer means what they say.</summary>
+    public void RetireOffers(bool all = false)
+    {
+        if (_notices.RemoveAll(n => n.Undo is { } undo && (all || !undo.Available())) > 0) Changed?.Invoke();
+    }
+
     public void Dismiss(long id)
     {
         if (_notices.RemoveAll(n => n.Id == id) > 0) Changed?.Invoke();
@@ -154,7 +181,7 @@ public sealed class LiveState(TimeProvider? clock = null)
 
     public TimeSpan NextExpiration()
     {
-        DateTimeOffset? next = _notices.Count > 0 ? _notices[0].At + NoticeLifetime : null;
+        DateTimeOffset? next = _notices.Count > 0 ? _notices.Min(n => n.At + n.Lifetime) : null;
         foreach (var pulse in _pulses.Values)
             if (next is null || pulse.Until < next) next = pulse.Until;
         if (next is null) return Timeout.InfiniteTimeSpan;
@@ -173,7 +200,7 @@ public sealed class LiveState(TimeProvider? clock = null)
             changed = true;
         }
 
-        changed |= _notices.RemoveAll(n => now - n.At >= NoticeLifetime) > 0;
+        changed |= _notices.RemoveAll(n => now - n.At >= n.Lifetime) > 0;
         if (changed) Changed?.Invoke();
         return changed;
     }
@@ -237,9 +264,9 @@ public sealed class LiveState(TimeProvider? clock = null)
         }
     }
 
-    private void Add(NoticeKind kind, string text)
+    private void Add(NoticeKind kind, string text, UndoOffer? undo = null, TimeSpan? lifetime = null)
     {
-        _notices.Add(new Notice(_nextNotice++, kind, text, _clock.GetUtcNow()));
+        _notices.Add(new Notice(_nextNotice++, kind, text, _clock.GetUtcNow()) { Undo = undo, Lifetime = lifetime ?? NoticeLifetime });
         if (_notices.Count > MaxNotices) _notices.RemoveAt(0);
     }
 }

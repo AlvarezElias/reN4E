@@ -115,26 +115,6 @@ public class ProfileOpsTests
     }
 
     [Fact]
-    public void Intercambia_dos_teclas_y_mueve_una_a_un_hueco()
-    {
-        var profile = ProfileOps.SwapKeys(Samples.Small(), 0, "1,1", "1,2");
-        Assert.Equal("Vol", profile.Pages[0].Keys!["1,1"].Title);
-        Assert.Equal("Web", profile.Pages[0].Keys!["1,2"].Title);
-
-        profile = ProfileOps.SwapKeys(profile, 0, "1,1", "2,5");
-        Assert.False(profile.Pages[0].Keys!.ContainsKey("1,1"));
-        Assert.Equal("Vol", profile.Pages[0].Keys!["2,5"].Title);
-    }
-
-    [Fact]
-    public void Intercambiar_dos_huecos_no_cambia_nada()
-    {
-        var profile = Samples.Small();
-        Assert.Same(profile, ProfileOps.SwapKeys(profile, 0, "2,1", "2,2"));
-        Assert.Same(profile, ProfileOps.SwapKeys(profile, 0, "1,1", "1,1"));
-    }
-
-    [Fact]
     public void Las_paginas_se_crean_renombran_mueven_y_borran()
     {
         var profile = ProfileOps.AddPage(Samples.Small(), "Página nueva");
