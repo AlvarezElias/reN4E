@@ -309,7 +309,9 @@ export function attach(marker, owner) {
     const key = controlKey(event);
     const target = event.target;
     if (!key || event.repeat || event.defaultPrevented || somethingOnTop() || isField(target)) return;
-    if (target !== document.body && !root.contains(target)) return;
+    // With nothing in particular focused the target is an ancestor of the editor: the body, or <main> after a click
+    // that focused no button (on the 3D model, and in Safari on any button).
+    if (!root.contains(target) && !target.contains?.(root)) return;
     if (target.closest?.('.page-tabs')) return;
     if (key === 'copy' && String(window.getSelection())) return;
     const control = claim(key, target);
