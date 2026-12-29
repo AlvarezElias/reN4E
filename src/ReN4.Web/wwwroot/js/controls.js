@@ -221,6 +221,13 @@ export function attach(marker, owner) {
     }));
   }
 
+  // Whether the focus came with the keyboard is noted as it arrives: by the time a key is handled, the browser may
+  // already be showing the ring because of that very key.
+  let keyboardFocus = null;
+  on(root, 'focusin', (event) => {
+    keyboardFocus = event.target.matches(':focus-visible') ? event.target : null;
+  });
+
   // A click on the 3D model does not move the focus by itself.
   on(root, 'click', (event) => {
     const clicked = event.target.closest?.('[data-control]');
@@ -255,16 +262,24 @@ export function attach(marker, owner) {
     request(control, null, source, event.clientX, event.clientY);
   });
 
+  // Which control a key is about, if it is ours at all, is decided in C# (Editing/ControlKeys.cs). It is asked at
+  // once, because what the browser would do with the key depends on the answer.
+  function claim(key, target) {
+    const control = target.closest?.('[data-control]') ?? null;
+    return owner.invokeMethod('ClaimKey', key, control?.dataset.control ?? null,
+      control !== null && control === keyboardFocus, root.querySelector('.hotkey-keys.recording') !== null);
+  }
+
   function menuByKeyboard(event) {
-    if (somethingOnTop() || isField(event.target)) return;
     const target = event.target;
+    if (somethingOnTop() || isField(target)) return;
     const tab = target.closest?.('[data-page]');
-    const source = tab ? tab.querySelector('[data-tab-drag]')
-      : target.closest?.('[data-control]') ?? root.querySelector('[data-control][aria-pressed="true"]');
+    const control = tab ? null : claim('menu', target);
+    const source = tab ? tab.querySelector('[data-tab-drag]') : control && button(control);
     if (!source) return;
     event.preventDefault();
     const area = source.getBoundingClientRect();
-    request(tab ? null : source.dataset.control, tab ? Number(tab.dataset.page) : null, source, area.left, area.bottom);
+    request(control, tab ? Number(tab.dataset.page) : null, source, area.left, area.bottom);
   }
 
   function controlKey(event) {
@@ -295,12 +310,12 @@ export function attach(marker, owner) {
     const target = event.target;
     if (!key || event.repeat || event.defaultPrevented || somethingOnTop() || isField(target)) return;
     if (target !== document.body && !root.contains(target)) return;
-    // The image picker takes ⌘V for pictures, and has its own keys.
-    if (target.closest?.('.icon-editor') || (target === document.body && root.querySelector('.icon-editor'))) return;
     if (target.closest?.('.page-tabs')) return;
     if (key === 'copy' && String(window.getSelection())) return;
+    const control = claim(key, target);
+    if (!control) return;
     event.preventDefault();
-    owner.invokeMethodAsync('OnControlKey', key, target.closest?.('[data-control]')?.dataset.control ?? null).then(followSelection);
+    owner.invokeMethodAsync('OnControlKey', key, control).then(followSelection);
   }, true);
 
   on(window, 'keyup', (event) => {

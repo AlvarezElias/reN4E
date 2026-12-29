@@ -194,17 +194,20 @@
 
     // ---- keyboard ----
 
+    /// <summary>
+    /// Asked while the key is still going down, so a key that is not ours keeps what the browser does with it.
+    /// </summary>
     [JSInvokable]
-    public void OnControlKey(string key, string? focused)
+    public string? ClaimKey(string key, string? focused, bool focusByKeyboard, bool recording)
     {
-        var state = Ctx.State;
-        ControlRef control;
-        if (ControlRef.TryParse(focused, out var picked)) control = picked;
-        // Without a focused control, only while the panel is about one. Deleting from inside a part would surprise.
-        else if (ControlTab && state.Selected is { } selected && (key != "delete" || state.Part is null)) control = selected;
-        else return;
-        if (control.Kind == ControlKind.Strip) return;
+        var press = new KeyPress(key) { Focused = focused, FocusByKeyboard = focusByKeyboard, Recording = recording };
+        return ControlKeys.Target(press, Ctx.State, ControlTab)?.Path;
+    }
 
+    [JSInvokable]
+    public void OnControlKey(string key, string path)
+    {
+        if (!ControlRef.TryParse(path, out var control)) return;
         switch (key)
         {
             case "copy": Ctx.Commands.Copy(control); break;
