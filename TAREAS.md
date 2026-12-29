@@ -67,7 +67,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T37 | [Imágenes de internet](#t37--imágenes-de-internet-t34-etapa-5): Iconify y GIPHY en el mismo campo | ren4-dev (Sonnet · high) | T36 | integrada, sin probar por el usuario |
 | T38 | [Índice de atajos comunes](#t38--índice-de-atajos-comunes) en el buscador de acciones y letra más grande | ren4-dev (Sonnet · medium) | T34 | integrada e instalada, sin probar por el usuario |
 | T39 | [Buscador de iconos que entiende lo que se escribe](#t39--buscador-de-iconos-que-entiende-lo-que-se-escribe): errores de tipeo, español, sinónimos, ideas agrupadas, menos repetidos y cuadrícula compacta | ren4-dev (Sonnet · high) | T37 | integrada, sin probar por el usuario |
-| T40 | [Arrastrar y soltar, y menú de clic derecho](#t40--arrastrar-y-soltar-y-menú-de-clic-derecho) en teclas, perillas y pestañas | ren4-dev (Sonnet · high) | T39 | en curso |
+| T40 | [Arrastrar y soltar, y menú de clic derecho](#t40--arrastrar-y-soltar-y-menú-de-clic-derecho) en teclas, perillas y pestañas | ren4-dev (Sonnet · high) | T39 | integrada, sin probar por el usuario |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -97,6 +97,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 | 2026-12-28 | T39 en `main` por el PR 10 (`f5ad0fa`) e instalada en el Mac con `auto-update.sh now` a las 20:43. |
 | 2026-12-28 | T40 anotada a pedido del usuario, con [maqueta](docs/arrastre-maqueta.html). Se lanza cuando elija las dos opciones pendientes. |
 | 2026-12-28 | El usuario aprobó la maqueta: intercambiar y quedarse en la página. T40 lanzada. |
+| 2026-12-28 | T40 integrada en `develop` (`ef887e2`): 2 852 tests, 2 840 pasan y 12 manuales omitidos. La revisión pidió una ronda: ⌘V y ⌘D reemplazaban o duplicaban teclas mientras se grababa un atajo, y ⌘V dejaba de pegar imágenes en el selector. Se corrigió además que los atajos no funcionaban tras elegir con el ratón en la vista 3D. Probada en el navegador con datos temporales y sin equipo. Una perilla común llevada a una página que usa otra en su lugar se copia solo ahí o se rechaza, para no tapar ni borrar nada. Sin probar: la tecla ⌥ física, Safari, VoiceOver, «Probar ahora» desde el menú, soltar un archivo en el selector y el N4E. Pendiente menor: el candado de una acción sin aprobar puede quedar en su lugar anterior hasta guardar. |
   - Acciones: 849 convertidas (antes 244), 48 con aviso, 450 no soportadas y 48 ignoradas. Los 63 perfiles cargan sin errores.
   - Lo que queda son sobre todo complementos y acciones del sistema sin equivalente.
   - `profile.rotate`: 65 de 94 no tienen `ProfileUUID` (¿"siguiente perfil"? reN4 no tiene esa acción) y 29 apuntan a perfiles que no están en el respaldo. Para T10. |
