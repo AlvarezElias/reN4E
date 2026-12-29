@@ -205,6 +205,16 @@ public class ControlCommandsTests
     }
 
     [Fact]
+    public void El_menu_dice_antes_de_pegar_sobre_una_comun_que_cambia_todas()
+    {
+        var (state, _, commands) = New();
+        commands.Copy(ControlRef.Knob(3));
+
+        Assert.False(Entry(ContextMenus.ForControl(state, ControlRef.Knob(1)), "Pegar «Zoom» en todas las páginas").Disabled);
+        Assert.False(Entry(ContextMenus.ForControl(state, ControlRef.Knob(4)), "Pegar «Zoom»").Disabled);
+    }
+
+    [Fact]
     public void El_menu_de_una_comun_dice_que_esta_en_todas()
     {
         var (state, _, _) = New();

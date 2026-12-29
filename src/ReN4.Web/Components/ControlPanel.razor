@@ -270,7 +270,8 @@
     }
 
     private string PasteTitle(Spot at) =>
-        ControlMoves.CanPaste(at, Ctx.State.Clipboard) ? $"Pegar «{Ctx.State.Clipboard!.Name}» (⌘V)" : "Pegar (⌘V)";
+        !ControlMoves.CanPaste(at, Ctx.State.Clipboard) ? "Pegar (⌘V)"
+        : $"Pegar «{Ctx.State.Clipboard!.Name}»{(ControlMoves.IsShared(Ctx.State.Profile, at) ? " en todas las páginas" : "")} (⌘V)";
 
     // Closing the panel from inside it asks it to draw once more before the page takes it away.
     protected override bool ShouldRender() => Ctx.State.Selected is not null;

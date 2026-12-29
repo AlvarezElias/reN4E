@@ -55,7 +55,7 @@ public static class ContextMenus
         return
         [
             new("Copiar") { Command = MenuCommand.Copy, Shortcut = "⌘C", Disabled = !full },
-            new(paste ? $"Pegar «{clip!.Name}»" : "Pegar") { Command = MenuCommand.Paste, Shortcut = "⌘V", Disabled = !paste },
+            new(paste ? $"Pegar «{clip!.Name}»{(shared ? " en todas las páginas" : "")}" : "Pegar") { Command = MenuCommand.Paste, Shortcut = "⌘V", Disabled = !paste },
             new("Duplicar") { Command = MenuCommand.Duplicate, Shortcut = "⌘D", Disabled = !full },
             ToPage(MenuCommand.MoveTo, shared ? "Mover a otra página (está en todas)" : "Mover a la página"),
             ToPage(MenuCommand.CopyTo, shared ? "Copiar a otra página (está en todas)" : "Copiar a la página"),
