@@ -188,6 +188,8 @@
             case MenuCommand.MovePageLeft: commands.MovePage(entry.Page, -1); break;
             case MenuCommand.MovePageRight: commands.MovePage(entry.Page, 1); break;
         }
+
+        await CallAsync("followSelection");
     }
 
     // ---- keyboard ----

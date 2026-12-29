@@ -263,8 +263,17 @@
     /// <summary>«⋯» was pressed: the control and the button to open its menu under.</summary>
     [Parameter] public EventCallback<(ControlRef Control, ElementReference Anchor)> OnMenu { get; set; }
 
+    private bool CanPasteOnEmpty()
+    {
+        var at = new Spot(Ctx.State.PageIndex, Main);
+        return ControlMoves.CanPaste(at, Ctx.State.Clipboard) && ControlMoves.Read(Ctx.State.Profile, at) is null;
+    }
+
     private string PasteTitle(Spot at) =>
         ControlMoves.CanPaste(at, Ctx.State.Clipboard) ? $"Pegar «{Ctx.State.Clipboard!.Name}» (⌘V)" : "Pegar (⌘V)";
+
+    // Closing the panel from inside it asks it to draw once more before the page takes it away.
+    protected override bool ShouldRender() => Ctx.State.Selected is not null;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -284,6 +293,8 @@
         // Going in, the focus lands where the typing happens. Coming back, on the row that was opened.
         if (now.Part is not null) await Shortcuts.FocusInAsync(_root, "[data-autofocus]", "textarea", ".panel-head h2");
         else if (control == now.Selected && part is not null) await Shortcuts.FocusInAsync(_root, $"[data-part=\"{part}\"]", ".finder-input", ".panel-head h2");
+        // With something to paste on an empty control, the search stays out of the way: ⌘V is for the copy, not for text.
+        else if (CanPasteOnEmpty()) await Shortcuts.FocusInAsync(_root, ".panel-head h2");
         else await Shortcuts.FocusInAsync(_root, ".finder-input");
     }
 

@@ -193,7 +193,7 @@ export function attach(marker, owner) {
     const at = under(event.clientX, event.clientY);
     const alt = event.altKey;
     clear(current);
-    current.started.then(() => owner.invokeMethodAsync('OnDrop', at.control ?? null, at.tab ?? null, alt));
+    current.started.then(() => owner.invokeMethodAsync('OnDrop', at.control ?? null, at.tab ?? null, alt)).then(followSelection);
   });
 
   const abandon = () => {
@@ -208,6 +208,23 @@ export function attach(marker, owner) {
     if (!event.target.closest?.('.deck, .deck3d, .page-tabs')) return;
     event.preventDefault();
     event.stopPropagation();
+  });
+
+  // ---- focus ----
+
+  // The keys act on the focused control before the selected one, so the focus never stays behind on another.
+  function followSelection() {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (document.activeElement?.matches('[data-control]')) {
+        root.querySelector('[data-control][aria-pressed="true"]')?.focus({ preventScroll: true });
+      }
+    }));
+  }
+
+  // A click on the 3D model does not move the focus by itself.
+  on(root, 'click', (event) => {
+    const clicked = event.target.closest?.('[data-control]');
+    if (clicked && document.activeElement?.matches('[data-control]')) clicked.focus({ preventScroll: true });
   });
 
   // ---- menus ----
@@ -283,7 +300,7 @@ export function attach(marker, owner) {
     if (target.closest?.('.page-tabs')) return;
     if (key === 'copy' && String(window.getSelection())) return;
     event.preventDefault();
-    owner.invokeMethodAsync('OnControlKey', key, target.closest?.('[data-control]')?.dataset.control ?? null);
+    owner.invokeMethodAsync('OnControlKey', key, target.closest?.('[data-control]')?.dataset.control ?? null).then(followSelection);
   }, true);
 
   on(window, 'keyup', (event) => {
@@ -366,6 +383,7 @@ export function attach(marker, owner) {
   return {
     openMenu,
     closeMenu,
+    followSelection,
     dispose() {
       closeMenu(false);
       if (press?.live) clear(press);
