@@ -67,7 +67,7 @@ Estados: `pendiente` · `en curso` · `en revisión` · `integrada` · `bloquead
 | T37 | [Imágenes de internet](#t37--imágenes-de-internet-t34-etapa-5): Iconify y GIPHY en el mismo campo | ren4-dev (Sonnet · high) | T36 | integrada, sin probar por el usuario |
 | T38 | [Índice de atajos comunes](#t38--índice-de-atajos-comunes) en el buscador de acciones y letra más grande | ren4-dev (Sonnet · medium) | T34 | integrada e instalada, sin probar por el usuario |
 | T39 | [Buscador de iconos que entiende lo que se escribe](#t39--buscador-de-iconos-que-entiende-lo-que-se-escribe): errores de tipeo, español, sinónimos, ideas agrupadas, menos repetidos y cuadrícula compacta | ren4-dev (Sonnet · high) | T37 | integrada, sin probar por el usuario |
-| T40 | [Arrastrar y soltar, y menú de clic derecho](#t40--arrastrar-y-soltar-y-menú-de-clic-derecho) en teclas, perillas y pestañas | ren4-dev (Sonnet · high) | T39 | pendiente: esperando la decisión sobre la maqueta |
+| T40 | [Arrastrar y soltar, y menú de clic derecho](#t40--arrastrar-y-soltar-y-menú-de-clic-derecho) en teclas, perillas y pestañas | ren4-dev (Sonnet · high) | T39 | en curso |
 
 Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde aquí, una tarea a la vez sobre la rama `develop` (receta: `.claude/skills/ren4-orquestar`): **T11 → T10 (con T12 en paralelo) → T09**.
 
@@ -96,6 +96,7 @@ Olas: **1** = T01–T04 en paralelo · **2** = T05–T07 · **3** = T08. Desde a
 | 2026-12-28 | T39 integrada en `develop` (`499b83e`): 2 757 tests, 2 745 pasan y 12 manuales omitidos. La revisión con Opus pidió una ronda: la corrección cambiaba palabras válidas («guitar» daba «Borrar») y, con la caché llena, algunos grupos salían a medias. El coordinador la probó contra Iconify real en una copia temporal: «fast foward» muestra tres grupos, la primera búsqueda en frío tarda unos 5–8 s y «Buscar en todas las colecciones», unos 8 s. Pendientes: quedan correcciones raras en español («cuatro» → cuadrado, «camino» → dado), que se avisan y tienen «Buscar lo que escribí»; con red lenta, ampliar a todas las colecciones puede pasar el plazo de 20 s. Sin probar: VoiceOver, Safari y «Solo animados» con Iconify real. |
 | 2026-12-28 | T39 en `main` por el PR 10 (`f5ad0fa`) e instalada en el Mac con `auto-update.sh now` a las 20:43. |
 | 2026-12-28 | T40 anotada a pedido del usuario, con [maqueta](docs/arrastre-maqueta.html). Se lanza cuando elija las dos opciones pendientes. |
+| 2026-12-28 | El usuario aprobó la maqueta: intercambiar y quedarse en la página. T40 lanzada. |
   - Acciones: 849 convertidas (antes 244), 48 con aviso, 450 no soportadas y 48 ignoradas. Los 63 perfiles cargan sin errores.
   - Lo que queda son sobre todo complementos y acciones del sistema sin equivalente.
   - `profile.rotate`: 65 de 94 no tienen `ProfileUUID` (¿"siguiente perfil"? reN4 no tiene esa acción) y 29 apuntan a perfiles que no están en el respaldo. Para T10. |
@@ -997,7 +998,7 @@ Primera fase del diseño en [docs/configurar-con-ia.md](docs/configurar-con-ia.m
 
 ## T40 · Arrastrar y soltar, y menú de clic derecho · *high*
 
-Pedido del usuario (2026-12-28): «copiar y pegar entre páginas es un periplo, ta todo escondido, hagamos drag and drop y además generemos no sé, botones o acciones al dar clic derecho sobre teclas/elementos». [Maqueta](docs/arrastre-maqueta.html), con dos decisiones pendientes: qué pasa al soltar sobre una ocupada (recomendado: intercambiar) y al soltar sobre otra pestaña (recomendado: quedarse donde estaba).
+Pedido del usuario (2026-12-28): «copiar y pegar entre páginas es un periplo, ta todo escondido, hagamos drag and drop y además generemos no sé, botones o acciones al dar clic derecho sobre teclas/elementos». Aprobó la [maqueta](docs/arrastre-maqueta.html) con las opciones recomendadas: al soltar sobre una ocupada **se intercambian** y al soltar sobre otra pestaña **el editor se queda donde estaba**. Las otras opciones de la maqueta no se construyen.
 
 Hoy: copiar y pegar solo está en «Más» de una tecla (no sirve para perillas); arrastrar solo intercambia teclas, dentro de una página y en la vista plana; en la vista 3D arrastrar solo gira el modelo; no hay menú contextual.
 
