@@ -244,7 +244,8 @@ class DeckModel {
     on(this.canvas, 'wheel', (event) => (this.orbit.enableZoom = event.ctrlKey || event.metaKey), { capture: true });
 
     let down = null;
-    on(this.canvas, 'pointerdown', (event) => (down = event.isPrimary && event.button === 0 ? event : null));
+    // A click with Control is the right click of a Mac: it opens the menu instead.
+    on(this.canvas, 'pointerdown', (event) => (down = event.isPrimary && event.button === 0 && !event.ctrlKey ? event : null));
     on(this.canvas, 'pointercancel', () => (down = null));
     on(this.canvas, 'pointerup', (event) => {
       const start = down;
@@ -277,6 +278,17 @@ class DeckModel {
     on(document, 'visibilitychange', () => this.wake());
     on(reducedMotion, 'change', () => this.wake());
 
+    // For controls.js: what is under a point of the window, and what a drag marks.
+    this.root.ren4Pick = (clientX, clientY) => {
+      const hit = this.pick({ clientX, clientY });
+      return hit && hit !== 'ports' ? hit.id : null;
+    };
+    this.root.ren4Mark = (marks) => this.mark(marks);
+    this.cleanups.push(() => {
+      delete this.root.ren4Pick;
+      delete this.root.ren4Mark;
+    });
+
     const resizes = new ResizeObserver(() => this.resize());
     resizes.observe(this.holder);
     const sight = new IntersectionObserver(([entry]) => {
@@ -302,6 +314,19 @@ class DeckModel {
     this.hovered = target;
     this.canvas.style.cursor = target ? 'pointer' : 'grab';
     this.canvas.title = target === 'ports' ? 'Ver los puertos' : target?.button.getAttribute('aria-label') ?? '';
+    this.highlight();
+  }
+
+  mark(marks) {
+    this.marks = null;
+    if (marks) {
+      this.pointer = null;
+      this.hover(null);
+      this.marks = new Map();
+      for (const [kind, ids] of [['source', marks.source], ['target', marks.target], ['swap', marks.swapBack]]) {
+        for (const id of ids) this.marks.set(id, kind);
+      }
+    }
     this.highlight();
   }
 
@@ -337,6 +362,7 @@ class DeckModel {
     const read = (name) => style.getPropertyValue(name).trim();
     this.colors = {
       selected: read('--deck-selected'), lit: read('--lit'), ok: read('--deck-ok'), off: read('--deck-off'),
+      target: read('--deck-selected'), swap: read('--deck-warn'), source: '#8a93a8',
     };
     this.ground.material.opacity = darkScheme.matches ? 0.5 : 0.28;
     this.highlight();
@@ -345,8 +371,11 @@ class DeckModel {
   highlight() {
     const { selected, lit, link } = this.state;
     for (const control of this.controls.values()) {
-      const color = lit.includes(control.id) ? this.colors.lit
-        : selected === control.id ? this.colors.selected
+      const mark = this.marks?.get(control.id);
+      // During a drag only what it marks stands out: the selection has the colour of the destination.
+      const color = mark ? this.colors[mark]
+        : lit.includes(control.id) ? this.colors.lit
+        : selected === control.id && !this.marks ? this.colors.selected
         : null;
       if (control.glow) {
         const material = control.glow;
