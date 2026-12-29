@@ -97,6 +97,7 @@ public static class ControlMoves
 
         var fromShared = IsShared(profile, from);
         var toScope = from.IsKey ? DialScope.Local : Scope(profile, to);
+        var onlyHere = false;
         if (fromShared && from.Page != to.Page)
         {
             var here = @from with { Page = to.Page };
@@ -104,12 +105,23 @@ public static class ControlMoves
                 return new DropPlan { From = from, To = to, Refused = true, Verb = "Ya está en todas las páginas" };
             // The common dial is on the destination's page too: the drag is about that page.
             if (IsShared(profile, here)) from = here;
-            // That page hides it, so there is nothing of its own to take away: it only receives.
-            else if (toScope == DialScope.Local) copy = true;
+            // The page has its own in that place, or hides the common one. Moving the common one would take that along,
+            // so something else would show up: the page can only receive a copy, and over nothing unless asked.
+            else if (!copy)
+            {
+                if (Read(profile, to) is not null)
+                {
+                    var why = $"Acá la perilla {from.Control.Id} no es la común: apretá ⌥ para copiar";
+                    return new DropPlan { From = from, To = to, Refused = true, Verb = why };
+                }
+
+                copy = onlyHere = true;
+            }
+
             if (from == to) return null;
         }
 
-        var everywhere = fromShared && toScope != DialScope.Local;
+        var everywhere = fromShared && toScope != DialScope.Local && !onlyHere;
         var there = Read(profile, to);
         var kind = copy ? DropKind.Copy : there is null ? DropKind.Move : DropKind.Swap;
         var verb = kind switch
@@ -131,7 +143,13 @@ public static class ControlMoves
         if (page == from.Page || page < 0 || page >= profile.Pages.Count || Read(profile, from) is null) return null;
         var name = PageName(profile, page);
         if (IsShared(profile, from))
-            return new DropPlan { From = from, To = @from with { Page = page }, Refused = true, Verb = "Ya está en todas las páginas" };
+        {
+            var here = @from with { Page = page };
+            var why = IsShared(profile, here)
+                ? "Ya está en todas las páginas"
+                : $"En {name} la perilla {from.Control.Id} no es la común: esperá para abrirla";
+            return new DropPlan { From = from, To = here, Refused = true, Verb = why };
+        }
         if (FreeSlot(profile, page, from.Control) is not { } free)
             return new DropPlan { From = from, To = @from with { Page = page }, Refused = true, Verb = $"{name} está llena: esperá para abrirla" };
         return Plan(profile, from, free, copy) is { } plan

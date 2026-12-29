@@ -114,6 +114,7 @@ public class ControlCommandsTests
     [InlineData("toPage", "«Uno» movida a la tecla 1,1 de B.")]
     [InlineData("common", "«Volumen» movida a la perilla 4 en todas las páginas.")]
     [InlineData("commonOverOwn", "«Volumen» movida a la perilla 3 en todas las páginas. En «A», la perilla 3 no cambia.")]
+    [InlineData("commonAlone", "«Volumen» copiada a la perilla 4 de B. La común no cambia.")]
     [InlineData("paste", "Pegado «Uno» en la tecla 2,2.")]
     [InlineData("pasteCommon", "Pegado «Zoom» en la perilla 1 en todas las páginas.")]
     [InlineData("duplicate", "Duplicada en la tecla 1,3.")]
@@ -136,6 +137,7 @@ public class ControlCommandsTests
                 state.SelectPage(C);
                 commands.Drop(Dial(C, 1), Dial(C, 3), copy: false);
                 break;
+            case "commonAlone": commands.Drop(Dial(A, 1), Dial(B, 4), copy: false); break;
             case "paste":
                 commands.Copy(ControlRef.Key(1, 1));
                 commands.Paste(ControlRef.Key(2, 2));

@@ -269,18 +269,58 @@ public class ControlMovesTests
         Assert.Equal("Volumen", result.Knobs!["4"].Title);
     }
 
-    [Fact]
-    public void Una_comun_soltada_donde_la_otra_pagina_tiene_la_suya_solo_cambia_esa_pagina()
+    // Page B hides dial 1 and has its own 2, so dragging those from A cannot move the common ones there.
+
+    [Theory]
+    [InlineData(1, 2)]
+    [InlineData(2, 2)]
+    public void Una_comun_no_reemplaza_sin_opcion_lo_de_una_pagina_que_no_la_usa(int from, int to)
     {
         var profile = Three();
-        var (result, plan) = Drop(profile, Dial(A, 1), Dial(B, 2));
+        var (result, plan) = Drop(profile, Dial(A, from), Dial(B, to));
+
+        Assert.True(plan.Refused);
+        Assert.Equal($"Acá la perilla {from} no es la común: apretá ⌥ para copiar", plan.Verb);
+        Assert.Same(profile, result);
+    }
+
+    [Theory]
+    [InlineData(1, 4)]
+    [InlineData(1, 1)]
+    [InlineData(2, 4)]
+    public void Sobre_un_lugar_vacio_de_esa_pagina_se_copia_solo_ahi(int from, int to)
+    {
+        var profile = Three();
+        var (result, plan) = Drop(profile, Dial(A, from), Dial(B, to));
 
         Assert.False(plan.Everywhere);
         Assert.Equal(DropKind.Copy, plan.Kind);
+        Assert.Equal("Copiar acá, sin cambiar la común", plan.Verb);
+        Assert.Equal(Title(profile, Dial(A, from)), Title(result, Dial(B, to)));
+        Assert.Same(profile.Knobs, result.Knobs);
+        Assert.Same(profile.Pages[A], result.Pages[A]);
+    }
+
+    [Fact]
+    public void Con_opcion_la_comun_reemplaza_lo_de_esa_pagina_y_solo_eso()
+    {
+        var profile = Three();
+        var (result, plan) = Drop(profile, Dial(A, 1), Dial(B, 2), copy: true);
+
+        Assert.False(plan.Everywhere);
         Assert.Equal("Copiar y reemplazar, sin cambiar la común", plan.Verb);
         Assert.Equal("Volumen", Title(result, Dial(B, 2)));
         Assert.Same(profile.Knobs, result.Knobs);
         Assert.Same(profile.Pages[A], result.Pages[A]);
+    }
+
+    [Fact]
+    public void La_pestana_de_una_pagina_que_no_usa_la_comun_pide_abrirla()
+    {
+        var plan = ControlMoves.PlanOnPage(Three(), Dial(A, 1), B, false)!;
+
+        Assert.True(plan.Refused);
+        Assert.Equal("En B la perilla 1 no es la común: esperá para abrirla", plan.Verb);
     }
 
     [Fact]

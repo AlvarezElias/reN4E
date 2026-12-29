@@ -102,6 +102,10 @@ public sealed class ControlCommands(Func<EditorState?> current, LiveState live)
             _ => $"«{name}» movida a {where}.",
         };
 
+        // A common dial carried to another page can end up there alone.
+        if (plan is { Kind: DropKind.Copy, Everywhere: false } && plan.From.Page != plan.To.Page && ControlMoves.IsShared(before, plan.From))
+            text += " La común no cambia.";
+
         var keeping = ControlMoves.PagesKeepingOwn(before, plan);
         if (keeping.Count == 1) text += $" En «{ControlMoves.PageName(before, keeping[0])}», {to.Where} no cambia.";
         else if (keeping.Count > 1) text += $" En {keeping.Count} páginas, {to.Where} no cambia.";

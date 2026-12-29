@@ -189,7 +189,7 @@ Un cartel junto al puntero dice qué va a pasar antes de soltar. **Escape** canc
 - Mover o intercambiar entre comunes, o a un lugar vacío, cambia **todas las páginas**, y el cartel lo dice. La versión propia que una página tenga de esa perilla (o el dejarla vacía) viaja con ella.
 - Si la página de destino tiene algo propio en ese lugar, lo conserva; el aviso nombra la página.
 - Mezclar una común con una propia cambia **solo esta página**.
-- Llevar una común a la perilla que otra página tiene para sí solo la copia en esa página.
+- Si en otra página esa perilla no es la común (tiene la suya o la dejó vacía), al llevar la común ahí no se mueve: sobre un lugar vacío se copia solo en esa página, sobre uno ocupado hace falta **⌥**, y la pestaña pide abrirla.
 - Pegar encima de una común, o borrarla, cambia todas las páginas. Duplicarla crea una copia solo para esta página.
 
 **Menú.** Clic derecho, ⇧F10, la tecla de menú contextual o el **⋯** del panel: copiar, pegar, duplicar, mover o copiar a otra página, cambiar la imagen o el texto, **Probar ahora** (ejecuta lo que hace al presionar, o al tocar la pantalla si la perilla no hace nada al presionarla) y borrar. Se recorre con las flechas; Escape lo cierra y el foco vuelve a donde estaba.
