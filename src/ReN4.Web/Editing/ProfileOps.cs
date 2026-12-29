@@ -399,30 +399,7 @@ public static class ProfileOps
 
     public static IconSpec? TidyIcon(IconSpec? icon) => icon is null || IconIsEmpty(icon) ? null : icon;
 
-    // ---- keys across the panel ----
-
-    /// <summary>Swaps two keys (or moves one onto an empty spot).</summary>
-    public static Profile SwapKeys(Profile profile, int pageIndex, string from, string to)
-    {
-        if (from == to || pageIndex < 0 || pageIndex >= profile.Pages.Count) return profile;
-        var keys = profile.Pages[pageIndex].Keys;
-        var a = keys?.GetValueOrDefault(from);
-        var b = keys?.GetValueOrDefault(to);
-        if (a is null && b is null) return profile;
-        return UpdatePage(profile, pageIndex, page =>
-        {
-            var copy = new Dictionary<string, KeySpec>(page.Keys ?? new Dictionary<string, KeySpec>());
-            Place(copy, to, a);
-            Place(copy, from, b);
-            return page with { Keys = copy.Count == 0 ? null : copy };
-        });
-
-        static void Place(Dictionary<string, KeySpec> map, string key, KeySpec? value)
-        {
-            if (value is null) map.Remove(key);
-            else map[key] = value;
-        }
-    }
+    // ---- keys ----
 
     public static KeySpec? GetKey(Profile profile, int pageIndex, string coordinate) =>
         pageIndex >= 0 && pageIndex < profile.Pages.Count ? profile.Pages[pageIndex].Keys?.GetValueOrDefault(coordinate) : null;

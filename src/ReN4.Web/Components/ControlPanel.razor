@@ -25,6 +25,8 @@
     var width = isKey ? KeyPreview.KeySize : KeyPreview.ZoneWidth;
     var empty = isKey && key is null || isDial && (knob is null || ProfileOps.KnobIsEmpty(knob)) && Action("onTap") is null;
     var name = title?.ReplaceLineEndings(" ") ?? (empty ? isKey ? "Tecla vacía" : "Perilla vacía" : symbol?.Name ?? (isKey ? "Tecla sin texto" : isDial ? "Perilla sin texto" : "Deslizar"));
+    var at = new Spot(state.PageIndex, main);
+    var content = isKey || isDial ? ControlMoves.Read(state.Profile, at) : null;
 }
 
 <div class="control-panel" role="group" @ref="_root" aria-label="@($"Edición de {control.Label.ToLowerInvariant()}")">
@@ -44,6 +46,15 @@
                 <span class="badge ok" role="status">En uso</span>
             }
             <button type="button" class="icon-btn" aria-label="Cerrar" title="Cerrar" @onclick="() => state.Select(null)">×</button>
+            @if (isKey || isDial)
+            {
+                <div class="panel-quick" role="group" aria-label="Acciones rápidas">
+                    <button type="button" class="btn small" title="Copiar (⌘C)" disabled="@(content is null)" @onclick="() => Ctx.Commands.Copy(main)">Copiar</button>
+                    <button type="button" class="btn small" title="@PasteTitle(at)" disabled="@(!ControlMoves.CanPaste(at, state.Clipboard))" @onclick="() => Ctx.Commands.Paste(main)">Pegar</button>
+                    <button type="button" class="btn small more" @ref="_more" aria-haspopup="menu" aria-label="Más opciones" title="Más opciones"
+                            @onclick="() => OnMenu.InvokeAsync((main, _more))">⋯</button>
+                </div>
+            }
         }
         else
         {
@@ -69,10 +80,6 @@
             }
             <button type="button" class="link" @onclick="() => state.OpenPart(ControlParts.Text)">Solo ponerle texto</button>
             <button type="button" class="link" @onclick="() => state.OpenPart(ControlParts.Image)">Solo ponerle una imagen</button>
-            @if (isKey && state.Clipboard is not null)
-            {
-                <button type="button" class="link" @onclick="Paste">Pegar la tecla copiada</button>
-            }
             @if (isDial && EffectiveControls.ProfileDefines(state.Profile, main))
             {
                 <button type="button" class="link" @onclick="() => state.OpenPart(ControlParts.Scope)">Usar la de las demás páginas</button>
@@ -139,7 +146,11 @@
             }
             @if (isKey)
             {
-                <PartRow Part="@ControlParts.More" Name="Más" Empty="true">@(states is null ? "Cambiar de aspecto, copiar, vaciar" : "Al soltar, copiar, vaciar")</PartRow>
+                var more = string.Join(", ", new[] { states is null ? "Cambiar de aspecto" : null, Action(Release) is null ? "al soltar" : null }.OfType<string>());
+                @if (more.Length > 0)
+                {
+                    <PartRow Part="@ControlParts.More" Name="Más" Empty="true">@(char.ToUpperInvariant(more[0]) + more[1..])</PartRow>
+                }
             }
             else if (isDial && states is null)
             {
@@ -227,11 +238,6 @@
                         <PartRow Part="@Release" Name="Al soltar" Empty="true">Nada</PartRow>
                     }
                 </div>
-                <div class="part-actions">
-                    <button type="button" class="btn small" @onclick="Copy">Copiar la tecla</button>
-                    <button type="button" class="btn small" disabled="@(state.Clipboard is null)" @onclick="Paste">Pegar acá</button>
-                    <button type="button" class="btn small danger" @onclick="Clear">Vaciar la tecla</button>
-                </div>
                 break;
             default:
                 <ActionPart Pointer="@(inState ? Pointer(leaf) with { StateIndex = stateIndex } : Pointer(leaf))" Question="@($"¿Qué querés que haga {LowerFirst(ControlRef.SlotLabel(leaf))}?")"
@@ -247,11 +253,18 @@
     private const string Press = "onPress", Hold = "onLongPress", Release = "onRelease", Left = "onRotateLeft", Right = "onRotateRight", Tap = "onTap";
 
     private ElementReference _root;
+    private ElementReference _more;
     private (ControlRef? Control, string? Part) _last;
     private bool _focusForm;
 
     [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
     [Parameter] public EventCallback<string> OnReviewApproval { get; set; }
+
+    /// <summary>«⋯» was pressed: the control and the button to open its menu under.</summary>
+    [Parameter] public EventCallback<(ControlRef Control, ElementReference Anchor)> OnMenu { get; set; }
+
+    private string PasteTitle(Spot at) =>
+        ControlMoves.CanPaste(at, Ctx.State.Clipboard) ? $"Pegar «{Ctx.State.Clipboard!.Name}» (⌘V)" : "Pegar (⌘V)";
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -451,22 +464,4 @@
         ControlKind.Knob => EffectiveControls.Knob(profile, page, main.Id) is null or { Title: null, Icon: null, States: null },
         _ => false,
     };
-
-    private void Copy()
-    {
-        Ctx.State.CopyKey(Main.Id);
-        Ctx.State.OpenPart(null);
-    }
-
-    private void Paste()
-    {
-        Ctx.State.PasteKey(Main.Id);
-        Ctx.State.OpenPart(null);
-    }
-
-    private void Clear()
-    {
-        Ctx.State.ClearKey(Main.Id);
-        Ctx.State.OpenPart(null);
-    }
 }

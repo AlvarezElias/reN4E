@@ -11,7 +11,7 @@ public class ControlMovesTests
     // Common to every page: dials 1 (knob and touch) and 2 (knob).
     // Page A: keys 1,1 and 1,2, and its own dial 3. Page B hides dial 1 and has its own version of dial 2.
     // Page C: every key taken.
-    private static Profile Three() => new()
+    internal static Profile Three() => new()
     {
         Id = "demo",
         Name = "Demo",
