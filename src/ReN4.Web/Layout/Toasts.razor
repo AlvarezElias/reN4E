@@ -6,6 +6,10 @@
     {
         <div class="toast @notice.Kind.ToString().ToLowerInvariant()" @key="notice.Id">
             <span>@notice.Text</span>
+            @if (notice.Undo is { } undo && undo.Available())
+            {
+                <button type="button" class="btn small" @onclick="() => Undo(notice.Id, undo)">Deshacer</button>
+            }
             <button class="icon-btn" aria-label="Cerrar aviso" @onclick="() => Live.Dismiss(notice.Id)">×</button>
         </div>
     }
@@ -15,6 +19,14 @@
     protected override void OnInitialized() => Live.Changed += OnChanged;
 
     private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    private void Undo(long id, UndoOffer undo)
+    {
+        Live.Dismiss(id);
+        if (!undo.Available()) return;
+        undo.Run();
+        Live.Report("Deshecho.");
+    }
 
     public void Dispose() => Live.Changed -= OnChanged;
 }

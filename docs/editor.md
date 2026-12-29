@@ -62,7 +62,7 @@ Al terminar se muestra el **informe**: cuántos perfiles se crearon (y si se ren
 
 **Guardar perfil** queda visible arriba junto al estado de los cambios. Con el N4E conectado y otro perfil en uso, **Activar en el equipo** aparece cuando el motor reconoce la revisión guardada y no hay cambios pendientes ni errores. Si el equipo ya usa este perfil, la barra dice **En el N4E**. Sobre la réplica están **Deshacer**, **Rehacer** y **Configurar con IA**.
 
-**Una cosa a la vez.** Al elegir una tecla o una perilla, el panel muestra un **resumen**: qué hace, su texto, su imagen y su fondo. Tocar un renglón abre solo esa parte. **Listo** o Escape vuelven al resumen. Doble clic en la réplica plana abre directo el texto. Lo que se usa menos (al soltar, copiar, vaciar, cambiar de aspecto) está en **Más**.
+**Una cosa a la vez.** Al elegir una tecla o una perilla, el panel muestra un **resumen**: qué hace, su texto, su imagen y su fondo. Tocar un renglón abre solo esa parte. **Listo** o Escape vuelven al resumen. Doble clic en la réplica plana abre directo el texto. En la cabecera están **Copiar**, **Pegar** y **⋯** (ver [mover, copiar y borrar](#mover-copiar-y-borrar)); lo que se usa menos (al soltar, cambiar de aspecto) está en **Más**.
 
 **¿Qué querés que haga?** Una tecla vacía muestra un buscador de acciones. Entiende lo que se quiere hacer, con frases o palabras sueltas, y ofrece acciones ya armadas:
 
@@ -96,7 +96,7 @@ La lista es local y el permiso se guarda por usuario de reN4. Para revocarlo, ab
 
 **Imágenes.** La parte **Imagen** de una tecla, perilla, zona o estado reúne todo en un solo selector. Arriba está la imagen actual, con **Quitar imagen**. El campo recibe el foco al abrir y busca solo en tu Mac, sin consultar internet: **En este perfil** lista las imágenes que ya usa el perfil y **En mis packs** las de todos los packs instalados. Compara nombre, etiquetas y nombre del pack sin mayúsculas ni tildes, y en español o en inglés («musica» encuentra «Música» y «music»; «fast foward», «fast-forward»). Se puede filtrar por **Todo**, **Iconos** o **GIF** (las que se mueven) y por pack; al elegir un pack se ven su autor y su licencia. **Ver más** muestra el resto. El texto y los filtros se conservan al pasar a otra tecla.
 
-Un clic aplica la imagen y el selector queda abierto. Mientras se copia, la tecla conserva la anterior; si elegís otra, gana la última. La copia se cancela si cambiás de tecla, página o estado, o si movés, intercambiás, pegás o vaciás una tecla o agregás, quitás o reordenás aspectos (también con Deshacer y Rehacer); escribir el texto o cambiar otra propiedad no la cancela. **Guardar GIF en el perfil** sigue las mismas reglas. El aviso de abajo ofrece **Deshacer** mientras sea el último cambio. Las miniaturas de animaciones están quietas: se mueve solo la que tiene el puntero o el foco (ninguna si macOS pide reducir el movimiento).
+Un clic aplica la imagen y el selector queda abierto. Mientras se copia, la tecla conserva la anterior; si elegís otra, gana la última. La copia se cancela si cambiás de tecla, página o estado, o si movés, intercambiás, copiás encima, pegás o borrás una tecla o una perilla, o agregás, quitás o reordenás aspectos (también con Deshacer y Rehacer); escribir el texto o cambiar otra propiedad no la cancela. **Guardar GIF en el perfil** sigue las mismas reglas. El aviso de abajo ofrece **Deshacer** mientras sea el último cambio. Las miniaturas de animaciones están quietas: se mueve solo la que tiene el puntero o el foco (ninguna si macOS pide reducir el movimiento).
 
 **Archivos propios.** Arrastrá una imagen sobre el selector, pegala con ⌘V o usá **Subir archivo**: las tres hacen lo mismo (PNG, JPG, GIF, WebP o BMP de hasta 32 MB). Un archivo soltado fuera del selector no abre nada ni cambia el borrador. **Importar un pack** instala packs `.sdIconPack`.
 
@@ -125,13 +125,13 @@ Los iconos se ven en fichas compactas sin nombre; el nombre y la colección apar
 
 **Fuentes en internet.** Plegado al final del selector: activar o desactivar la búsqueda en Iconify y conectar o desconectar [GIPHY](#gif-de-giphy).
 
-**Páginas.** Un clic abre la página. En la que está abierta, `⋯` permite cambiarle el nombre, moverla, duplicarla y borrarla (con confirmación). También se renombra con doble clic o F2, y se ordenan arrastrando. `+` agrega una.
+**Páginas.** Un clic abre la página. En la que está abierta, `⋯` permite cambiarle el nombre, moverla, duplicarla y borrarla (con confirmación); el clic derecho sobre cualquier pestaña ofrece lo mismo. También se renombra con doble clic o F2, y se ordenan arrastrando. `+` agrega una.
 
 **Misma página que el N4E.** Viene activado. Cambiar de página en el equipo la cambia en el editor, en 3D y en plana, y al revés. Si estás editando una parte, el editor no se mueve: avisa «El N4E pasó a…» y ofrece **Ir**. Una página nueva llega al equipo al guardar. El navegador recuerda la elección. Un icono marca la página que muestra el equipo.
 
 **Réplica del N4E.** Se puede ver en 3D o plana, con los dos iconos de arriba a la derecha (cubo y cuadrícula). El navegador recuerda la elección. La [vista 3D](#vista-3d) se abre por defecto.
 
-La vista plana tiene dos filas de cinco teclas, la franja con cuatro zonas y cuatro perillas, y un botón para los deslizamientos de la franja. Cada tecla y zona se dibuja como en el equipo: fondo (color o degradado), imagen y título. Se elige con clic o con el teclado (Tab y Enter). Arrastrar una tecla sobre otra las intercambia.
+La vista plana tiene dos filas de cinco teclas, la franja con cuatro zonas y cuatro perillas, y un botón para los deslizamientos de la franja. Cada tecla y zona se dibuja como en el equipo: fondo (color o degradado), imagen y título. Se elige con clic o con el teclado (Tab y Enter).
 
 - Una **insignia roja** marca errores, una **amarilla** avisos y un **candado** una acción sensible que espera aprobación.
 - En la página activa, un borde interior ámbar indica la actividad física y el borde exterior conserva la selección. Las teclas se iluminan mientras las mantienes presionadas. Las perillas, las zonas y los deslizamientos generan un pulso breve. Al girar una perilla, la flecha y el número muestran los pasos netos de la ráfaga. Tres pasos a la derecha y dos a la izquierda dejan un paso a la derecha.
@@ -170,16 +170,44 @@ Salir con cambios sin guardar pide confirmación, y el navegador avisa si cierra
 
 **Deshacer y rehacer.** Hasta 100 pasos. Escribir seguido en el mismo campo cuenta como un solo paso (se agrupa si pasan menos de 1,5 s entre una tecla y otra). Ctrl/Cmd+Z deshace y Ctrl/Cmd+Mayús+Z o Ctrl/Cmd+Y rehace; dentro de un campo de texto esos atajos los maneja el navegador.
 
+### Mover, copiar y borrar
+
+Sirve igual en la réplica plana y en la 3D. Una perilla va junto con su pantalla y lo que hace al tocarla; los deslizamientos de la franja no se mueven. Las vistas previas de plantillas no se arrastran ni tienen menú.
+
+**Arrastrar** una tecla o una perilla:
+
+- a un lugar vacío, la **mueve**;
+- sobre otra, las **intercambia**;
+- con **⌥** apretada, la **copia** (sobre una ocupada, la reemplaza).
+
+Un cartel junto al puntero dice qué va a pasar antes de soltar. **Escape** cancela. Una tecla solo va a una tecla y una perilla a una perilla.
+
+**Entre páginas.** Dejar el puntero sobre una pestaña la abre, igual que un clic, para elegir el lugar; si se cancela, se vuelve a la página de origen. Soltar sobre la pestaña lo lleva a la misma posición o a la primera libre, sin salir de la página. Si está llena, el cartel lo dice: hay que abrirla y elegir cuál reemplazar.
+
+**Perillas comunes a todas las páginas.**
+
+- Mover o intercambiar entre comunes, o a un lugar vacío, cambia **todas las páginas**, y el cartel lo dice. La versión propia que una página tenga de esa perilla (o el dejarla vacía) viaja con ella.
+- Si la página de destino tiene algo propio en ese lugar, lo conserva; el aviso nombra la página.
+- Mezclar una común con una propia cambia **solo esta página**.
+- Si en otra página esa perilla no es la común (tiene la suya o la dejó vacía), al llevar la común ahí no se mueve: sobre un lugar vacío se copia solo en esa página, sobre uno ocupado hace falta **⌥**, y la pestaña pide abrirla.
+- Pegar encima de una común, o borrarla, cambia todas las páginas. Duplicarla crea una copia solo para esta página.
+
+**Menú.** Clic derecho, ⇧F10, la tecla de menú contextual o el **⋯** del panel: copiar, pegar, duplicar, mover o copiar a otra página, cambiar la imagen o el texto, **Probar ahora** (ejecuta lo que hace al presionar, o al tocar la pantalla si la perilla no hace nada al presionarla) y borrar. Se recorre con las flechas; Escape lo cierra y el foco vuelve a donde estaba.
+
+**Atajos** sobre lo elegido: **⌘C** copia, **⌘V** pega, **⌘D** duplica en el primer lugar libre y **⌫** borra. Actúan sobre el control enfocado si está elegido o si el foco llegó con el teclado; sin ninguno, sobre el elegido. No actúan dentro de un campo, un diálogo o un menú, ni mientras se graba un atajo. Con una parte del panel abierta solo valen sobre un control enfocado, y con el selector de imágenes abierto ⌘V siempre pega una imagen. Mientras hay algo copiado, debajo de la réplica se lee qué es, con **Olvidar**; al elegir un lugar vacío donde se puede pegar, el foco no va al buscador para que ⌘V pegue. Lo copiado se olvida al recargar el perfil o abrir otro.
+
+Cada una de estas acciones es **un solo paso** de Deshacer, también cuando toca dos páginas. El aviso que la cuenta ofrece **Deshacer** mientras sea el último cambio. Mover o copiar no pide permitir de nuevo una acción ya permitida.
+
 ### Vista 3D
 
 ![Vista 3D del editor: teclas y perilla en uso, y los puertos con el cable conectado](editor-3d.jpg)
 
 - **Elegir**: clic en una tecla, zona o perilla. También con Tab y Enter.
-- **Girar**: arrastrar. **Acercar**: pellizcar en el trackpad, o Ctrl/Cmd y la rueda. La rueda sola desplaza la página.
+- **Girar**: arrastrar desde el cuerpo del equipo o un lugar vacío. **Acercar**: pellizcar en el trackpad, o Ctrl/Cmd y la rueda. La rueda sola desplaza la página.
 - **Ver frente** y **Ver puertos** llevan la cámara a cada lado.
 - Las pantallas muestran lo que estás editando, incluso los iconos animados si el navegador puede leer sus cuadros.
 - Al usar el N4E, las teclas se hunden y las perillas giran en el modelo. El aro ámbar aparece solo si la página que editas es la activa.
-- Para intercambiar teclas arrastrando, usa la vista plana.
+- [Arrastrar](#mover-copiar-y-borrar) desde una tecla, perilla o zona que tenga algo lo mueve; desde el cuerpo del equipo o desde un lugar vacío, gira el modelo.
 
 **Puertos.** Debajo de la réplica, en las dos vistas, se ve el estado de **PD**, el puerto que va a la computadora. En 3D, el cable aparece enchufado si el N4E responde, desenchufado si no, y no aparece cuando el editor no tiene señal de reN4. reN4 solo sabe si el equipo responde, no si el cable está puesto. De los tres puertos **USB 3.0** se muestra la ubicación, no si tienen algo conectado.
 
@@ -260,7 +288,7 @@ Ver la [revisión de interfaz y accesibilidad](revision-editor.md) con las prueb
 - Todo el texto está en español.
 - Se maneja con teclado: enlace "Saltar al contenido", foco visible, diálogos que reciben el foco al abrirse y se cierran con Escape, estados con `aria-pressed`, `aria-selected` y `role="alert"`.
 - Tema **claro u oscuro** según el sistema (`prefers-color-scheme`), con contraste suficiente.
-- Sin estilos en línea ni scripts en línea (la política de seguridad solo permite `style-src 'self'`): los colores de las vistas previas van en atributos SVG. El JavaScript propio está en archivos de `wwwroot/js/`: `shortcuts.js` (atajos, foco y diálogos modales), `images.js` (arrastrar, pegar y teclas del selector de imágenes), `drop-guard.js` (que un archivo soltado no saque al navegador del editor) y los de la vista 3D y el tema. Al abrir un diálogo se suspenden los atajos del editor.
+- Sin estilos en línea ni scripts en línea (la política de seguridad solo permite `style-src 'self'`): los colores de las vistas previas van en atributos SVG. El JavaScript propio está en archivos de `wwwroot/js/`: `shortcuts.js` (atajos, foco y diálogos modales), `images.js` (arrastrar, pegar y teclas del selector de imágenes), `controls.js` (arrastrar teclas, perillas y pestañas, clic derecho y sus atajos; las reglas están en C#), `drop-guard.js` (que un archivo soltado no saque al navegador del editor) y los de la vista 3D y el tema. Al abrir un diálogo se suspenden los atajos del editor.
 
 ## Cómo está hecho
 

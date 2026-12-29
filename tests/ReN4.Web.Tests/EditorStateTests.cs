@@ -248,12 +248,14 @@ public class EditorStateTests
     }
 
     [Fact]
-    public void Copiar_una_tecla_guarda_su_contenido_en_el_portapapeles()
+    public void Copiar_una_tecla_vacia_deja_lo_copiado_antes()
     {
         var state = New();
-        state.CopyKey("1,2");
-        Assert.Equal("Vol", state.Clipboard!.Title);
-        state.CopyKey("5,5");
+        Assert.True(state.Copy(ControlRef.Key(1, 2)));
+        Assert.Equal("Vol", state.Clipboard!.Name);
+        Assert.False(state.Copy(ControlRef.Key(2, 5)));
+        Assert.Equal("Vol", state.Clipboard!.Name);
+        state.ForgetClipboard();
         Assert.Null(state.Clipboard);
     }
 
@@ -261,7 +263,7 @@ public class EditorStateTests
     public void Recargar_el_perfil_vacia_el_portapapeles()
     {
         var state = New();
-        state.CopyKey("1,2");
+        state.Copy(ControlRef.Key(1, 2));
         state.Reset(state.Profile, "otra-revision");
         Assert.Null(state.Clipboard);
     }

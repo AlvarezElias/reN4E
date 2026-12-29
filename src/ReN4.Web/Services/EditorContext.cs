@@ -31,6 +31,8 @@ public sealed class EditorContext(ProfileSession session, AppState app)
 
     public ImagePickerSession Images { get; } = new(session, app.Api);
 
+    public ControlCommands Commands { get; } = new(() => session.State, app.Live);
+
     public ApprovalItem? ApprovalFor(string pointer) => Session.Approvals.FirstOrDefault(a => a.Path == pointer);
 
     /// <summary>Whether the control has actions waiting for approval, its own or the ones it shares with every page.</summary>
@@ -73,8 +75,15 @@ public sealed class EditorContext(ProfileSession session, AppState app)
 
     public PageFollower Follower { get; } = new();
 
-    /// <summary>A key is being dragged or an action searched: not a moment to change the page.</summary>
-    public bool Occupied { get; set; }
+    // Each has its own flag: a page change during a drag closes the action search, which must not free the drag.
+    public bool Searching { get; set; }
+
+    public bool Dragging { get; set; }
+
+    public bool MenuOpen { get; set; }
+
+    /// <summary>Something is being dragged, searched or chosen from a menu: not a moment to change the page.</summary>
+    public bool Occupied => Searching || Dragging || MenuOpen;
 
     private string? _wanted;
     private bool _sending;

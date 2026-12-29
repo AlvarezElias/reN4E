@@ -97,7 +97,10 @@ else
                 </p>
             }
 
-            <PageTabs />
+            <PageTabs @ref="_tabs" OnMenu="m => _input?.OpenPageMenu(m.Page, m.Anchor)" />
+            <DeckInput @ref="_input" ControlTab="_tab == Tab.Control" OnOpenPanel="OpenControl"
+                       OnRenamePage="i => _tabs?.RenamePageAsync(i) ?? Task.CompletedTask"
+                       OnDeletePage="i => _tabs?.AskDeleteAsync(i) ?? Task.CompletedTask" />
 
             <div class="editor-main">
                 <section class="deck-wrap" aria-label="Réplica del equipo">
@@ -113,6 +116,17 @@ else
                             <AssistantDialog Current="state.Profile" HasUnsavedChanges="state.IsDirty" OnReplaced="Reload" />
                         </Tools>
                     </DeckStage>
+                    <p class="clip-note">
+                        @if (state.Clipboard is { } clip)
+                        {
+                            <span role="status">Copiado: <strong>@clip.Name</strong>. Elegí dónde y apretá ⌘V.</span>
+                            <button type="button" class="link" @onclick="state.ForgetClipboard">Olvidar</button>
+                        }
+                        else
+                        {
+                            <span class="muted">Arrastrá para mover o intercambiar (⌥ copia). Clic derecho para más.</span>
+                        }
+                    </p>
                     <div class="profile-tools" role="group" aria-label="Herramientas del perfil">
                         @TabButton(Tab.Control, "Configurar")
                         @TabButton(Tab.Profile, "Ajustes del perfil")
@@ -127,7 +141,7 @@ else
                         @switch (_tab)
                         {
                             case Tab.Control when state.Selected is not null:
-                                <ControlPanel OnReviewApproval="Review" />
+                                <ControlPanel OnReviewApproval="Review" OnMenu="m => _input?.OpenControlMenu(m.Control, m.Anchor)" />
                                 break;
                             case Tab.Control:
                                 <div class="start-edit">
@@ -187,6 +201,8 @@ else
     private enum Tab { Control, Profile, Approvals, Issues, History }
 
     private EditorContext _ctx = null!;
+    private PageTabs? _tabs;
+    private DeckInput? _input;
     private EditorState? _watched;
     private Tab _tab = Tab.Control;
     private bool _loading = true;
@@ -273,6 +289,8 @@ else
         if (Session.State?.Selected is { } selected && selected != _lastSelected) _tab = Tab.Control;
         _lastSelected = Session.State?.Selected;
         if (!_loading) _ctx.FollowDevice();
+        // «Deshacer» goes away as soon as it would take back something else.
+        App.Live.RetireOffers();
         InvokeAsync(StateHasChanged);
     }
 
@@ -420,6 +438,7 @@ else
         Shortcuts.BackRequested -= OnBackShortcut;
         Watch(null);
         _ctx.Images.Cancel();
+        App.Live.RetireOffers(all: true);
         return ValueTask.CompletedTask;
     }
 }

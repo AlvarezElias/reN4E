@@ -1,0 +1,54 @@
+@* A menu at a point of the window. Razor draws it; wwwroot/js/controls.js places it and moves through it. *@
+
+<div class="context-menu" role="menu" aria-label="@Label" popover="manual" @ref="Element">
+    @for (var i = 0; i < Entries.Count; i++)
+    {
+        var entry = Entries[i];
+        var index = i;
+        if (entry == MenuEntry.Separator)
+        {
+            <hr role="separator" />
+        }
+        else if (entry.Command is null)
+        {
+            var open = _open == index;
+            <button type="button" role="menuitem" tabindex="-1" aria-haspopup="menu" aria-expanded="@(open ? "true" : "false")"
+                    disabled="@entry.Disabled" @onclick="() => _open = open ? null : index">
+                <span>@entry.Label</span><span class="hint" aria-hidden="true">@(open ? "▴" : "▾")</span>
+            </button>
+            @if (open)
+            {
+                <div class="submenu" role="group" aria-label="@entry.Label">
+                    @foreach (var child in entry.Children)
+                    {
+                        @Item(child)
+                    }
+                </div>
+            }
+        }
+        else
+        {
+            @Item(entry)
+        }
+    }
+</div>
+
+@code {
+    private int? _open;
+
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<MenuEntry> Entries { get; set; } = [];
+    [Parameter] public EventCallback<MenuEntry> OnChoose { get; set; }
+
+    public ElementReference Element { get; private set; }
+
+    private RenderFragment Item(MenuEntry entry) =>
+        @<button type="button" role="menuitem" tabindex="-1" class="@(entry.Danger ? "danger" : null)" disabled="@entry.Disabled"
+                 @onclick="() => OnChoose.InvokeAsync(entry)">
+            <span>@entry.Label</span>
+            @if (entry.Shortcut is not null)
+            {
+                <span class="hint">@entry.Shortcut</span>
+            }
+        </button>;
+}

@@ -16,8 +16,7 @@
             var name = item.Name ?? item.Id;
             var current = index == state.PageIndex;
             var errors = state.Issues.HasErrorsWithin($"/pages/{index}");
-            <li class="tab-item @(_over == index && _dragging != index ? "drop" : "")" @key="item.Id" data-current="@(current ? "true" : null)"
-                @ondragover="() => _over = index" @ondragover:preventDefault="@(_dragging is not null)" @ondrop="() => Drop(index)">
+            <li class="tab-item" @key="item.Id" data-page="@index" data-current="@(current ? "true" : null)">
                 @if (current && _renaming)
                 {
                     <input class="tab-rename" type="text" aria-label="Nombre de la página" data-escape data-select maxlength="60" value="@item.Name"
@@ -25,11 +24,9 @@
                 }
                 else
                 {
-                    <button type="button" class="tab" aria-current="@(current ? "page" : null)" draggable="true"
+                    <button type="button" class="tab" aria-current="@(current ? "page" : null)" data-tab-drag
                             title="@(current ? "Doble clic para cambiarle el nombre" : null)"
-                            @onclick="() => Ctx.OpenPageAsync(index)" @ondblclick="() => Rename(index)" @onkeydown="e => OnTabKey(e, index)"
-                            @ondragstart="() => { _dragging = index; Ctx.Occupied = true; }"
-                            @ondragend="EndDrag">
+                            @onclick="() => Ctx.OpenPageAsync(index)" @ondblclick="() => Rename(index)" @onkeydown="e => OnTabKey(e, index)">
                         @if (Ctx.IsActivePage(item.Id))
                         {
                             <svg class="on-device" viewBox="0 0 20 20" role="img" aria-label="En el N4E"><title>Es la página que muestra el N4E</title><rect x="2" y="3" width="16" height="14" rx="3" /><path d="M2 10h16M7.3 3v14M12.6 3v14" /></svg>
@@ -42,14 +39,8 @@
                     </button>
                     @if (current)
                     {
-                        <button type="button" class="tab-more" popovertarget="page-menu" aria-label="@($"Opciones de la página {name}")" title="Renombrar, mover, duplicar o borrar">⋯</button>
-                        <div id="page-menu" class="menu" popover>
-                            <button type="button" popovertarget="page-menu" popovertargetaction="hide" @onclick="() => Rename(index)">Cambiar el nombre</button>
-                            <button type="button" popovertarget="page-menu" popovertargetaction="hide" disabled="@(index == 0)" @onclick="() => state.MovePage(index, -1)">Mover a la izquierda</button>
-                            <button type="button" popovertarget="page-menu" popovertargetaction="hide" disabled="@(index == pages.Count - 1)" @onclick="() => state.MovePage(index, 1)">Mover a la derecha</button>
-                            <button type="button" popovertarget="page-menu" popovertargetaction="hide" @onclick="() => state.DuplicatePage(index)">Duplicar</button>
-                            <button type="button" popovertarget="page-menu" popovertargetaction="hide" class="danger" disabled="@(pages.Count == 1)" @onclick="() => _confirmDelete = true">Borrar…</button>
-                        </div>
+                        <button type="button" class="tab-more" @ref="_more" @onclick="() => OnMenu.InvokeAsync((index, _more))"
+                                aria-haspopup="menu" aria-label="@($"Opciones de la página {name}")" title="Renombrar, mover, duplicar o borrar">⋯</button>
                     }
                 }
             </li>
@@ -88,14 +79,31 @@
     public const string StorageKey = "ren4.samePage";
 
     private ElementReference _root;
+    private ElementReference _more;
     private bool _confirmDelete;
     private bool _renaming;
     private string? _name;
     private string? _focus;
-    private int? _dragging;
-    private int? _over;
 
     [CascadingParameter] public EditorContext Ctx { get; set; } = null!;
+
+    /// <summary>«⋯» was pressed: the page's index and the button to open its menu under.</summary>
+    [Parameter] public EventCallback<(int Page, ElementReference Anchor)> OnMenu { get; set; }
+
+    /// <summary>Opens the page and lets its name be typed.</summary>
+    public async Task RenamePageAsync(int index)
+    {
+        if (index != Ctx.State.PageIndex) await Ctx.OpenPageAsync(index);
+        Rename(index);
+        StateHasChanged();
+    }
+
+    public async Task AskDeleteAsync(int index)
+    {
+        if (index != Ctx.State.PageIndex) await Ctx.OpenPageAsync(index);
+        _confirmDelete = true;
+        StateHasChanged();
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -112,7 +120,7 @@
     private void Delete()
     {
         _confirmDelete = false;
-        Ctx.State.RemovePage(Ctx.State.PageIndex);
+        Ctx.Commands.RemovePage(Ctx.State.PageIndex);
     }
 
     private void Rename(int index)
@@ -142,18 +150,6 @@
         _renaming = false;
         if (_name?.Trim() is { Length: > 0 } name) Ctx.Edit(p => ProfileOps.RenamePage(p, Ctx.State.PageIndex, name));
         _name = null;
-    }
-
-    private void Drop(int target)
-    {
-        if (_dragging is { } source && source != target) Ctx.State.MovePage(source, target - source);
-        EndDrag();
-    }
-
-    private void EndDrag()
-    {
-        _dragging = _over = null;
-        Ctx.Occupied = false;
     }
 
     private async Task Toggle(ChangeEventArgs e)

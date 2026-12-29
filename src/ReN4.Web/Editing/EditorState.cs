@@ -4,7 +4,7 @@ using ReN4.Core.Validation;
 namespace ReN4.Web.Editing;
 
 /// <summary>
-/// The profile being edited: current and saved versions, undo and redo, selection, the clipboard for keys
+/// The profile being edited: current and saved versions, undo and redo, selection, the clipboard for keys and dials
 /// and live validation. Pure logic: it knows nothing about the browser or the API.
 /// </summary>
 public sealed class EditorState
@@ -77,7 +77,7 @@ public sealed class EditorState
 
     public ControlRef? Selected { get; private set; }
 
-    public KeySpec? Clipboard { get; private set; }
+    public ControlContent? Clipboard { get; private set; }
 
     /// <summary>The part of the control being edited. Null shows its summary. See <see cref="ControlParts"/>.</summary>
     public string? Part { get; private set; }
@@ -181,7 +181,7 @@ public sealed class EditorState
     {
         _undo.Clear();
         _redo.Clear();
-        // A copied key could carry an action from a version that never reached the history (for example, two
+        // A copied key or dial could carry an action from a version that never reached the history (for example, two
         // external edits in a row); pasting it later must not look like something typed in the editor.
         Clipboard = null;
         _current = Fresh(profile);
@@ -313,16 +313,26 @@ public sealed class EditorState
         return true;
     }
 
-    public void CopyKey(string coordinate)
+    /// <summary>Keeps what the key or dial holds to paste it elsewhere. An empty one leaves the clipboard as it was.</summary>
+    public bool Copy(ControlRef control)
     {
-        Clipboard = ProfileOps.GetKey(Profile, PageIndex, coordinate);
+        if (ControlMoves.Read(Profile, new Spot(PageIndex, control)) is not { } content) return false;
+        Clipboard = content;
+        Changed?.Invoke();
+        return true;
+    }
+
+    public void ForgetClipboard()
+    {
+        if (Clipboard is null) return;
+        Clipboard = null;
         Changed?.Invoke();
     }
 
-    public bool PasteKey(string coordinate) =>
-        Clipboard is { } copy && Apply(p => ProfileOps.SetKey(p, PageIndex, coordinate, copy), replaces: true);
+    public bool Paste(ControlRef control) =>
+        Clipboard is { } clip && Apply(p => ControlMoves.Paste(p, new Spot(PageIndex, control), clip), replaces: true);
 
-    public bool ClearKey(string coordinate) => Apply(p => ProfileOps.SetKey(p, PageIndex, coordinate, null), replaces: true);
+    public bool Clear(ControlRef control) => Apply(p => ControlMoves.Clear(p, new Spot(PageIndex, control)), replaces: true);
 
     // ---- shared controls that give way to another one ----
 

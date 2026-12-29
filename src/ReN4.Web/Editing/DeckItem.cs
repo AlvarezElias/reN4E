@@ -11,6 +11,9 @@ public sealed record DeckItem(ControlRef Control, string Label)
 
     public bool IsEmpty { get; init; }
 
+    /// <summary>It has something to drag: a key, or a knob with its screen and its touch.</summary>
+    public bool Draggable { get; init; }
+
     /// <summary>Comes from the profile and is shared by every page.</summary>
     public bool IsCommon { get; init; }
 
@@ -54,6 +57,7 @@ public static class DeckItems
         {
             Screen = KeyPreview.ForKey(spec),
             IsEmpty = spec is null,
+            Draggable = spec is not null,
             Errors = errors,
             Warnings = !errors && state.Issues.HasWarningsWithin(path),
             Pending = pending,
@@ -76,6 +80,7 @@ public static class DeckItems
         return new DeckItem(control, label + Notes(common, errors, pending))
         {
             Screen = screen,
+            Draggable = HasContent(state, dial),
             IsCommon = common,
             Errors = errors,
             Pending = pending,
@@ -92,6 +97,7 @@ public static class DeckItems
         return new DeckItem(control, label + Notes(common, errors, pending))
         {
             IsEmpty = knob is null || ProfileOps.KnobIsEmpty(knob),
+            Draggable = HasContent(state, control),
             IsCommon = common,
             Errors = errors,
             Pending = pending,
@@ -108,6 +114,9 @@ public static class DeckItems
             Pending = pending,
         };
     }
+
+    private static bool HasContent(EditorState state, ControlRef dial) =>
+        ControlMoves.Read(state.Profile, new Spot(state.PageIndex, dial)) is not null;
 
     private static string Notes(bool common, bool errors, bool pending) =>
         (common ? ". Común a todas las páginas" : "") + (errors ? ". Tiene errores" : "") + (pending ? ". Requiere aprobación" : "");

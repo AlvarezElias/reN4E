@@ -2,6 +2,7 @@ using System.Net;
 using ReN4.Core.Model;
 using ReN4.Web.Api;
 using ReN4.Web.Editing;
+using ReN4.Web.Live;
 
 namespace ReN4.Web.Tests;
 
@@ -536,7 +537,8 @@ public class ImageChoiceTests
 
     private static void Swap(EditorState state, string from, string to)
     {
-        state.Apply(p => ProfileOps.SwapKeys(p, 0, from, to));
+        var (source, target) = (new Spot(0, new ControlRef(ControlKind.Key, from)), new Spot(0, new ControlRef(ControlKind.Key, to)));
+        state.Apply(p => ControlMoves.Apply(p, ControlMoves.Plan(p, source, target, copy: false)!), replaces: true);
         state.Select(Key11);
         state.OpenPart("image");
     }
@@ -579,18 +581,22 @@ public class ImageChoiceTests
     [InlineData("redoSwap")]
     [InlineData("undoPaste")]
     [InlineData("undoClear")]
+    [InlineData("copyOnto")]
+    [InlineData("toPage")]
+    [InlineData("copyToPageAndUndo")]
     public async Task Poner_otra_tecla_en_el_lugar_durante_la_copia_la_descarta(string change)
     {
         var (session, _, choice) = await OpenAsync();
         var state = session.State!;
         Keys(state);
-        state.CopyKey("1,2");
+        state.Copy(ControlRef.Key(1, 2));
         if (change is "undoSwap" or "redoSwap") Swap(state, "1,2", "1,1");
         if (change == "redoSwap") state.Undo();
-        if (change == "undoPaste") state.PasteKey("1,1");
+        var commands = new ControlCommands(() => state, new LiveState(new FakeClock()));
+        if (change == "undoPaste") state.Paste(Key11);
         if (change == "undoClear")
         {
-            state.ClearKey("1,1");
+            state.Clear(Key11);
             state.Apply(p => ProfileOps.UpdateKey(p, 0, "1,1", k => k with { Title = "nueva" }));
             state.Undo();
         }
@@ -600,9 +606,18 @@ public class ImageChoiceTests
             if (change == "swap") Swap(state, "1,1", "1,2");
             else if (change == "swapFromOther") Swap(state, "1,2", "1,1");
             else if (change == "moveAway") Swap(state, "1,1", "1,3");
-            else if (change == "paste") state.PasteKey("1,1");
-            else if (change == "clear") state.ClearKey("1,1");
+            else if (change == "paste") state.Paste(Key11);
+            else if (change == "clear") state.Clear(Key11);
             else if (change == "redoSwap") state.Redo();
+            else if (change == "copyOnto") commands.Drop(new Spot(0, ControlRef.Key(1, 2)), new Spot(0, Key11), copy: true);
+            else if (change == "toPage") commands.DropOnPage(new Spot(0, Key11), 1, copy: false);
+            else if (change == "copyToPageAndUndo")
+            {
+                commands.DropOnPage(new Spot(0, Key11), 1, copy: false);
+                state.Undo();
+                state.Select(Key11);
+                state.OpenPart("image");
+            }
             else state.Undo();
         });
 
@@ -648,6 +663,56 @@ public class ImageChoiceTests
 
         var look = ProfileOps.GetKey(state.Profile, 0, "1,1")!.States![1];
         Assert.Equal(("nuevo", "assets/a.png"), (look.Title, look.Icon?.File));
+    }
+
+    [Fact]
+    public async Task Copiar_una_tecla_al_hueco_que_espera_una_imagen_la_descarta()
+    {
+        var (session, _, choice) = await OpenAsync();
+        var state = session.State!;
+        var empty = ControlRef.Key(2, 1);
+        state.Select(empty);
+        state.OpenPart("image");
+
+        await PickAroundAsync(session, choice, _ => state.Apply(
+            p => ControlMoves.Apply(p, ControlMoves.Plan(p, new Spot(0, Key11), new Spot(0, empty), copy: true)!), replaces: true));
+
+        Assert.All(ImageFiles(state.Profile), Assert.Null);
+        Assert.Null(choice.Pending);
+    }
+
+    [Theory]
+    [InlineData(false, "move")]
+    [InlineData(false, "swap")]
+    [InlineData(false, "toPage")]
+    [InlineData(true, "move")]
+    [InlineData(true, "swap")]
+    [InlineData(true, "paste")]
+    public async Task Mover_o_reemplazar_la_perilla_durante_la_copia_la_descarta(bool common, string change)
+    {
+        var (session, _, choice) = await OpenAsync();
+        var state = session.State!;
+        var knobs = new Dictionary<string, KnobSpec> { ["1"] = new() { Title = "una" }, ["2"] = new() { Title = "dos" } };
+        state.Apply(p => common ? p with { Knobs = knobs } : p with { Pages = [p.Pages[0] with { Knobs = knobs }, p.Pages[1]] });
+        state.Select(Knob1);
+        state.OpenPart("image");
+        var commands = new ControlCommands(() => state, new LiveState(new FakeClock()));
+
+        await PickAroundAsync(session, choice, _ =>
+        {
+            var from = new Spot(0, Knob1);
+            if (change == "move") commands.Drop(from, new Spot(0, ControlRef.Knob(3)), copy: false);
+            else if (change == "swap") commands.Drop(from, new Spot(0, ControlRef.Knob(2)), copy: false);
+            else if (change == "toPage") commands.DropOnPage(from, 1, copy: false);
+            else
+            {
+                state.Copy(ControlRef.Knob(2));
+                commands.Paste(Knob1);
+            }
+        });
+
+        Assert.All(ImageFiles(state.Profile), Assert.Null);
+        Assert.Null(choice.Pending);
     }
 
     [Fact]
